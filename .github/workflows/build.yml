@@ -5,7 +5,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -q last-signal.zip
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -14,7 +13,6 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Build
-        working-directory: last-signal
         run: |
           npm install
           npm run prep
@@ -27,4 +25,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: last-signal-apk
-          path: last-signal/android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

@@ -1,0 +1,36 @@
+name: Deploy Game
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['www/**']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prepare game files
+        run: |
+          npm install three@0.160.0 --no-save
+          mkdir -p www/lib
+          cp node_modules/three/build/three.module.js www/lib/
+          echo "{\"v\":\"$(date -u +%Y-%m-%d_%H:%M)\",\"run\":${{ github.run_number }}}" > www/version.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: www
+      - id: dep
+        uses: actions/deploy-pages@v4
