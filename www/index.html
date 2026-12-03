@@ -51,26 +51,147 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #hurt{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 40%,#c00 100%);opacity:0;pointer-events:none}
 #down{position:absolute;inset:0;background:#200000aa;display:none;align-items:center;justify-content:center;font-size:20px;font-weight:700;text-align:center;pointer-events:none}
 #info{position:absolute;top:8px;left:10px;font-size:12px;color:#e6ebf7;direction:ltr;line-height:1.5;text-shadow:0 1px 3px #000}
+
+/* ===== اللوبي السينمائي ===== */
+#lobbyCv{position:fixed;inset:0;width:100%;height:100%;z-index:9;touch-action:none;background:radial-gradient(ellipse at 50% 40%,#2a0d10 0%,#07080c 70%)}
+#menu{display:block;padding:0;background:transparent;overflow:hidden;pointer-events:none;direction:rtl;transition:opacity .35s}
+#menu.nogl{background:radial-gradient(ellipse at 50% 30%,#2a0d10 0%,#07080c 75%)}
+#menu .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,#000000b0 100%),linear-gradient(#000000aa,transparent 22%,transparent 70%,#000000cc);pointer-events:none}
+#menu button,#menu input,#menu .glass,#menu .nav,#menu .panel{pointer-events:auto}
+.glass{background:rgba(14,16,22,.58);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.1);border-radius:14px}
+.tb{position:absolute;top:calc(8px + env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;gap:8px;justify-content:space-between;pointer-events:none}
+.tb .grp{display:flex;gap:8px;align-items:center;pointer-events:none}
+.chip{display:flex;align-items:center;gap:6px;padding:6px 12px;font-size:13px;font-weight:700;white-space:nowrap}
+.chip b{color:#ff4a4a}
+.chip input{background:transparent;border:0;border-bottom:1px solid #ffffff44;border-radius:0;padding:2px 4px;width:96px;font-size:14px;direction:rtl;text-align:right;color:#fff}
+.dot{width:8px;height:8px;border-radius:50%;background:#3ddc84;box-shadow:0 0 8px #3ddc84}
+.dot.off{background:#e8a33a;box-shadow:0 0 8px #e8a33a}
+.ib{width:40px;height:40px;padding:0!important;display:flex;align-items:center;justify-content:center;background:rgba(14,16,22,.58)!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:12px!important}
+.ib svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ib:active,.nav button:active,.pbtn:active{transform:scale(.95)}
+.nav{position:absolute;left:12px;top:calc(62px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;padding:6px}
+.nav button{display:flex;align-items:center;gap:8px;background:transparent;border:1px solid transparent;border-radius:10px;padding:8px 12px;font-size:12px;letter-spacing:1px;color:#b9bfcc;text-align:left;direction:ltr;transition:.2s}
+.nav button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.nav button:hover{color:#fff;background:#ffffff12}
+.nav button.on{color:#fff;background:linear-gradient(90deg,#b3121a,#6d0b10);border-color:#ff4a4a66;box-shadow:0 0 14px #c8161d66}
+.panel{position:absolute;right:12px;top:calc(62px + env(safe-area-inset-top));bottom:12px;width:min(340px,40vw);padding:12px;overflow-y:auto;touch-action:pan-y;display:none}
+.panel.on{display:block;animation:fi .3s}
+@keyframes fi{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+.panel h3{margin:0 0 8px;font-size:14px;letter-spacing:2px;color:#ff5a5a}
+.panel h4{margin:12px 0 6px;font-size:12px;color:#9aa3b5;letter-spacing:1px}
+.lc{display:flex;flex-direction:column;gap:8px}
+.cc{padding:10px;border:1.5px solid #ffffff1c;border-radius:12px;background:#ffffff0a;cursor:pointer;transition:.2s}
+.cc:hover{background:#ffffff14}
+.cc.pv{border-color:#ffffff66}
+.cc.sel{border-color:#e02b2b;box-shadow:0 0 16px #e02b2b55}
+.cc b{display:block;font-size:17px;letter-spacing:2px}
+.cc small{color:#9aa3b5;font-size:11px}
+.cc .tag{float:left;font-size:11px;color:#3ddc84}
+.pbtn{display:block;width:100%;background:linear-gradient(180deg,#d8222a,#8d0f15);border:1px solid #ff6a6a66;border-radius:12px;color:#fff;padding:11px;font-size:14px;font-weight:800;letter-spacing:1px;box-shadow:0 0 18px #b3121a55;margin-top:8px}
+.pbtn.alt{background:#ffffff14;border-color:#ffffff22;box-shadow:none}
+.pbtn:disabled{opacity:.45}
+.pbtn.sm{padding:8px;font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.it{padding:10px 6px;border:1px solid #ffffff1c;border-radius:12px;background:#ffffff0a;text-align:center;font-size:13px;cursor:pointer}
+.it.lock{opacity:.45;cursor:default}
+.it.on{border-color:#e02b2b;box-shadow:0 0 12px #e02b2b55}
+.it small{display:block;color:#9aa3b5;font-size:10px;margin-top:3px}
+.empty{color:#7c8497;font-size:12px;padding:8px;border:1px dashed #ffffff22;border-radius:10px;text-align:center}
+.panel input[type=text],.panel #addr{width:100%;margin:6px 0 0}
+.panel label{display:block;font-size:12px;color:#c7cdda;margin:10px 0 4px}
+.panel input[type=range]{width:100%;padding:0;direction:ltr;accent-color:#e02b2b}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;background:#ffffff12;border:1px solid #ffffff1c;padding:8px 4px;font-size:12px;border-radius:10px;color:#cfd5e2}
+.seg button.on{background:#b3121a;border-color:#ff6a6a77;color:#fff}
+#rooms button{margin:4px 0;width:100%}
+#roomInfo{margin-top:8px;text-align:right;max-width:none}
+.hero{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;padding:0 16px;pointer-events:none}
+.hero>*{pointer-events:auto}
+.hinfo{padding:10px 16px;min-width:170px}
+.hinfo .n{font-size:24px;font-weight:900;letter-spacing:4px;font-style:italic}
+.hinfo .l{font-size:12px;color:#c7cdda;margin-top:2px}
+.hinfo .l b{color:#ff4a4a}
+.hinfo button{margin-top:8px;font-size:12px;padding:6px 12px;background:#ffffff14;border:1px solid #ffffff22;border-radius:10px}
+#play{width:min(300px,34vw);padding:16px 10px;font-size:26px;font-weight:900;letter-spacing:8px;background:linear-gradient(180deg,#e0262e,#8a0e14);border:1px solid #ff7a7a88;border-radius:14px;box-shadow:0 0 28px #d0141c88,inset 0 1px 0 #ffffff44;transition:.2s;animation:pl 2.4s infinite}
+@keyframes pl{50%{box-shadow:0 0 44px #ff2a33cc,inset 0 1px 0 #ffffff44}}
+#rot{position:fixed;inset:0;z-index:30;background:#05060a;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:18px;font-weight:700;text-align:center}
+#rot i{font-size:56px;animation:rt 2s infinite;font-style:normal}
+@keyframes rt{50%{transform:rotate(-90deg)}}
+@media (orientation:portrait){#rot{display:flex}#rot.hidden{display:none}}
+@media (max-height:420px){.nav button{padding:6px 10px}.nav{gap:2px;top:calc(56px + env(safe-area-inset-top))}.panel{top:calc(56px + env(safe-area-inset-top))}#play{padding:11px 8px;font-size:21px}.hinfo .n{font-size:19px}}
+#loading{background:radial-gradient(ellipse at 50% 30%,#2a0d10 0%,#05060a 75%)}
+#loading h2{margin:0;font-size:clamp(22px,4vw,38px);letter-spacing:6px}#loading h2 span{color:#e02b2b}
+#lpct{font-size:13px;color:#9aa3b5;direction:ltr}
+#ltip{color:#7c8497;font-size:12px;max-width:80vw;text-align:center;min-height:16px}
 </style>
 </head>
 <body>
 
+<canvas id="lobbyCv"></canvas>
 <div id="menu" class="screen">
-  <h1>LAST <span>SIGNAL</span></h1>
-  <div class="sub">آخر إشارة — اختر شخصيتك</div>
-  <div class="cards" id="cards"></div>
-  <div class="row"><input id="pname" placeholder="اسمك" maxlength="12" style="direction:rtl"></div>
-  <div class="row"><button id="solo">لعب فردي</button><button id="host" class="alt">إنشاء غرفة</button></div>
-  <div class="row"><input id="addr" placeholder="192.168.x.x:8080"><button id="join" class="alt">انضمام</button></div>
-  <div class="row"><button id="scan" class="alt">بحث عن غرف قريبة</button></div>
-  <div id="rooms" class="row"></div>
-  <div id="roomInfo" class="sub"></div>
-  <div class="row"><span id="ver" class="sub"></span><button id="upd" class="alt">تحديث اللعبة</button></div>
+  <div class="vig"></div>
+  <div class="tb">
+    <div class="grp">
+      <div class="glass chip"><span>👤</span><input id="pname" placeholder="اسمك" maxlength="12"><span>LV <b id="lvl">1</b></span></div>
+      <div class="glass chip"><span style="color:#ffcf4a">⬤</span><b id="coins" style="color:#ffcf4a">0</b></div>
+    </div>
+    <div class="grp">
+      <div class="glass chip"><i class="dot" id="cdot"></i><span id="cstat">…</span></div>
+      <button class="ib" id="bSnd" aria-label="الصوت"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6"/></svg></button>
+      <button class="ib" id="bSet" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
+    </div>
+  </div>
+  <div class="nav glass" id="nav">
+    <button data-p="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>HOME</button>
+    <button data-p="chars"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>CHARACTERS</button>
+    <button data-p="vault"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 016 0"/></svg>VAULT</button>
+    <button data-p="mp"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0120 0"/><path d="M5 13a10 10 0 0114 0"/><path d="M8.5 16.5a5 5 0 017 0"/><circle cx="12" cy="20" r="1"/></svg>MULTIPLAYER</button>
+    <button data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>SETTINGS</button>
+  </div>
+
+  <div class="panel glass" id="pg-chars">
+    <h3>CHARACTERS · الشخصيات</h3>
+    <div class="lc" id="cards"></div>
+    <button class="pbtn" id="chooseBtn">اختيار</button>
+    <div class="sub" style="margin-top:8px">اسحب الشخصية في الوسط لتدويرها</div>
+  </div>
+  <div class="panel glass" id="pg-vault">
+    <h3>VAULT · الخزنة</h3>
+    <div id="vaultBody"></div>
+  </div>
+  <div class="panel glass" id="pg-mp">
+    <h3>MULTIPLAYER · لعب جماعي</h3>
+    <button class="pbtn" id="solo">لعب فردي</button>
+    <button class="pbtn alt" id="host">إنشاء غرفة</button>
+    <label>الانضمام لغرفة (عنوان المضيف)</label>
+    <input id="addr" placeholder="192.168.x.x:8080">
+    <button class="pbtn alt sm" id="join">انضمام</button>
+    <button class="pbtn alt sm" id="scan">بحث عن غرف قريبة</button>
+    <div id="rooms"></div>
+    <div id="roomInfo" class="sub"></div>
+  </div>
+  <div class="panel glass" id="pg-set">
+    <h3>SETTINGS · الإعدادات</h3>
+    <label>جودة الرسوم (تُطبّق عند الدخول للعبة)</label>
+    <div class="seg" id="sQ"><button data-v="0">منخفضة</button><button data-v="1">متوسطة</button><button data-v="2">عالية</button></div>
+    <label>صوت الموسيقى</label><input type="range" id="sMus" min="0" max="100">
+    <label>صوت المؤثرات (داخل اللعبة)</label><input type="range" id="sSfx" min="0" max="100">
+    <label>حساسية الكاميرا</label><input type="range" id="sSens" min="40" max="200">
+    <div class="sub" style="margin-top:12px"><span id="ver"></span></div>
+    <button class="pbtn alt sm" id="upd">تحديث اللعبة</button>
+  </div>
+
+  <div class="hero" id="hero">
+    <div class="glass hinfo"><div class="n" id="hname">RMOX</div><div class="l" id="hrole"></div><div class="l">LV <b id="hlvl">1</b></div><button id="toChars">تبديل الشخصية</button></div>
+    <button id="play">PLAY</button>
+  </div>
 </div>
+<div id="rot"><i>📱</i>دوّر الهاتف أفقياً للعب</div>
 
 <div id="loading" class="screen hidden">
+  <h2>LAST <span>SIGNAL</span></h2>
   <div class="sub" id="ltxt">جاري التحميل…</div>
-  <div class="bar"><i id="lbar"></i></div>
+  <div class="bar"><i id="lbar"></i></div><div id="lpct">0%</div><div id="ltip"></div>
   <div id="err"></div>
   <button id="retry" class="alt hidden">إعادة المحاولة</button>
 </div>
@@ -94,30 +215,20 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 
 <script type="module">
 import * as Net from './net.js';
-/* ============ الشخصيات ============ */
-const CHARS = {
-  rmox:{ name:'RMOX', ar:'الناجي', role:'مقاتل / مستكشف',
-    skin:0x8a5a3c, jacket:0x2a2a2d, tee:0xf2f2f2, pants:0x2b2b2e,
-    shoeA:0x111111, shoeB:0xd62828, scarf:true, backpack:true, text:'RMOX', crown:'#d62828' },
-  flow:{ name:'FLOW', ar:'فلو', role:'سريع / مراوغ',
-    skin:0x6e4631, jacket:0x0e0e10, tee:0xffffff, pants:0x111113,
-    shoeA:0xf4f4f4, shoeB:0x111111, scarf:false, backpack:false, text:'FLOW', crown:'#ffffff' }
-};
-let selected = localStorage.getItem('ls_char') || 'rmox';
+import {CHARS,buildCharacter} from './chars.js';
+import {Music} from './music.js';
+import {createLobby} from './lobby.js';
 const $ = id => document.getElementById(id);
-const cardsEl = $('cards');
-function renderCards(){
-  cardsEl.innerHTML='';
-  for(const k in CHARS){
-    const c=CHARS[k], d=document.createElement('div');
-    d.className='card'+(k===selected?' sel':'');
-    d.innerHTML=`<b>${c.name}</b><small>${c.ar} — ${c.role}</small>`;
-    d.onclick=()=>{selected=k;localStorage.setItem('ls_char',k);renderCards();};
-    cardsEl.appendChild(d);
-  }
-}
-renderCards();
-function progress(p,t){ $('lbar').style.width=p+'%'; if(t)$('ltxt').textContent=t; }
+let selected = localStorage.getItem('ls_char'); if(!CHARS[selected]) selected='rmox';
+/* ---- إعدادات + بيانات اللاعب ---- */
+const SET=(()=>{ const d={q:1,music:.5,sfx:1,sens:1,mute:0}; try{ return Object.assign(d,JSON.parse(localStorage.ls_set||'{}')); }catch{ return d; } })();
+const saveSet=()=>{ try{ localStorage.ls_set=JSON.stringify(SET); }catch{} };
+const readSave=()=>{ try{ return JSON.parse(localStorage.ls_save||'null')||{}; }catch{ return {}; } };
+const getCoins=()=>+localStorage.ls_coins||0;
+const addCoins=n=>{ try{ localStorage.ls_coins=getCoins()+n; }catch{} };
+const getLevel=()=>{ const s=readSave(); return 1+Math.floor(((s.kills||0)*10+(s.msn||0)*100)/200); };
+const TIPS=['اسحب على الشاشة لتدوير الكاميرا','اجمع الذخيرة من الصناديق وسط المدينة','ساعد زميلك الساقط: اقترب واضغط تفاعل','الليل أخطر — راقب الصحة والدروع','أتمّ المهام لتكسب العملات'];
+function progress(p,t){ $('lbar').style.width=p+'%'; $('lpct').textContent=Math.round(p)+'%'; $('ltip').textContent=TIPS[(Math.random()*TIPS.length)|0]; if(t)$('ltxt').textContent=t; }
 
 /* ============ القائمة + الشبكة ============ */
 let net=null;
@@ -127,6 +238,7 @@ if(location.protocol.startsWith('http') && location.host && !/github\.io$/.test(
 const getName=()=>{ const n=$('pname').value.trim()||'Survivor'; localStorage.ls_name=n; return n; };
 
 $('solo').onclick=()=>{ net=null; start(); };
+$('play').onclick=()=>{ net=null; try{ if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{}); screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch{} start(); };
 $('join').onclick=()=>{
   const a=$('addr').value.trim().replace(/^https?:\/\//,'').replace(/\/$/,'');
   if(!a){ $('roomInfo').textContent='اكتب عنوان الغرفة (مثال 192.168.1.5:8080)'; return; }
@@ -190,7 +302,9 @@ $('upd').onclick=async()=>{
 };
 
 let started=false;
-async function loadThree(){
+let _three=null;
+function loadThree(){ return _three||(_three=_loadThree().catch(e=>{_three=null;throw e;})); }
+async function _loadThree(){
   let last;
   for(const u of ['./lib/three.module.js','https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js']){
     try{ return await import(u); }catch(e){ last=e; }
@@ -198,6 +312,9 @@ async function loadThree(){
   throw last||new Error('three.js');
 }
 async function start(){
+  if(lobby){ try{lobby.dispose();}catch{} lobby=null; }
+  try{Music.stop();}catch{}
+  $('lobbyCv').classList.add('hidden'); $('rot').classList.add('hidden');
   $('menu').classList.add('hidden'); $('loading').classList.remove('hidden');
   $('err').textContent=''; $('retry').classList.add('hidden');
   progress(5,'تحميل محرك 3D…');
@@ -215,12 +332,107 @@ async function start(){
   }
 }
 
+
+/* ============ اللوبي السينمائي ============ */
+let lobby=null, page='home', preview=selected;
+const MODE={home:'home',chars:'chars',vault:'vault',mp:'home',set:'home'};
+const SVG_SND=['<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6"/>','<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/>'];
+function refreshTop(){
+  $('lvl').textContent=$('hlvl').textContent=getLevel(); $('coins').textContent=getCoins();
+  const c=CHARS[selected]; $('hname').textContent=c.name; $('hrole').textContent=c.ar+' — '+c.role;
+  $('bSnd').firstElementChild.innerHTML=SVG_SND[SET.mute?1:0];
+}
+function conn(){
+  const on=navigator.onLine!==false, nat=Net.isNative();
+  $('cdot').className='dot'+(on||nat?'':' off');
+  $('cstat').textContent=nat?'اتصال قريب جاهز':(on?'متصل بالإنترنت':'بدون إنترنت (اللعب الفردي متاح)');
+}
+addEventListener('online',conn); addEventListener('offline',conn); conn();
+function renderCards(){
+  const box=$('cards'); box.innerHTML='';
+  for(const k in CHARS){
+    const c=CHARS[k], d=document.createElement('div');
+    d.className='cc'+(k===selected?' sel':'')+(k===preview?' pv':'');
+    d.style.borderColor=k===selected?'':'';
+    d.innerHTML=`<span class="tag">${k===selected?'✔ مختارة':''}</span><b style="color:${c.accent}">${c.name}</b><small>${c.ar} — ${c.role}</small>`;
+    d.onclick=()=>{ preview=k; if(lobby)lobby.setChar(k); renderCards(); };
+    box.appendChild(d);
+  }
+  const ok=preview===selected; $('chooseBtn').textContent=ok?'✔ الشخصية المختارة':'اختيار '+CHARS[preview].name; $('chooseBtn').disabled=ok;
+}
+$('chooseBtn').onclick=()=>{ selected=preview; localStorage.setItem('ls_char',selected); renderCards(); refreshTop(); };
+/* الخزنة: سجلّ قابل للتوسّع — أضف عناصر جديدة هنا (own() تعيد true لو يملكها اللاعب) */
+const VAULT=[
+  {sec:'الأسلحة',items:()=>{ const o=readSave().owned||{}; return [['pistol','مسدس',1],['rifle','بندقية',0],['sniper','قناصة',0],['knife','سكين',1]].map(([id,n,d])=>({id,n,own:!!(d||o[id]),kind:'weapon',hint:'اعثر عليه في العالم'})); }},
+  {sec:'الأزياء (Outfits)',items:()=>Object.keys(CHARS).map(k=>({id:k,n:CHARS[k].name+' — الأساسي',own:true,kind:'outfit'}))},
+  {sec:'الملابس',items:()=>[]},
+  {sec:'الإكسسوارات',items:()=>[]}
+];
+let vsel=null;
+function renderVault(){
+  const body=$('vaultBody'); body.innerHTML='';
+  for(const g of VAULT){
+    const h=document.createElement('h4'); h.textContent=g.sec; body.appendChild(h);
+    const items=g.items();
+    if(!items.length){ const e=document.createElement('div'); e.className='empty'; e.textContent='لا توجد عناصر بعد — تُضاف مع التحديثات'; body.appendChild(e); continue; }
+    const gr=document.createElement('div'); gr.className='grid';
+    for(const it of items){
+      const d=document.createElement('div'); d.className='it'+(it.own?'':' lock')+(vsel===it.kind+it.id?' on':'');
+      d.innerHTML=it.n+(it.own?'<small>مملوك</small>':'<small>🔒 '+it.hint+'</small>');
+      if(it.own) d.onclick=()=>{ vsel=it.kind+it.id; if(lobby){ if(it.kind==='weapon')lobby.setWeapon(it.id); else{ lobby.setWeapon(null); lobby.setChar(it.id); preview=it.id; } } renderVault(); };
+      gr.appendChild(d);
+    }
+    body.appendChild(gr);
+  }
+}
+function go(p){
+  if(page==='chars'&&p!=='chars'&&preview!==selected){ preview=selected; if(lobby)lobby.setChar(selected); }
+  if(page==='vault'&&p!=='vault'){ vsel=null; if(lobby){ lobby.setWeapon(null); lobby.setChar(selected); } preview=selected; }
+  page=p;
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+  for(const k of ['chars','vault','mp','set']) $('pg-'+k).classList.toggle('on',k===p);
+  $('hero').style.display=(p==='home')?'':'none';
+  if(lobby)lobby.setMode(MODE[p]);
+  if(p==='chars')renderCards(); if(p==='vault')renderVault();
+  refreshTop();
+}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+$('bSet').onclick=()=>go(page==='set'?'home':'set');
+$('toChars').onclick=()=>go('chars');
+$('bSnd').onclick=()=>{ SET.mute=SET.mute?0:1; saveSet(); Music.setMuted(!!SET.mute); Music.start(); refreshTop(); };
+/* الإعدادات */
+function applySetUI(){
+  document.querySelectorAll('#sQ button').forEach(b=>b.classList.toggle('on',+b.dataset.v===SET.q));
+  $('sMus').value=SET.music*100; $('sSfx').value=SET.sfx*100; $('sSens').value=SET.sens*100;
+}
+document.querySelectorAll('#sQ button').forEach(b=>b.onclick=()=>{ SET.q=+b.dataset.v; saveSet(); applySetUI(); });
+$('sMus').oninput=e=>{ SET.music=e.target.value/100; saveSet(); Music.setVol(SET.music); };
+$('sSfx').oninput=e=>{ SET.sfx=e.target.value/100; saveSet(); };
+$('sSens').oninput=e=>{ SET.sens=e.target.value/100; saveSet(); };
+Music.vol=SET.music; Music.muted=!!SET.mute; applySetUI();
+/* الموسيقى تبدأ بأول لمسة (قيد المتصفح) */
+addEventListener('pointerdown',()=>{ try{ if(!$('menu').classList.contains('hidden')) Music.start(); }catch{} },{once:true});
+$('pname').addEventListener('change',()=>getName());
+refreshTop(); go('home');
+/* مشهد 3D — لو فشل يبقى اللوبي شغّال بخلفية ثابتة وزر PLAY يعمل */
+(async()=>{
+  try{
+    const THREE=await loadThree();
+    if(started||$('menu').classList.contains('hidden')) return;
+    lobby=createLobby(THREE,$('lobbyCv'),{CHARS,buildCharacter,quality:SET.q});
+    lobby.setChar(preview); lobby.setMode(MODE[page]);
+  }catch(e){
+    $('menu').classList.add('nogl'); $('lobbyCv').classList.add('hidden');
+    $('roomInfo').textContent='تعذّر تحميل المشهد ثلاثي الأبعاد — اللعب متاح (يلزم اتصال مرة واحدة لتحميل المحرك).';
+  }
+})();
+
 /* ============ اللعبة ============ */
 function runGame(THREE){
   const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio,[1,1.25,1.5][SET.q]||1.25));
   renderer.setSize(innerWidth,innerHeight);
-  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled=SET.q>0; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.0;
   document.body.prepend(renderer.domElement);
@@ -319,7 +531,7 @@ function runGame(THREE){
 
   /* ---------- الإضاءة ---------- */
   const hemi=new THREE.HemisphereLight(0xcfe3ff,0x4a4034,.6); scene.add(hemi);
-  const sun=new THREE.DirectionalLight(0xfff0d0,3); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+  const sun=new THREE.DirectionalLight(0xfff0d0,3); sun.castShadow=true; sun.shadow.mapSize.set(...(SET.q>1?[2048,2048]:[1024,1024]));
   const sc=sun.shadow.camera; sc.left=-45;sc.right=45;sc.top=45;sc.bottom=-45;sc.near=1;sc.far=250;
   sun.shadow.bias=-0.0004; sun.shadow.normalBias=.04; scene.add(sun,sun.target);
   const moon=new THREE.DirectionalLight(0x8fa8ff,0); scene.add(moon,moon.target);
@@ -662,7 +874,7 @@ function runGame(THREE){
   $('bRun').addEventListener('touchstart',e=>{e.preventDefault();run=!run;$('bRun').style.background=run?'#e02b2b88':'';},{passive:false});
   let camPtr=null,lx=0,ly=0;
   renderer.domElement.addEventListener('pointerdown',e=>{camPtr=e.pointerId;lx=e.clientX;ly=e.clientY;});
-  addEventListener('pointermove',e=>{if(e.pointerId!==camPtr)return;camYaw-=(e.clientX-lx)*.005;camPitch=Math.min(1.1,Math.max(-.1,camPitch+(e.clientY-ly)*.004));lx=e.clientX;ly=e.clientY;});
+  addEventListener('pointermove',e=>{if(e.pointerId!==camPtr)return;camYaw-=(e.clientX-lx)*.005*SET.sens;camPitch=Math.min(1.1,Math.max(-.1,camPitch+(e.clientY-ly)*.004*SET.sens));lx=e.clientX;ly=e.clientY;});
   addEventListener('pointerup',e=>{if(e.pointerId===camPtr)camPtr=null;});
 
   /* ---------- الوقت والإضاءة ---------- */
@@ -724,7 +936,7 @@ function runGame(THREE){
     let AC=null;
     function audio(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch{} } if(AC&&AC.state==='suspended')AC.resume(); return AC; }
     function sfx(kind,vol=1){
-      const a=audio(); if(!a||vol<.03)return; const t=a.currentTime, g=a.createGain(); g.connect(a.destination);
+      vol*=SET.sfx; const a=audio(); if(!a||vol<.03)return; const t=a.currentTime, g=a.createGain(); g.connect(a.destination);
       const burst=(dur,lp,gain)=>{ const len=(a.sampleRate*dur)|0, buf=a.createBuffer(1,len,a.sampleRate), d=buf.getChannelData(0);
         for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
         const s=a.createBufferSource(); s.buffer=buf; const f=a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=lp; s.connect(f); f.connect(g);
@@ -834,7 +1046,7 @@ function runGame(THREE){
       const e=enemies.get(id); if(!e)return;
       if(isHost()){
         e.hp-=dmg; e.alert=8;
-        if(e.hp<=0){ killEnemy(e); st.kills++; msnKill(); }
+        if(e.hp<=0){ killEnemy(e); st.kills++; addCoins(5); msnKill(); }
       }
     }
     function onEnemies(m){
@@ -989,7 +1201,7 @@ function runGame(THREE){
     function advance(){
       const M=MISSIONS[msn.i]; if(!M)return; msn.i++; msn.p=0; const nm=MISSIONS[msn.i];
       const txt='✔ '+M.title+(nm?'\nالمهمة التالية: '+nm.title:'\nأتممت المهام الحالية — المزيد قريباً');
-      notice(txt); reward(M.rew); send({t:'fx',k:'msg',txt,rew:M.rew}); onMsnChange(); save();
+      notice(txt); reward(M.rew); addCoins(50); send({t:'fx',k:'msg',txt,rew:M.rew}); onMsnChange(); save();
     }
     function msnKill(){ const M=MISSIONS[msn.i]; if(M&&M.type==='kill'){ msn.p++; if(msn.p>=M.n)advance(); } }
     function msnUpdate(dt){
@@ -1102,7 +1314,7 @@ function runGame(THREE){
       netState:()=>({hp:Math.round(st.hp),d:st.down?1:0,wp:st.cur}),
       onFx(m){
         if(m.k==='shot'){ const a=new THREE.Vector3(...m.a), b=new THREE.Vector3(...m.b); tracer(a,b); sfx((WEAPONS[m.w]||WEAPONS.pistol).snd||'shot',Math.max(0,1-a.distanceTo(player.position)/90)); alertAt(a.x,a.z); }
-        else if(m.k==='msg'){ notice(m.txt); reward(m.rew); }
+        else if(m.k==='msg'){ notice(m.txt); reward(m.rew); addCoins(50); }
       },
       msnAct(m){ if(isHost()&&m.i===msn.i)advance(); }
     };
