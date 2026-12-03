@@ -60,8 +60,10 @@ wss.on('connection', ws => {
       me = p;
       send(ws, { t: 'welcome', id: p.id, players: [...players.values()].filter(q => q !== p).map(pub) });
     } else if (m.t === 's' && me) {
-      me.state = { x: m.x, y: m.y, z: m.z, r: m.r, w: m.w };
-      broadcast({ t: 's', id: me.id, x: m.x, y: m.y, z: m.z, r: m.r, w: m.w }, me.id);
+      const { t, ...rest } = m; me.state = rest;
+      broadcast({ t: 's', id: me.id, ...rest }, me.id);
+    } else if (me && ['e', 'hit', 'fx', 'dmg', 'rev', 'msnact'].includes(m.t)) {
+      broadcast({ ...m, from: me.id }, me.id);
     }
   });
   ws.on('close', () => {

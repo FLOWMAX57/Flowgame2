@@ -45,8 +45,11 @@ export class RelayCore {
       this.sendFn(key, { t: 'welcome', id: p.id, players: [...this.players.values()].filter(q => q !== p).map(q => this.pub(q)) });
     } else if (m.t === 's') {
       const p = this.conns.get(key); if (!p) return;
-      p.state = { x: m.x, y: m.y, z: m.z, r: m.r, w: m.w };
-      this.broadcast({ t: 's', id: p.id, x: m.x, y: m.y, z: m.z, r: m.r, w: m.w }, p.id);
+      const { t, ...rest } = m; p.state = rest;
+      this.broadcast({ t: 's', id: p.id, ...rest }, p.id);
+    } else if (['e', 'hit', 'fx', 'dmg', 'rev', 'msnact'].includes(m.t)) {
+      const p = this.conns.get(key); if (!p) return;
+      this.broadcast({ ...m, from: p.id }, p.id);
     }
   }
   closed(key) {

@@ -29,9 +29,27 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #stick{position:absolute;left:5vw;bottom:8vh;width:130px;height:130px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff44;pointer-events:auto;touch-action:none}
 #knob{position:absolute;left:35px;top:35px;width:60px;height:60px;border-radius:50%;background:#ffffff55}
 .btn{position:absolute;width:70px;height:70px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff55;font-size:14px;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none}
-#bJump{right:6vw;bottom:10vh}
-#bRun{right:calc(6vw + 85px);bottom:5vh}
-#bAct{right:calc(6vw + 85px);bottom:calc(5vh + 85px)}
+#bFire{right:20px;bottom:120px;width:86px;height:86px;background:#e02b2b66;font-size:15px}
+#bJump{right:20px;bottom:20px}
+#bRun{right:100px;bottom:12px;width:58px;height:58px;font-size:12px}
+#bCrouch{right:168px;bottom:12px;width:58px;height:58px;font-size:12px}
+#bAim{right:115px;bottom:105px;width:62px;height:62px;font-size:13px}
+#bAct{right:115px;bottom:180px;width:62px;height:62px;font-size:13px}
+#bReload{right:20px;bottom:222px;width:58px;height:58px;font-size:12px}
+#bSwap{right:20px;top:14px;width:76px;height:44px;border-radius:12px;font-size:13px}
+#crosshair{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #ffffffaa;border-radius:50%;pointer-events:none}
+#crosshair.aim{width:8px;height:8px;margin:-4px 0 0 -4px;background:#ff3030aa}
+#hm{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;opacity:0;pointer-events:none;color:#fff;font-size:28px;text-align:center;line-height:30px}
+#bars{position:absolute;left:12px;top:48px;width:150px}
+.bar2{height:10px;background:#00000066;border-radius:5px;overflow:hidden;margin-bottom:4px}
+.bar2 i{display:block;height:100%;width:100%;background:#d83a3a}
+.bar2.ar i{background:#3a82d8;width:0}
+#ammo{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font-size:18px;font-weight:700;text-shadow:0 1px 4px #000;direction:rtl;white-space:nowrap}
+#mission{position:absolute;top:8px;left:50%;transform:translateX(-50%);max-width:44vw;text-align:center;font-size:13px;white-space:pre-line;text-shadow:0 1px 3px #000;background:#00000055;padding:4px 10px;border-radius:8px}
+#msg{position:absolute;top:30%;left:50%;transform:translateX(-50%);text-align:center;font-size:18px;font-weight:700;white-space:pre-line;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .4s;max-width:80vw}
+#prompt{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);background:#000000aa;padding:6px 14px;border-radius:8px;display:none;font-size:15px}
+#hurt{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 40%,#c00 100%);opacity:0;pointer-events:none}
+#down{position:absolute;inset:0;background:#200000aa;display:none;align-items:center;justify-content:center;font-size:20px;font-weight:700;text-align:center;pointer-events:none}
 #info{position:absolute;top:8px;left:10px;font-size:12px;color:#e6ebf7;direction:ltr;line-height:1.5;text-shadow:0 1px 3px #000}
 </style>
 </head>
@@ -62,6 +80,15 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div id="stick"><div id="knob"></div></div>
   <div class="btn" id="bJump">قفز</div>
   <div class="btn" id="bRun">جري</div>
+  <div id="hurt"></div><div id="down"></div>
+  <div id="crosshair"></div><div id="hm">✕</div>
+  <div id="bars"><div class="bar2"><i id="hp"></i></div><div class="bar2 ar"><i id="ar"></i></div></div>
+  <div id="mission"></div><div id="msg"></div><div id="prompt"></div><div id="ammo"></div>
+  <div class="btn" id="bFire">إطلاق</div>
+  <div class="btn" id="bAim">تصويب</div>
+  <div class="btn" id="bReload">تعبئة</div>
+  <div class="btn" id="bCrouch">انحناء</div>
+  <div class="btn" id="bSwap">مسدس</div>
   <div class="btn" id="bAct">تفاعل</div>
 </div>
 
@@ -96,7 +123,7 @@ function progress(p,t){ $('lbar').style.width=p+'%'; if(t)$('ltxt').textContent=
 let net=null;
 const token = localStorage.ls_tok || (localStorage.ls_tok = Math.random().toString(36).slice(2)+Date.now().toString(36));
 $('pname').value = localStorage.ls_name || '';
-if(location.protocol.startsWith('http') && location.host) $('addr').value = location.host;
+if(location.protocol.startsWith('http') && location.host && !/github\.io$/.test(location.hostname)) $('addr').value = location.host;
 const getName=()=>{ const n=$('pname').value.trim()||'Survivor'; localStorage.ls_name=n; return n; };
 
 $('solo').onclick=()=>{ net=null; start(); };
@@ -530,7 +557,7 @@ function runGame(THREE){
   }
   function scarfTex(){return ctex(64,(x)=>{x.fillStyle='#fff';x.fillRect(0,0,64,64);x.fillStyle='#111';for(let i=0;i<8;i++)for(let j=0;j<8;j++)if((i+j)%2===0)x.fillRect(i*8,j*8,8,8);});}
   function makeCharacter(cfg){
-    const root=new THREE.Group();
+    const root=new THREE.Group(); root.rotation.order='YXZ';
     const M=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
     const add=(geo,mat,parent,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;};
     const skin=M(cfg.skin,.55), jacket=M(cfg.jacket,.85), pants=M(cfg.pants,.9);
@@ -571,7 +598,10 @@ function runGame(THREE){
   }
   function animate(ch,walkT,amp){
     const {legs,arms}=ch.userData, sw=Math.sin(walkT)*amp;
-    legs[0].rotation.x=sw; legs[1].rotation.x=-sw; arms[0].rotation.x=-sw*.8; arms[1].rotation.x=sw*.8;
+    legs[0].rotation.x=sw; legs[1].rotation.x=-sw;
+    if(ch.userData.zombie){ arms[0].rotation.x=arms[1].rotation.x=-1.3+Math.sin(walkT*.7)*.12; }
+    else if(ch.userData.armed){ arms[1].rotation.x=-1.3; arms[0].rotation.x=-1.1; }
+    else { arms[0].rotation.x=-sw*.8; arms[1].rotation.x=sw*.8; }
   }
   function label(text){
     const c=document.createElement('canvas'); c.width=256; c.height=64; const x=c.getContext('2d');
@@ -596,7 +626,13 @@ function runGame(THREE){
     else if(m.t==='join') addRemote(m.p);
     else if(m.t==='leave') removeRemote(m.id);
     else if(m.t==='full') netState='full';
-    else if(m.t==='s'){ const r=remotes.get(m.id); if(r){r.tx=m.x;r.ty=m.y;r.tz=m.z;r.tr=m.r;r.w=m.w;} }
+    else if(m.t==='s'){ const r=remotes.get(m.id); if(r){r.tx=m.x;r.ty=m.y;r.tz=m.z;r.tr=m.r;r.w=m.w;r.hp=m.hp;r.down=!!m.d;r.wp=m.wp;} }
+    else if(m.t==='e'){ if(!G.isHost())G.onEnemies(m); }
+    else if(m.t==='hit'){ if(G.isHost())G.hitEnemy(m.id,m.dmg); }
+    else if(m.t==='fx'){ G.onFx(m); }
+    else if(m.t==='dmg'){ if(m.to===myId)G.damage(m.v); }
+    else if(m.t==='rev'){ if(m.to===myId)G.revived(); }
+    else if(m.t==='msnact'){ G.msnAct(m); }
   }
   function netConnect(){
     if(!net)return; netState=retry?'reconnecting':'connecting';
@@ -660,6 +696,418 @@ function runGame(THREE){
     scene.environment=pm.fromScene(envScene,.02).texture;
   }
 
+  /* ===================== القتال والأعداء والمهام ===================== */
+  const G=(()=>{
+    const E=id=>document.getElementById(id);
+    const send=o=>{ if(tr&&netState==='online') tr.send(o); };
+    const isHost=()=>!net||(myId!==null&&netState==='online'&&myId<=Math.min(myId,...remotes.keys()));
+
+    /* ---------- الأسلحة ---------- */
+    const WEAPONS={
+      pistol:{n:'مسدس',mag:12,dmg:28,rate:.28,spread:.012,recoil:.018,auto:false,range:90,snd:'shot2',len:.3,rel:1.4},
+      rifle:{n:'بندقية',mag:30,dmg:19,rate:.11,spread:.022,recoil:.010,auto:true,range:140,snd:'shot',len:.75,rel:1.9},
+      sniper:{n:'قناصة',mag:5,dmg:110,rate:1.2,spread:.001,recoil:.07,auto:false,range:320,snd:'shot',len:.95,zoom:22,rel:2.6},
+      knife:{n:'سكين',melee:true,dmg:45,rate:.5,range:2.3,len:.25}
+    };
+    const ORDER=['pistol','rifle','sniper','knife'];
+    const st={hp:100,armor:0,down:false,downT:0,owned:{pistol:true,knife:true},
+      ammo:{pistol:{mag:12,res:36},rifle:{mag:0,res:0},sniper:{mag:0,res:0}},cur:'pistol',kills:0,
+      aim:false,crouch:false,fireBtn:false,trigger:false,reload:0,cool:0,actHeld:false,reviveT:0,holdT:0,moving:false,hm:0,hurt:0};
+    const msn={i:0,p:0};
+    try{
+      const s=JSON.parse(localStorage.ls_save||'null');
+      if(s&&s.owned){ Object.assign(st.owned,s.owned); for(const k in s.ammo)if(st.ammo[k])Object.assign(st.ammo[k],s.ammo[k]); st.kills=s.kills||0; if(!net)msn.i=Math.min(s.msn||0,99); }
+    }catch{}
+    function save(){ try{ localStorage.ls_save=JSON.stringify({owned:st.owned,ammo:st.ammo,kills:st.kills,msn:msn.i}); }catch{} }
+
+    /* ---------- الصوت (يُولَّد بالكود، بدون ملفات) ---------- */
+    let AC=null;
+    function audio(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch{} } if(AC&&AC.state==='suspended')AC.resume(); return AC; }
+    function sfx(kind,vol=1){
+      const a=audio(); if(!a||vol<.03)return; const t=a.currentTime, g=a.createGain(); g.connect(a.destination);
+      const burst=(dur,lp,gain)=>{ const len=(a.sampleRate*dur)|0, buf=a.createBuffer(1,len,a.sampleRate), d=buf.getChannelData(0);
+        for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+        const s=a.createBufferSource(); s.buffer=buf; const f=a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=lp; s.connect(f); f.connect(g);
+        g.gain.setValueAtTime(gain*vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur); s.start(t); };
+      const tone=(type,f0,f1,dur,gain)=>{ const o=a.createOscillator(); o.type=type; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+        o.connect(g); g.gain.setValueAtTime(gain*vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur); o.start(t); o.stop(t+dur+.02); };
+      switch(kind){
+        case 'shot': burst(.2,3200,.55); break;
+        case 'shot2': burst(.14,2000,.45); break;
+        case 'swing': burst(.09,900,.25); break;
+        case 'hit': tone('square',520,240,.06,.18); break;
+        case 'hurt': tone('sine',120,50,.18,.5); break;
+        case 'empty': tone('square',900,700,.04,.15); break;
+        case 'reload': tone('square',300,200,.05,.2); setTimeout(()=>sfx('empty',vol),500); break;
+        case 'pick': tone('sine',600,1000,.12,.25); break;
+        case 'groan': tone('sawtooth',95,55,.6,.12); break;
+      }
+    }
+    addEventListener('pointerdown',()=>audio(),{once:true});
+
+    /* ---------- مؤثرات بصرية ---------- */
+    const fxList=[];
+    const sparkGeo=new THREE.BoxGeometry(.07,.07,.07);
+    const sparkMat={red:new THREE.MeshBasicMaterial({color:0xaa1111}),yel:new THREE.MeshBasicMaterial({color:0xffcc66}),gray:new THREE.MeshBasicMaterial({color:0x9a9185})};
+    function puff(p,kind,n=6){ for(let i=0;i<n;i++){ const m=new THREE.Mesh(sparkGeo,sparkMat[kind]); m.position.copy(p); scene.add(m);
+      fxList.push({m,v:new THREE.Vector3((Math.random()-.5)*3,Math.random()*3,(Math.random()-.5)*3),t:.5}); } }
+    const tracerMat=new THREE.LineBasicMaterial({color:0xfff2b0,transparent:true,opacity:.9});
+    function tracer(a,b){ const g=new THREE.BufferGeometry().setFromPoints([a,b]); const l=new THREE.Line(g,tracerMat); scene.add(l); fxList.push({line:l,t:.07}); }
+    const flash=new THREE.PointLight(0xffd9a0,0,14,2); scene.add(flash); let flashT=0;
+
+    /* ---------- السلاح في اليد ---------- */
+    const gunMat=new THREE.MeshStandardMaterial({color:0x1d2024,roughness:.5,metalness:.6});
+    const knifeMat=new THREE.MeshStandardMaterial({color:0xb9bec4,roughness:.3,metalness:.9});
+    function setHeld(ch,key){
+      const arm=ch.userData.arms[1]; if(ch.userData.gun){ arm.remove(ch.userData.gun); }
+      const w=WEAPONS[key]||WEAPONS.pistol, w1=key==='knife'?.03:.07;
+      const g=new THREE.Mesh(new THREE.BoxGeometry(w1,w.len,key==='knife'?.05:.09),key==='knife'?knifeMat:gunMat);
+      g.position.set(0,-.5-w.len/2+.08,0); g.castShadow=true; arm.add(g); ch.userData.gun=g; ch.userData.armed=true;
+    }
+    setHeld(player,st.cur);
+
+    /* ---------- الأعداء ---------- */
+    const ETYPE={walker:{hp:60,sp:2.0,dmg:8,s:1},runner:{hp:40,sp:4.6,dmg:6,s:.95},brute:{hp:220,sp:1.7,dmg:20,s:1.35}};
+    const CODE={w:'walker',r:'runner',b:'brute'}, RCODE={walker:'w',runner:'r',brute:'b'};
+    const zg={body:new THREE.BoxGeometry(.5,.62,.28),head:new THREE.SphereGeometry(.15,10,8),limb:new THREE.CapsuleGeometry(.08,.5,3,6),leg:new THREE.CapsuleGeometry(.11,.65,3,6)};
+    const zm={};
+    function zmat(type){ if(!zm[type]){ const c={walker:[0x7a8a64,0x4a4538],runner:[0x8c7b62,0x3b3b42],brute:[0x6c7a58,0x2e2927]}[type];
+      zm[type]={skin:new THREE.MeshStandardMaterial({color:c[0],roughness:.9}),cloth:new THREE.MeshStandardMaterial({color:c[1],roughness:1}),blood:new THREE.MeshStandardMaterial({color:0x5a0e0e,roughness:.8})}; } return zm[type]; }
+    function makeZombie(type){
+      const m=zmat(type), s=ETYPE[type].s, root=new THREE.Group(); root.rotation.order='YXZ';
+      const add=(g,mat,p,x,y,z)=>{ const o=new THREE.Mesh(g,mat); o.position.set(x,y,z); o.castShadow=true; p.add(o); return o; };
+      const legs=[]; for(const sd of[-1,1]){ const l=new THREE.Group(); l.position.set(sd*.14,.95,0); root.add(l); add(zg.leg,m.cloth,l,0,-.42,0); legs.push(l); }
+      const torso=new THREE.Group(); torso.position.y=1.05; root.add(torso);
+      add(zg.body,m.cloth,torso,0,.33,0);
+      add(zg.body,m.blood,torso,.1,.25,.1).scale.set(.35,.3,.3);
+      add(zg.head,m.skin,torso,0,.88,.03).scale.set(.9,1.1,1);
+      const arms=[]; for(const sd of[-1,1]){ const a=new THREE.Group(); a.position.set(sd*.34,.6,0); torso.add(a); add(zg.limb,m.skin,a,0,-.25,0); arms.push(a); }
+      root.userData={legs,arms,zombie:true}; root.scale.setScalar(1.05*s); return root;
+    }
+    const enemies=new Map(); let eid=0, spawnT=2;
+    function spawnEnemy(id,type,x,z,hp){
+      const mesh=makeZombie(type); mesh.position.set(x,0,z); scene.add(mesh);
+      const e={id,type,mesh,x,z,tx:x,tz:z,tr:0,hp:hp===undefined?ETYPE[type].hp:hp,wander:Math.random()*6.28,wt:0,idle:false,atk:0,t:0,mv:0,alert:0};
+      enemies.set(id,e); return e;
+    }
+    function killEnemy(e){ puff(new THREE.Vector3(e.mesh.position.x,1,e.mesh.position.z),'red',10); scene.remove(e.mesh); enemies.delete(e.id); }
+    function blocked(x,z){ for(const c of colliders) if(x>c.x1-1.5&&x<c.x2+1.5&&z>c.z1-1.5&&z<c.z2+1.5) return true; return false; }
+    function collideR(p,R){
+      for(const c of colliders){
+        const nx=Math.max(c.x1,Math.min(p.x,c.x2)), nz=Math.max(c.z1,Math.min(p.z,c.z2));
+        const dx=p.x-nx, dz=p.z-nz, d=Math.hypot(dx,dz);
+        if(d<R){ if(d>0){p.x=nx+dx/d*R;p.z=nz+dz/d*R;} else p.x=c.x1-R; }
+      }
+    }
+    function targets(){
+      const l=[]; if(!st.down) l.push({id:'me',x:player.position.x,z:player.position.z});
+      remotes.forEach((r,id)=>{ if(!r.down) l.push({id,x:r.ch.position.x,z:r.ch.position.z}); });
+      return l;
+    }
+    function alertAt(x,z){ if(!isHost())return; enemies.forEach(e=>{ if(Math.hypot(e.x-x,e.z-z)<60)e.alert=8; }); }
+
+    function hostSim(dt){
+      const T=targets(); if(!T.length)return;
+      const want=Math.min(26,10+3*remotes.size+(kDay<.4?6:0));
+      spawnT-=dt;
+      if(enemies.size<want&&spawnT<=0){
+        spawnT=1.2; const b=T[(Math.random()*T.length)|0], a=Math.random()*6.283, d=45+Math.random()*40;
+        const x=b.x+Math.cos(a)*d, z=b.z+Math.sin(a)*d;
+        if(Math.abs(x)<280&&Math.abs(z)<280&&!blocked(x,z)){ const r=Math.random(); spawnEnemy('e'+(++eid),r<.12?'brute':r<.4?'runner':'walker',x,z); }
+      }
+      for(const e of enemies.values()){
+        let best=null,bd=1e9; for(const p of T){ const d=Math.hypot(p.x-e.x,p.z-e.z); if(d<bd){bd=d;best=p;} }
+        if(bd>150){ killEnemy(e); continue; }
+        const ty=ETYPE[e.type]; let mv=0; e.alert-=dt;
+        if(bd<(e.alert>0?60:28)){
+          const dx=best.x-e.x, dz=best.z-e.z, L=Math.max(bd,.001); e.tr=Math.atan2(dx,dz);
+          if(bd>1.3){ e.x+=dx/L*ty.sp*dt; e.z+=dz/L*ty.sp*dt; mv=ty.sp; }
+          else { e.atk-=dt; if(e.atk<=0){ e.atk=1; if(best.id==='me')damage(ty.dmg); else send({t:'dmg',to:best.id,v:ty.dmg}); } }
+        } else {
+          e.wt-=dt; if(e.wt<=0){ e.wt=2+Math.random()*3; e.wander=Math.random()*6.283; e.idle=Math.random()<.4; }
+          if(!e.idle){ e.x+=Math.sin(e.wander)*.9*dt; e.z+=Math.cos(e.wander)*.9*dt; e.tr=e.wander; mv=.9; }
+        }
+        collideR(e,.5); e.mv=mv;
+      }
+    }
+    function hitEnemy(id,dmg){
+      const e=enemies.get(id); if(!e)return;
+      if(isHost()){
+        e.hp-=dmg; e.alert=8;
+        if(e.hp<=0){ killEnemy(e); st.kills++; msnKill(); }
+      }
+    }
+    function onEnemies(m){
+      const seen=new Set();
+      for(const a of m.l){
+        seen.add(a[0]); const n=parseInt(String(a[0]).slice(1),10); if(n>eid)eid=n;
+        let e=enemies.get(a[0]); if(!e) e=spawnEnemy(a[0],CODE[a[1]],a[2],a[3],a[5]);
+        e.tx=a[2]; e.tz=a[3]; e.tr=a[4]; e.hp=a[5]; e.mv=a[6]?ETYPE[e.type].sp:0;
+      }
+      for(const e of [...enemies.values()]) if(!seen.has(e.id)) killEnemy(e);
+      if(m.m){ const ch=m.m[0]!==msn.i; msn.i=m.m[0]; msn.p=m.m[1]; if(ch)onMsnChange(); }
+    }
+    function hostBroadcast(){
+      const l=[]; enemies.forEach(e=>l.push([e.id,RCODE[e.type],Math.round(e.x*10)/10,Math.round(e.z*10)/10,Math.round(e.tr*100)/100,e.hp,e.mv>0?1:0]));
+      send({t:'e',l,m:[msn.i,Math.round(msn.p*10)/10]});
+    }
+
+    /* ---------- الصحة ---------- */
+    function damage(v){
+      if(st.down)return;
+      const a=Math.min(st.armor,v*.6); st.armor-=a; st.hp-=v-a; st.hurt=1; sfx('hurt');
+      if(st.hp<=0){ st.hp=0; st.down=true; st.downT=0; st.fireBtn=false; notice('أنت مصاب! انتظر إنقاذاً من زميل…'); }
+    }
+    function respawn(){
+      player.position.set(-28,0,-15); st.hp=60; st.down=false; notice('عدت للحياة عند القاعدة');
+    }
+    function revived(){ if(!st.down)return; st.down=false; st.hp=40; notice('أنقذك زميلك'); }
+
+    /* ---------- التصويب وإطلاق النار ---------- */
+    const D=new THREE.Vector3(), O=new THREE.Vector3(), HEAD=new THREE.Vector3();
+    function rayWalls(o,d,maxT){
+      let best=maxT;
+      for(const c of colliders){
+        let t0=0,t1=best,ok=true;
+        for(let k=0;k<2;k++){
+          const oo=k?o.z:o.x, dd=k?d.z:d.x, lo=k?c.z1:c.x1, hi=k?c.z2:c.x2;
+          if(Math.abs(dd)<1e-6){ if(oo<lo||oo>hi){ok=false;break;} }
+          else { let a=(lo-oo)/dd, b=(hi-oo)/dd; if(a>b){const q=a;a=b;b=q;} if(a>t0)t0=a; if(b<t1)t1=b; if(t0>t1){ok=false;break;} }
+        }
+        if(ok&&t0>.3&&t0<best)best=t0;
+      }
+      return best;
+    }
+    function raySphere(o,d,cx,cy,cz,r){
+      const ox=o.x-cx,oy=o.y-cy,oz=o.z-cz, b=ox*d.x+oy*d.y+oz*d.z, c=ox*ox+oy*oy+oz*oz-r*r, disc=b*b-c;
+      if(disc<0)return null; const t=-b-Math.sqrt(disc); return t>0?t:null;
+    }
+    function fire(){
+      const w=WEAPONS[st.cur];
+      if(w.melee){
+        st.cool=w.rate; sfx('swing'); let best=null,bd=w.range;
+        enemies.forEach(e=>{
+          const dx=e.mesh.position.x-player.position.x, dz=e.mesh.position.z-player.position.z, d=Math.hypot(dx,dz);
+          if(d<bd){ let da=Math.atan2(dx,dz)-player.rotation.y; da=Math.atan2(Math.sin(da),Math.cos(da)); if(Math.abs(da)<1.0){best=e;bd=d;} }
+        });
+        if(best){ puff(new THREE.Vector3(best.mesh.position.x,1.3,best.mesh.position.z),'red',5); sfx('hit'); st.hm=1;
+          if(isHost())hitEnemy(best.id,w.dmg); else send({t:'hit',id:best.id,dmg:w.dmg}); }
+        return;
+      }
+      const a=st.ammo[st.cur];
+      if(a.mag<=0){ sfx('empty'); st.cool=.3; if(a.res>0)startReload(); return; }
+      a.mag--; st.cool=w.rate;
+      camera.getWorldDirection(D);
+      const sp=w.spread*(st.aim?.35:1)*(st.crouch?.7:1)*(st.moving?1.7:1);
+      D.x+=(Math.random()-.5)*sp*2; D.y+=(Math.random()-.5)*sp*2; D.z+=(Math.random()-.5)*sp*2; D.normalize();
+      HEAD.set(player.position.x,player.position.y+1.5,player.position.z);
+      O.copy(camera.position).addScaledVector(D,camera.position.distanceTo(HEAD));
+      const wallT=rayWalls(O,D,w.range); let bestT=wallT,bestE=null,head=false;
+      enemies.forEach(e=>{
+        const s=ETYPE[e.type].s, px=e.mesh.position.x, pz=e.mesh.position.z; let t;
+        t=raySphere(O,D,px,2.03*s,pz,.26*s); if(t!==null&&t<bestT){bestT=t;bestE=e;head=true;}
+        t=raySphere(O,D,px,1.45*s,pz,.42*s); if(t!==null&&t<bestT){bestT=t;bestE=e;head=false;}
+        t=raySphere(O,D,px,.6*s,pz,.38*s); if(t!==null&&t<bestT){bestT=t;bestE=e;head=false;}
+      });
+      const end=O.clone().addScaledVector(D,bestT);
+      const muzzle=new THREE.Vector3(player.position.x+Math.sin(player.rotation.y)*.7,player.position.y+1.35,player.position.z+Math.cos(player.rotation.y)*.7);
+      tracer(muzzle,end); sfx(w.snd,1);
+      flash.position.copy(muzzle); flash.intensity=18; flashT=.05;
+      if(bestE){
+        const dmg=w.dmg*(head?2:1); puff(end,'red',5); sfx('hit',.7); st.hm=1;
+        if(isHost())hitEnemy(bestE.id,dmg); else send({t:'hit',id:bestE.id,dmg});
+      } else puff(end,'gray',4);
+      send({t:'fx',k:'shot',w:st.cur,a:[+muzzle.x.toFixed(1),+muzzle.y.toFixed(1),+muzzle.z.toFixed(1)],b:[+end.x.toFixed(1),+end.y.toFixed(1),+end.z.toFixed(1)]});
+      alertAt(player.position.x,player.position.z);
+      camPitch=Math.max(-.1,camPitch-w.recoil*(st.aim?.6:1)); camYaw+=(Math.random()-.5)*w.recoil*.8;
+    }
+    function startReload(){
+      const w=WEAPONS[st.cur]; if(w.melee||st.reload>0)return; const a=st.ammo[st.cur];
+      if(a.mag>=w.mag||a.res<=0)return; st.reload=w.rel; sfx('reload');
+    }
+    function finishReload(){
+      const w=WEAPONS[st.cur], a=st.ammo[st.cur], take=Math.min(w.mag-a.mag,a.res); a.mag+=take; a.res-=take;
+    }
+    function swap(){
+      const i=ORDER.indexOf(st.cur); let n=i;
+      for(let k=1;k<=ORDER.length;k++){ const c=ORDER[(i+k)%ORDER.length]; if(st.owned[c]){n=ORDER.indexOf(c);break;} }
+      st.cur=ORDER[n]; st.reload=0; st.aim=false; setHeld(player,st.cur); sfx('empty');
+    }
+    function tryFire(dt){
+      st.cool-=dt;
+      if(st.reload>0){ st.reload-=dt; if(st.reload<=0)finishReload(); st.trigger=false; return; }
+      const w=WEAPONS[st.cur], want=st.down?false:(w.auto?(st.fireBtn||keys.KeyF):(st.trigger||false));
+      st.trigger=false;
+      if(want&&st.cool<=0)fire();
+    }
+
+    /* ---------- العناصر الملتقطة ---------- */
+    const PCOL={rifle:0x44505a,sniper:0x3a5a3a,medkit:0xf2f2f2,ammo:0xe0b030,armor:0x2c6cd0};
+    const picks=[];
+    function addPick(k,x,z){
+      const big=k==='rifle'||k==='sniper';
+      const mat=new THREE.MeshStandardMaterial({color:PCOL[k],roughness:.5,emissive:PCOL[k],emissiveIntensity:.35});
+      const g=new THREE.Group(); const b=new THREE.Mesh(big?new THREE.BoxGeometry(.9,.12,.2):new THREE.BoxGeometry(.5,.35,.35),mat); b.castShadow=true; g.add(b);
+      if(k==='medkit'){ const r=new THREE.MeshBasicMaterial({color:0xd02020}); const c1=new THREE.Mesh(new THREE.BoxGeometry(.3,.1,.37),r), c2=new THREE.Mesh(new THREE.BoxGeometry(.1,.37,.3),r); c1.position.y=.0; g.add(c1,c2); }
+      g.position.set(x,.9,z); scene.add(g); picks.push({k,g,x,z,t:0});
+    }
+    [['rifle',-30,-17.5],['medkit',-26,-17],['ammo',-33,-17],['armor',-24,-16],['ammo',8,-12],['medkit',-8,20],['ammo',22,-5],
+     ['sniper',56,13],['ammo',60,13],['armor',-33,37],['medkit',-40,28],['ammo',34,-16],['medkit',34,36],['ammo',-62,0]].forEach(a=>addPick(...a));
+    function reward(r){
+      if(!r)return;
+      if(r.ammo){ const add={pistol:24,rifle:60,sniper:8}; for(const k in add)if(st.owned[k])st.ammo[k].res+=add[k]*r.ammo; }
+      if(r.hp)st.hp=Math.min(100,st.hp+r.hp); if(r.armor)st.armor=Math.min(100,st.armor+r.armor);
+    }
+    function take(k){
+      if(k==='rifle'||k==='sniper'){
+        const a=st.ammo[k], add=k==='rifle'?60:10;
+        if(!st.owned[k]){ st.owned[k]=true; a.mag=WEAPONS[k].mag; a.res=add; notice('حصلت على '+WEAPONS[k].n); } else { a.res+=add; notice('ذخيرة '+WEAPONS[k].n); }
+        return true;
+      }
+      if(k==='medkit'){ if(st.hp>=100)return false; st.hp=Math.min(100,st.hp+50); notice('+ صحة'); return true; }
+      if(k==='armor'){ if(st.armor>=100)return false; st.armor=Math.min(100,st.armor+50); notice('+ درع'); return true; }
+      if(k==='ammo'){ reward({ammo:1}); notice('+ ذخيرة'); return true; }
+      return false;
+    }
+
+    /* ---------- المهام ---------- */
+    const MISSIONS=[
+      {title:'الإشارة الأولى',desc:'اذهب إلى قاعدة الناجين',type:'goto',x:-30,z:-14,r:6,rew:{ammo:1}},
+      {title:'تنظيف المحيط',desc:'اقضِ على المصابين',type:'kill',n:5,x:-30,z:-14,rew:{hp:30,ammo:1}},
+      {title:'جهاز الإرسال',desc:'اذهب إلى البيت الأحمر شرقاً',type:'goto',x:30,z:-16,r:6},
+      {title:'تشغيل الجهاز',desc:'فعّل جهاز الإرسال (اضغط مطولاً: تفاعل)',type:'interact',x:30,z:-16,r:4,hold:3,rew:{ammo:1}},
+      {title:'صمود',desc:'اصمد حتى يلتقط الجهاز الإشارة',type:'survive',t:45,x:30,z:-16,r:25,rew:{hp:50,armor:50}},
+      {title:'الأعداد تزداد',desc:'اقضِ على المصابين',type:'kill',n:10,x:30,z:-16,rew:{ammo:2}},
+      {title:'استكشاف',desc:'استكشف البيت المهجور جنوباً',type:'goto',x:36,z:37,r:7},
+      {title:'الدواء',desc:'ابحث عن الدواء في البيت الغربي',type:'goto',x:-62,z:0,r:7},
+      {title:'نداء الراديو',desc:'التقط الإشارة (اضغط مطولاً: تفاعل)',type:'interact',x:-62,z:0,r:4,hold:3,rew:{hp:100,armor:100,ammo:3}}
+    ];
+    const beacon=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,70,14,1,true),
+      new THREE.MeshBasicMaterial({color:0xffa030,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,side:THREE.DoubleSide}));
+    scene.add(beacon);
+    function onMsnChange(){ const M=MISSIONS[msn.i]; beacon.visible=!!M&&M.x!==undefined; if(M&&M.x!==undefined)beacon.position.set(M.x,35,M.z); }
+    function advance(){
+      const M=MISSIONS[msn.i]; if(!M)return; msn.i++; msn.p=0; const nm=MISSIONS[msn.i];
+      const txt='✔ '+M.title+(nm?'\nالمهمة التالية: '+nm.title:'\nأتممت المهام الحالية — المزيد قريباً');
+      notice(txt); reward(M.rew); send({t:'fx',k:'msg',txt,rew:M.rew}); onMsnChange(); save();
+    }
+    function msnKill(){ const M=MISSIONS[msn.i]; if(M&&M.type==='kill'){ msn.p++; if(msn.p>=M.n)advance(); } }
+    function msnUpdate(dt){
+      const M=MISSIONS[msn.i]; if(!M)return; const T=targets();
+      if(M.type==='goto'){ if(T.some(p=>Math.hypot(p.x-M.x,p.z-M.z)<M.r))advance(); }
+      else if(M.type==='survive'){ if(T.some(p=>Math.hypot(p.x-M.x,p.z-M.z)<M.r)){ msn.p+=dt; if(msn.p>=M.t)advance(); } }
+    }
+    function interactUpdate(dt){
+      const act=(st.actHeld||keys.KeyE)&&!st.down; const pr=E('prompt'); let txt='';
+      let tgt=null; remotes.forEach((r,id)=>{ if(r.down&&Math.hypot(r.ch.position.x-player.position.x,r.ch.position.z-player.position.z)<2.6)tgt=id; });
+      if(tgt!==null&&!st.down){
+        txt='اضغط مطولاً: إنقاذ الزميل';
+        if(act){ st.reviveT+=dt; txt='جاري الإنقاذ '+Math.round(st.reviveT/2.5*100)+'%'; if(st.reviveT>=2.5){ send({t:'rev',to:tgt}); st.reviveT=0; notice('أنقذت زميلك'); } } else st.reviveT=0;
+      } else {
+        st.reviveT=0; const M=MISSIONS[msn.i];
+        if(M&&M.type==='interact'&&!st.down&&Math.hypot(M.x-player.position.x,M.z-player.position.z)<M.r){
+          txt='اضغط مطولاً: تفاعل';
+          if(act){ st.holdT+=dt; txt='جاري التفعيل '+Math.round(st.holdT/M.hold*100)+'%';
+            if(st.holdT>=M.hold){ st.holdT=0; if(isHost())advance(); else send({t:'msnact',i:msn.i}); } } else st.holdT=0;
+        } else st.holdT=0;
+      }
+      if(pr.textContent!==txt){ pr.textContent=txt; pr.style.display=txt?'block':'none'; }
+    }
+
+    /* ---------- الرسائل والواجهة ---------- */
+    let noticeT=0;
+    function notice(t){ const el=E('msg'); el.textContent=t; el.style.opacity=1; noticeT=4; }
+    let lastHud='';
+    function hud(){
+      E('hp').style.width=Math.max(0,st.hp)+'%'; E('ar').style.width=Math.max(0,st.armor)+'%';
+      const w=WEAPONS[st.cur], a=st.ammo[st.cur];
+      const s=(w.melee?w.n:w.n+'  '+a.mag+' / '+a.res)+(st.reload>0?'  ↻':'');
+      const M=MISSIONS[msn.i]; let m='';
+      if(M){ m='المهمة '+(msn.i+1)+': '+M.title+'\n'+M.desc;
+        if(M.type==='kill')m+=' ('+msn.p+'/'+M.n+')'; if(M.type==='survive')m+=' ('+Math.floor(msn.p)+'/'+M.t+'ث)';
+        if(M.x!==undefined)m+='\n'+Math.round(Math.hypot(M.x-player.position.x,M.z-player.position.z))+' م'; }
+      else m='أتممت المهام الحالية — المزيد قريباً';
+      const key=s+'|'+m+'|'+st.down;
+      if(key!==lastHud){ lastHud=key; E('ammo').textContent=s; E('mission').textContent=m; E('bSwap').textContent=w.n; }
+      E('hm').style.opacity=st.hm; E('hurt').style.opacity=st.hurt*.6; E('down').style.display=st.down?'flex':'none';
+      if(st.down)E('down').textContent='مصاب — انتظر زميلاً ينقذك ('+Math.max(0,Math.ceil((remotes.size?30:5)-st.downT))+')';
+      E('crosshair').className=st.aim?'aim':'';
+    }
+
+    /* ---------- الأزرار ---------- */
+    function hold(id,down,up){
+      const el=E(id);
+      el.addEventListener('pointerdown',e=>{ e.preventDefault(); try{el.setPointerCapture(e.pointerId);}catch{} down(); el.style.background='#ffffff55'; });
+      const end=()=>{ up(); el.style.background=''; };
+      el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
+    }
+    hold('bFire',()=>{st.fireBtn=true;st.trigger=true;},()=>{st.fireBtn=false;});
+    hold('bAct',()=>{st.actHeld=true;},()=>{st.actHeld=false;});
+    const tap=(id,fn)=>E(id).addEventListener('pointerdown',e=>{e.preventDefault();fn();});
+    tap('bAim',()=>{st.aim=!st.aim;E('bAim').style.background=st.aim?'#e02b2b88':'';});
+    tap('bCrouch',()=>{st.crouch=!st.crouch;E('bCrouch').style.background=st.crouch?'#e02b2b88':'';});
+    tap('bReload',startReload); tap('bSwap',swap);
+    addEventListener('keydown',e=>{
+      if(e.code==='KeyR')startReload(); else if(e.code==='KeyQ')swap(); else if(e.code==='KeyC'){st.crouch=!st.crouch;} else if(e.code==='KeyV'){st.aim=!st.aim;}
+      else if(e.code==='KeyF'&&!e.repeat)st.trigger=true;
+    });
+
+    /* ---------- التحديث كل إطار ---------- */
+    let hostT=0, saveT=0;
+    function update(dt,moving){
+      st.moving=moving;
+      tryFire(dt); interactUpdate(dt);
+      if(st.down){ st.downT+=dt; if(st.downT>=(remotes.size?30:5))respawn(); }
+      player.rotation.x+=((st.down?-1.45:0)-player.rotation.x)*Math.min(1,dt*8);
+      const ty=(st.crouch?.82:1)*1.05; player.scale.y+=(ty-player.scale.y)*Math.min(1,dt*10);
+      const host=isHost();
+      if(host){ hostSim(dt); msnUpdate(dt); hostT+=dt; if(hostT>=.1){ hostT=0; if(net)hostBroadcast(); } }
+      enemies.forEach(e=>{
+        const m=e.mesh;
+        if(host){ m.position.set(e.x,0,e.z); m.rotation.y=e.tr; }
+        else { const k=Math.min(1,dt*8); m.position.x+=(e.tx-m.position.x)*k; m.position.z+=(e.tz-m.position.z)*k;
+          let d=e.tr-m.rotation.y; d=Math.atan2(Math.sin(d),Math.cos(d)); m.rotation.y+=d*k; e.x=m.position.x; e.z=m.position.z; }
+        e.t+=dt*(e.mv>0?e.mv*2.2:0); animate(m,e.t,e.mv>0?.8:.05);
+        const dd=Math.hypot(m.position.x-player.position.x,m.position.z-player.position.z);
+        if(dd<16&&Math.random()<dt*.12)sfx('groan',(1-dd/16)*.6);
+      });
+      remotes.forEach(r=>{
+        r.ch.rotation.x+=((r.down?-1.45:0)-r.ch.rotation.x)*Math.min(1,dt*8);
+        if(r.wp&&r.heldWp!==r.wp&&WEAPONS[r.wp]){ setHeld(r.ch,r.wp); r.heldWp=r.wp; }
+      });
+      for(const p of picks){
+        p.g.rotation.y+=dt*1.5; p.g.position.y=.9+Math.sin(performance.now()/400+p.x)*.12;
+        if(p.t>0){ p.t-=dt; p.g.visible=p.t<=0; continue; }
+        if(!st.down&&Math.hypot(p.x-player.position.x,p.z-player.position.z)<1.6&&take(p.k)){ sfx('pick'); p.t=90; p.g.visible=false; }
+      }
+      for(let i=fxList.length-1;i>=0;i--){
+        const f=fxList[i]; f.t-=dt;
+        if(f.m){ f.m.position.addScaledVector(f.v,dt); f.v.y-=9*dt; }
+        if(f.t<=0){ if(f.m)scene.remove(f.m); if(f.line){scene.remove(f.line);f.line.geometry.dispose();} fxList.splice(i,1); }
+      }
+      if(flashT>0){ flashT-=dt; if(flashT<=0)flash.intensity=0; }
+      st.hm=Math.max(0,st.hm-dt*4); st.hurt=Math.max(0,st.hurt-dt*1.5);
+      if(noticeT>0){ noticeT-=dt; if(noticeT<=0)E('msg').style.opacity=0; }
+      saveT+=dt; if(saveT>10){ saveT=0; save(); }
+      hud();
+      beacon.material.opacity=.22+.08*Math.sin(performance.now()/300);
+    }
+    addEventListener('pagehide',save); addEventListener('visibilitychange',()=>{ if(document.hidden)save(); });
+    onMsnChange(); notice('ابدأ: اتبع الشعاع البرتقالي');
+
+    return {
+      update, isHost, damage, revived, onEnemies, hitEnemy, advance, alertAt, tracer, sfx, notice, reward,
+      speedMul:()=>(st.crouch?.55:1)*(st.aim?.65:1), isDown:()=>st.down, isAim:()=>st.aim,
+      fov:()=>st.aim?(WEAPONS[st.cur].zoom||42):58,
+      netState:()=>({hp:Math.round(st.hp),d:st.down?1:0,wp:st.cur}),
+      onFx(m){
+        if(m.k==='shot'){ const a=new THREE.Vector3(...m.a), b=new THREE.Vector3(...m.b); tracer(a,b); sfx((WEAPONS[m.w]||WEAPONS.pistol).snd||'shot',Math.max(0,1-a.distanceTo(player.position)/90)); alertAt(a.x,a.z); }
+        else if(m.k==='msg'){ notice(m.txt); reward(m.rew); }
+      },
+      msnAct(m){ if(isHost()&&m.i===msn.i)advance(); }
+    };
+  })();
+
   /* ---------- حلقة اللعب ---------- */
   let vy=0, walkT=0, dayT=.3, last=performance.now(), fpsAcc=0, fpsN=0, fps=60;
   const camTarget=new THREE.Vector3();
@@ -677,21 +1125,22 @@ function runGame(THREE){
     let ix=joy.x, iy=joy.y;
     if(keys.KeyA)ix-=1; if(keys.KeyD)ix+=1; if(keys.KeyW)iy-=1; if(keys.KeyS)iy+=1;
     if(keys.Space)jumpReq=true;
-    const mag=Math.min(1,Math.hypot(ix,iy)), sprint=run||keys.ShiftLeft;
+    const mag=G.isDown()?0:Math.min(1,Math.hypot(ix,iy)), sprint=run||keys.ShiftLeft;
     const fx=-Math.sin(camYaw), fz=-Math.cos(camYaw), rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
     let moveAmp=0;
     if(mag>.1){
       let dx=fx*(-iy)+rx*ix, dz=fz*(-iy)+rz*ix; const l=Math.hypot(dx,dz)||1; dx/=l; dz/=l;
-      const speed=(sprint?7:3.8)*mag;
+      const speed=(sprint?7:3.8)*mag*G.speedMul();
       player.position.x+=dx*speed*dt; player.position.z+=dz*speed*dt;
       const target=Math.atan2(dx,dz); let d=target-player.rotation.y; d=Math.atan2(Math.sin(d),Math.cos(d));
       player.rotation.y+=d*Math.min(1,dt*12);
       walkT+=dt*(sprint?12:8)*mag; moveAmp=(sprint?.9:.6)*Math.min(1,mag*1.5);
     }
     collide(player.position);
-    if(jumpReq&&player.position.y<=0.001)vy=6; jumpReq=false;
+    if(jumpReq&&player.position.y<=0.001&&!G.isDown())vy=6; jumpReq=false;
     vy-=18*dt; player.position.y=Math.max(0,player.position.y+vy*dt); if(player.position.y===0&&vy<0)vy=0;
     animate(player,walkT,moveAmp);
+    G.update(dt,mag>.1);
 
     // ---- لاعبون آخرون ----
     remotes.forEach(r=>{
@@ -702,11 +1151,12 @@ function runGame(THREE){
       const sp=Math.hypot(p.x-ox,p.z-oz)/Math.max(dt,.001); r.t+=dt*(sp>5?12:8)*(sp>.3?1:0); animate(r.ch,r.t,sp>.3?(sp>5?.9:.6):0);
     });
     if(tr&&netState==='online'&&now-lastSend>66){
-      lastSend=now; tr.send({t:'s',x:+player.position.x.toFixed(2),y:+player.position.y.toFixed(2),z:+player.position.z.toFixed(2),r:+player.rotation.y.toFixed(2),w:mag});
+      lastSend=now; tr.send({t:'s',x:+player.position.x.toFixed(2),y:+player.position.y.toFixed(2),z:+player.position.z.toFixed(2),r:+player.rotation.y.toFixed(2),w:mag,...G.netState()});
     }
 
     // ---- كاميرا ----
-    const dist=5.2;
+    const dist=G.isAim()?3.4:5.2;
+    camera.fov+=(G.fov()-camera.fov)*Math.min(1,dt*10); camera.updateProjectionMatrix();
     camTarget.set(player.position.x+Math.sin(camYaw)*Math.cos(camPitch)*dist, player.position.y+1.7+Math.sin(camPitch)*dist, player.position.z+Math.cos(camYaw)*Math.cos(camPitch)*dist);
     camera.position.lerp(camTarget,Math.min(1,dt*12));
     camera.position.y=Math.max(.4,camera.position.y);
