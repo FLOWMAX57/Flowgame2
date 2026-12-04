@@ -286,19 +286,31 @@ $('scan').onclick=async()=>{
 $('retry').onclick=()=>start();
 
 
-/* ============ التحديث عن بعد ============ */
+/* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+const UPDATE_BASE='https://flowmax57.github.io/Flowgame2/';
+const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','sw.js','lib/three.module.js'];
 (async()=>{
-  try{ const j=await (await fetch('./version.json?'+Date.now(),{cache:'no-store'})).json(); $('ver').textContent='الإصدار '+j.v; }
-  catch{ $('ver').textContent='الإصدار: محلي/بدون اتصال'; }
+  try{ const j=await (await fetch('./version.json?'+Date.now(),{cache:'no-store'})).json(); $('ver').textContent='الإصدار '+j.v+(j.bundled?' (مدمجة)':''); }
+  catch{ $('ver').textContent='الإصدار: غير معروف'; }
 })();
 $('upd').onclick=async()=>{
-  $('ver').textContent='جاري التحديث…';
+  if(!navigator.onLine){ $('ver').textContent='وصّل بالإنترنت أولاً للتحديث.'; return; }
+  $('ver').textContent='جاري التحقق من تحديث…';
   try{
-    if('serviceWorker' in navigator){ for(const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); }
-    if(window.caches){ for(const k of await caches.keys()) await caches.delete(k); }
-  }catch{}
-  location.href=location.pathname+'?u='+Date.now();
+    const j=await (await fetch(UPDATE_BASE+'version.json?'+Date.now(),{cache:'no-store'})).json();
+    if(!('caches' in window)) throw new Error('no-cache-api');
+    const c=await caches.open('ls-cache-v3');
+    $('ver').textContent='جاري تنزيل التحديث…';
+    for(const f of UPDATE_FILES){
+      try{ const res=await fetch(UPDATE_BASE+f+'?'+Date.now(),{mode:'no-cors',cache:'no-store'}); await c.put('./'+f,res); }catch{}
+    }
+    await c.put('./version.json',new Response(JSON.stringify(j),{headers:{'Content-Type':'application/json'}}));
+    $('ver').textContent='تم تنزيل الإصدار '+j.v+' — يعاد التشغيل…';
+  }catch(e){
+    $('ver').textContent='تعذّر التحديث. تأكد من الإنترنت وحاول مرة أخرى.'; return;
+  }
+  setTimeout(()=>location.href=location.pathname+'?u='+Date.now(),700);
 };
 
 let started=false;

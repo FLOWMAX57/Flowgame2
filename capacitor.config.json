@@ -2,9 +2,6 @@
   "appId": "com.lastsignal.game",
   "appName": "LAST SIGNAL",
   "webDir": "www",
-  "server": {
-    "url": "https://flowmax57.github.io/Flowgame2/",
-    "cleartext": true
-  },
+  "server": { "cleartext": true },
   "android": { "allowMixedContent": true }
 }
