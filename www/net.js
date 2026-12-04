@@ -66,6 +66,8 @@ export class RelayCore {
 class WsTransport {
   constructor(cfg) { this.cfg = cfg; this.ws = null; }
   start() {
+    if (this.ws && this.ws.readyState === 1) { queueMicrotask(() => this.onopen && this.onopen()); return; }
+    if (this.ws && this.ws.readyState === 0) return; // جاري الاتصال بالفعل
     let ws;
     try { ws = new WebSocket('ws://' + this.cfg.addr); } catch { queueMicrotask(() => this.onclose && this.onclose()); return; }
     this.ws = ws;
@@ -92,6 +94,7 @@ class NearbyClientTransport {
     });
   }
   async start() {
+    if (this.up) { queueMicrotask(() => this.onopen && this.onopen()); return; }
     const P = plugin(); if (!P) { this.onclose && this.onclose(); return; }
     this.subs.forEach(s => s && s.remove && s.remove()); this.subs = []; this.up = false;
     if (this.cfg._used) { if (!(await this.rediscover(P))) { this.onclose && this.onclose(); return; } }
@@ -132,7 +135,8 @@ class NearbyHostTransport {
 }
 
 export function makeTransport(cfg) {
-  if (cfg.mode === 'nearby-host') return cfg._host || (cfg._host = new NearbyHostTransport(cfg));
-  if (cfg.mode === 'nearby-client') return new NearbyClientTransport(cfg);
-  return new WsTransport(cfg);
+  if (cfg._tr) return cfg._tr;
+  if (cfg.mode === 'nearby-host') return (cfg._tr = new NearbyHostTransport(cfg));
+  if (cfg.mode === 'nearby-client') return (cfg._tr = new NearbyClientTransport(cfg));
+  return (cfg._tr = new WsTransport(cfg));
 }
