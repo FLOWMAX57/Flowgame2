@@ -1383,11 +1383,11 @@ function runGame(THREE){
     camera.fov+=(G.fov()-camera.fov)*Math.min(1,dt*10); camera.updateProjectionMatrix();
     // عند التصويب: إزاحة الكاميرا لجهة الكتف عشان جسم اللاعب ما يحجب نقطة التصويب
     aimOff+=((G.isAim()?.6:0)-aimOff)*Math.min(1,dt*8);
-    const rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
-    camTarget.set(player.position.x+Math.sin(camYaw)*Math.cos(camPitch)*dist+rx*aimOff, player.position.y+1.7+Math.sin(camPitch)*dist, player.position.z+Math.cos(camYaw)*Math.cos(camPitch)*dist+rz*aimOff);
+    const crx=Math.cos(camYaw), crz=-Math.sin(camYaw);
+    camTarget.set(player.position.x+Math.sin(camYaw)*Math.cos(camPitch)*dist+crx*aimOff, player.position.y+1.7+Math.sin(camPitch)*dist, player.position.z+Math.cos(camYaw)*Math.cos(camPitch)*dist+crz*aimOff);
     camera.position.lerp(camTarget,Math.min(1,dt*12));
     camera.position.y=Math.max(.4,camera.position.y);
-    camera.lookAt(player.position.x+rx*aimOff*1.6,player.position.y+1.45,player.position.z+rz*aimOff*1.6);
+    camera.lookAt(player.position.x+crx*aimOff*1.6,player.position.y+1.45,player.position.z+crz*aimOff*1.6);
 
     // ---- وقت اليوم (دورة كاملة ≈ 8 دقائق) ----
     dayT=(dayT+dt/480)%1;
