@@ -673,7 +673,7 @@ function runGame(THREE){
     const wm=bricks?brick(wall):plaster(wall);
     const fnd=cs(new THREE.Mesh(boxUV(new THREE.BoxGeometry(w+.2,.5,d+.2),w,.5,d,.3),concrete)); fnd.position.y=.25; g.add(fnd);
     // جدران منفصلة (بدل صندوق واحد مصمت) مع فتحة باب حقيقية — تقدر تدخل البيت
-    const wallT=.25, doorW=1.3;
+    const wallT=.25, doorW=1.9;
     const wallBox=(ww,hh,dd)=>cs(new THREE.Mesh(boxUV(new THREE.BoxGeometry(ww,hh,dd),ww,hh,dd),wm));
     const back=wallBox(w,h,wallT); back.position.set(0,h/2,-d/2); g.add(back); addCollider(back,.12);
     const left=wallBox(wallT,h,d); left.position.set(-w/2,h/2,0); g.add(left); addCollider(left,.12);
@@ -683,8 +683,8 @@ function runGame(THREE){
       const fl=wallBox(fSeg,h,wallT); fl.position.set(-(doorW/2+fSeg/2),h/2,d/2); g.add(fl); addCollider(fl,.12);
       const fr=wallBox(fSeg,h,wallT); fr.position.set(doorW/2+fSeg/2,h/2,d/2); g.add(fr); addCollider(fr,.12);
     }
-    const lintH=h-2.15;
-    if(lintH>.2){ const lint=wallBox(doorW,lintH,wallT); lint.position.set(0,2.15+lintH/2,d/2); g.add(lint); addCollider(lint,.1); }
+    const lintH=h-2.3;
+    if(lintH>.2){ const lint=wallBox(doorW,lintH,wallT); lint.position.set(0,2.3+lintH/2,d/2); g.add(lint); addCollider(lint,.1); }
     const floor=new THREE.Mesh(new THREE.PlaneGeometry(w-wallT,d-wallT),concrete); floor.rotation.x=-Math.PI/2; floor.position.set(0,.03,0); floor.receiveShadow=true; g.add(floor);
     if(lit){ const pl=new THREE.PointLight(0xffdca8,1.3,Math.max(w,d)+2,2); pl.position.set(0,h*.65,0); g.add(pl); }
     const rh=Math.max(1.6,w*.22);
@@ -712,8 +712,12 @@ function runGame(THREE){
       const n2=Math.max(1,Math.floor((d-2)/3.5));
       for(let i=0;i<n2;i++){const pz=-d/2+(i+.5)*d/n2; addWin(g,w/2+.02,y,pz,Math.PI/2,false); addWin(g,-w/2-.02,y,pz,-Math.PI/2,false);}
     }
-    const door=new THREE.Mesh(new THREE.PlaneGeometry(1.1,2.1),doorMat); door.position.set(0,.5+1.05,d/2+.025); g.add(door);
-    const frame=cs(new THREE.Mesh(new THREE.BoxGeometry(1.4,2.35,.1),woodDark)); frame.position.set(0,.5+1.17,d/2+.0); g.add(frame);
+    // باب مفتوح فعلياً: قائمتان رفيعتان + عتبة علوية فقط — الفتحة نفسها فاضية تماماً عشان تدخل
+    const postW=.12, postH=2.3;
+    const postL=cs(new THREE.Mesh(new THREE.BoxGeometry(postW,postH,.16),woodDark)); postL.position.set(-doorW/2-postW/2,.5+postH/2,d/2); g.add(postL);
+    const postR=cs(new THREE.Mesh(new THREE.BoxGeometry(postW,postH,.16),woodDark)); postR.position.set(doorW/2+postW/2,.5+postH/2,d/2); g.add(postR);
+    const topBeam=cs(new THREE.Mesh(new THREE.BoxGeometry(doorW+postW*2,.18,.16),woodDark)); topBeam.position.set(0,.5+postH+.09,d/2); g.add(topBeam);
+    void doorMat;
     const step=cs(new THREE.Mesh(new THREE.BoxGeometry(2.2,.25,1),concrete)); step.position.set(0,.12,d/2+.5); g.add(step);
     scene.add(g);
     return g;
