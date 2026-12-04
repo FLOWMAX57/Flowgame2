@@ -22,6 +22,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Fixed signing key
+        env:
+          KEYSTORE: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            mkdir -p ~/.android
+            echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+          else
+            echo "::warning::DEBUG_KEYSTORE_BASE64 غير مضاف - المفتاح حيتغير في كل بناء"
+          fi
       - name: Build
         run: |
           npm install
