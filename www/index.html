@@ -321,17 +321,20 @@ const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','sw.j
 })();
 $('upd').onclick=async()=>{
   if(!navigator.onLine){ $('ver').textContent='وصّل بالإنترنت أولاً للتحديث.'; return; }
-  $('ver').textContent='جاري التحقق من تحديث…';
+  if(!('caches' in window) || !('serviceWorker' in navigator)){ $('ver').textContent='التحديث غير مدعوم في هذا العارض.'; return; }
+  $('ver').textContent='جاري تنزيل التحديث…';
   try{
-    const j=await (await fetch(UPDATE_BASE+'version.json?'+Date.now(),{cache:'no-store'})).json();
-    if(!('caches' in window)) throw new Error('no-cache-api');
+    await navigator.serviceWorker.register('./sw.js').catch(()=>{});
     const c=await caches.open('ls-cache-v3');
-    $('ver').textContent='جاري تنزيل التحديث…';
+    let ok=0;
     for(const f of UPDATE_FILES){
-      try{ const res=await fetch(UPDATE_BASE+f+'?'+Date.now(),{mode:'no-cors',cache:'no-store'}); await c.put('./'+f,res); }catch{}
+      // no-cors: يعمل حتى لو GitHub Pages ما بيرجع ترويسات CORS — النتيجة تُخزَّن وتُستخدم كملف حتى لو ما نقدر نقرأ محتواها هنا
+      try{ const res=await fetch(UPDATE_BASE+f+'?'+Date.now(),{mode:'no-cors',cache:'no-store'}); await c.put('./'+f,res); ok++; }catch{}
     }
-    await c.put('./version.json',new Response(JSON.stringify(j),{headers:{'Content-Type':'application/json'}}));
-    $('ver').textContent='تم تنزيل الإصدار '+j.v+' — يعاد التشغيل…';
+    if(!ok) throw new Error('fail');
+    const v='محدَّثة_'+new Date().toISOString().slice(0,16).replace('T','_');
+    await c.put('./version.json',new Response(JSON.stringify({v,bundled:false}),{headers:{'Content-Type':'application/json'}}));
+    $('ver').textContent='تم تنزيل '+ok+'/'+UPDATE_FILES.length+' ملف — يعاد التشغيل…';
   }catch(e){
     $('ver').textContent='تعذّر التحديث. تأكد من الإنترنت وحاول مرة أخرى.'; return;
   }
