@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'www/**'
       - 'android-plugin/**'
       - 'scripts/**'
       - 'capacitor.config.json'
