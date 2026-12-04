@@ -1333,7 +1333,7 @@ function runGame(THREE){
   })();
 
   /* ---------- حلقة اللعب ---------- */
-  let vy=0, walkT=0, dayT=.3, last=performance.now(), fpsAcc=0, fpsN=0, fps=60;
+  let vy=0, walkT=0, dayT=.3, last=performance.now(), fpsAcc=0, fpsN=0, fps=60, aimOff=0;
   const camTarget=new THREE.Vector3();
   function collide(p){
     for(const c of colliders){
@@ -1381,10 +1381,13 @@ function runGame(THREE){
     // ---- كاميرا ----
     const dist=G.isAim()?3.4:5.2;
     camera.fov+=(G.fov()-camera.fov)*Math.min(1,dt*10); camera.updateProjectionMatrix();
-    camTarget.set(player.position.x+Math.sin(camYaw)*Math.cos(camPitch)*dist, player.position.y+1.7+Math.sin(camPitch)*dist, player.position.z+Math.cos(camYaw)*Math.cos(camPitch)*dist);
+    // عند التصويب: إزاحة الكاميرا لجهة الكتف عشان جسم اللاعب ما يحجب نقطة التصويب
+    aimOff+=((G.isAim()?.6:0)-aimOff)*Math.min(1,dt*8);
+    const rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
+    camTarget.set(player.position.x+Math.sin(camYaw)*Math.cos(camPitch)*dist+rx*aimOff, player.position.y+1.7+Math.sin(camPitch)*dist, player.position.z+Math.cos(camYaw)*Math.cos(camPitch)*dist+rz*aimOff);
     camera.position.lerp(camTarget,Math.min(1,dt*12));
     camera.position.y=Math.max(.4,camera.position.y);
-    camera.lookAt(player.position.x,player.position.y+1.45,player.position.z);
+    camera.lookAt(player.position.x+rx*aimOff*1.6,player.position.y+1.45,player.position.z+rz*aimOff*1.6);
 
     // ---- وقت اليوم (دورة كاملة ≈ 8 دقائق) ----
     dayT=(dayT+dt/480)%1;
