@@ -27,6 +27,17 @@ jobs:
           npm install three@0.160.0 --no-save
           mkdir -p www/lib
           cp node_modules/three/build/three.module.js www/lib/
+          node -e "
+            const fs=require('fs');
+            const p='node_modules/three/examples/jsm/loaders/GLTFLoader.js';
+            if(fs.existsSync(p)){
+              let g=fs.readFileSync(p,'utf8');
+              g=g.replace(/from\s+['\"](\.\.\/)+build\/three\.module\.js['\"]/g,\"from './three.module.js'\");
+              g=g.replace(/from\s+['\"]three['\"]/g,\"from './three.module.js'\");
+              fs.writeFileSync('www/lib/GLTFLoader.js',g);
+              console.log('GLTFLoader.js copied+patched');
+            } else console.log('GLTFLoader.js not found — skipping');
+          "
           echo "{\"v\":\"$(date -u +%Y-%m-%d_%H:%M)\",\"run\":${{ github.run_number }}}" > www/version.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -241,6 +241,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 <script type="module">
 import * as Net from './net.js';
 import {CHARS,buildCharacter} from './chars.js';
+import {loadModel} from './gltf.js';
 import {Music} from './music.js';
 import {createLobby} from './lobby.js';
 const $ = id => document.getElementById(id);
@@ -314,13 +315,19 @@ $('retry').onclick=()=>start();
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 const UPDATE_BASE='https://flowmax57.github.io/Flowgame2/';
-const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','sw.js','lib/three.module.js'];
+const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','gltf.js','sw.js','lib/three.module.js'];
 (async()=>{
   try{ const j=await (await fetch('./version.json?'+Date.now(),{cache:'no-store'})).json(); $('ver').textContent='الإصدار '+j.v+(j.bundled?' (مدمجة)':''); }
   catch{ $('ver').textContent='الإصدار: غير معروف'; }
 })();
 $('upd').onclick=async()=>{
   if(!navigator.onLine){ $('ver').textContent='وصّل بالإنترنت أولاً للتحديث.'; return; }
+  if(Net.isNative()){
+    // جوا تطبيق الأندرويد المُركَّب: التحديث الحي عبر Service Worker مو مضمون يشتغل في كل الأجهزة.
+    // الطريقة الموثوقة الوحيدة هنا هي APK جديد — بنعمله وقت ما تحتاج تحديث حقيقي.
+    $('ver').textContent='داخل تطبيق مثبّت: التحديثات تحتاج APK جديد (اطلب تحديث اللعبة وح نجهّزه).';
+    return;
+  }
   if(!('caches' in window) || !('serviceWorker' in navigator)){ $('ver').textContent='التحديث غير مدعوم في هذا العارض.'; return; }
   $('ver').textContent='جاري تنزيل التحديث…';
   try{
@@ -1230,7 +1237,16 @@ function runGame(THREE){
       const g=new THREE.Group(); const b=new THREE.Mesh(big?new THREE.BoxGeometry(.9,.12,.2):new THREE.BoxGeometry(.5,.35,.35),mat); b.castShadow=true; g.add(b);
       if(k==='medkit'){ const r=new THREE.MeshBasicMaterial({color:0xd02020}); const c1=new THREE.Mesh(new THREE.BoxGeometry(.3,.1,.37),r), c2=new THREE.Mesh(new THREE.BoxGeometry(.1,.37,.3),r); c1.position.y=.0; g.add(c1,c2); }
       g.position.set(x,.9,z); scene.add(g); picks.push({k,g,x,z,t:0});
+      // موديل GLB حقيقي لو متاح (يستبدل الشكل الإجرائي بهدوء بدون ما يوقف اللعبة لو فشل)
+      const glb=k==='rifle'?'./models/weapon_rifle.glb':k==='sniper'?'./models/blaster_a.glb':null;
+      if(glb) loadModel(glb).then(m=>{ if(!m||g.userData.gone)return; m.scale.setScalar(k==='rifle'?.55:.5); m.rotation.y=Math.PI/2; b.visible=false; g.add(m); }).catch(()=>{});
     }
+    // صناديق زينة حقيقية (GLB) قرب قاعدة الناجين — سقوط آمن: لو فشلت ما تضهر، بدون أي كسر
+    [[-62,-4,0],[-58,3,.8],[-66,2,1.1,'medium']].forEach(([x,z,ry,sz])=>{
+      loadModel(sz==='medium'?'./models/crate_medium.glb':'./models/crate_small.glb').then(m=>{
+        if(!m)return; m.position.set(x,0,z); m.rotation.y=ry||0; m.scale.setScalar(1.1); scene.add(m);
+      }).catch(()=>{});
+    });
     [['rifle',-30,-17.5],['medkit',-26,-17],['ammo',-33,-17],['armor',-24,-16],['ammo',8,-12],['medkit',-8,20],['ammo',22,-5],
      ['sniper',56,13],['ammo',60,13],['armor',-33,37],['medkit',-40,28],['ammo',34,-16],['medkit',34,36],['ammo',-62,0]].forEach(a=>addPick(...a));
     function reward(r){

@@ -31,6 +31,21 @@ if (!m.includes('screenOrientation')) m = m.replace('<activity', '<activity andr
 if (!m.includes('usesCleartextTraffic')) m = m.replace('<application', '<application android:usesCleartextTraffic="true"');
 fs.writeFileSync(mp, m);
 
+// ملء الشاشة حتى خلف النوتش/الحواف (مع MainActivity.goFullscreen)
+try {
+  const sp = path.join(app, 'src', 'main', 'res', 'values', 'styles.xml');
+  let s = fs.readFileSync(sp, 'utf8');
+  if (!s.includes('windowLayoutInDisplayCutoutMode')) {
+    s = s.replace(/<\/style>/, '<item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>\n    </style>');
+    fs.writeFileSync(sp, s);
+  }
+} catch (e) { console.log('styles.xml patch skipped:', e.message); }
+try {
+  const lp = path.join(app, 'src', 'main', 'res', 'layout', 'activity_main.xml');
+  let l = fs.readFileSync(lp, 'utf8');
+  if (l.includes('fitsSystemWindows="true"')) { l = l.replace(/fitsSystemWindows="true"/g, 'fitsSystemWindows="false"'); fs.writeFileSync(lp, l); }
+} catch (e) { console.log('activity_main.xml patch skipped:', e.message); }
+
 // Gradle: اعتماد Nearby
 const gp = path.join(app, 'build.gradle');
 let g = fs.readFileSync(gp, 'utf8');
