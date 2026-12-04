@@ -1,7 +1,7 @@
 // حساب اللاعب + حفظ المستوى في Firebase (عبر REST مباشرة: بدون مكتبات، ويشتغل داخل التطبيق)
-// مفتاح الويب ده عام بطبيعته؛ الحماية الفعلية من قواعد قاعدة البيانات (شوف FIREBASE.md)
-const KEY = 'AIzaSyDgcrmOh8--1IIv_wi6UqKddqXK6dBimT4';
-const DB = 'https://mb3-mayiram-default-rtdb.firebaseio.com';
+// مفتاح الويب ده عام بطبيعته؛ الحماية الفعلية من قواعد قاعدة البيانات في Firestore (شوف FIREBASE.md)
+const KEY = 'AIzaSyDddmkQnGDjzpv4zsruUHc39SxDmZdtCqc';
+const DB = 'https://firestore.googleapis.com/v1/projects/last-signal-ba7da/databases/(default)/documents/players/';
 const ID = 'https://identitytoolkit.googleapis.com/v1/accounts:';
 const TOKEN = 'https://securetoken.googleapis.com/v1/token?key=' + KEY;
 const ls = localStorage;
@@ -12,7 +12,7 @@ const ERR = {
   INVALID_LOGIN_CREDENTIALS: 'الإيميل أو كلمة السر غلط', INVALID_PASSWORD: 'الإيميل أو كلمة السر غلط', EMAIL_NOT_FOUND: 'الإيميل أو كلمة السر غلط',
   INVALID_EMAIL: 'اكتب إيميل صحيح', MISSING_PASSWORD: 'اكتب كلمة السر', WEAK_PASSWORD: 'كلمة السر لازم 6 حروف على الأقل',
   OPERATION_NOT_ALLOWED: 'تسجيل الإيميل ما مفعّل في Firebase', TOO_MANY_ATTEMPTS_TRY_LATER: 'محاولات كتيرة — جرّب بعدين',
-  DENIED: 'قاعدة البيانات رافضة الحفظ — راجع قواعد Firebase', OFFLINE: 'ما في إنترنت — تقدمك محفوظ في الجهاز'
+  DENIED: 'قاعدة البيانات رافضة الحفظ — راجع قواعد Firestore', NO_DB: 'قاعدة Firestore لسه ما اتعملت في المشروع', OFFLINE: 'ما في إنترنت — تقدمك محفوظ في الجهاز'
 };
 export const errText = e => ERR[e && e.message] || ('حصل خطأ: ' + ((e && e.message) || 'غير معروف'));
 
@@ -20,7 +20,6 @@ async function call(url, opt) {
   let r, j;
   try { r = await fetch(url, opt); j = await r.json(); } catch { throw new Error('OFFLINE'); }
   if (!r.ok) {
-    if (r.status === 401 || r.status === 403) throw new Error('DENIED');
     const m = (j && j.error && (j.error.message || j.error)) || 'HTTP_' + r.status;
     throw new Error(String(m).split(/\s*:/)[0].trim());
   }
@@ -53,6 +52,20 @@ async function freshAuth() {
   }
 }
 
+/* ---------- مستند اللاعب في Firestore: players/{uid} ---------- */
+async function doc(a, data) {
+  const opt = { cache: 'no-store', headers: { Authorization: 'Bearer ' + a.idToken } };
+  if (data) { opt.method = 'PATCH'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify({ fields: { data: { stringValue: JSON.stringify(data) } } }); }
+  let r, j;
+  try { r = await fetch(DB + encodeURIComponent(a.uid), opt); j = await r.json(); } catch { throw new Error('OFFLINE'); }
+  if (r.ok) { try { return JSON.parse(j.fields.data.stringValue); } catch { return null; } }
+  const msg = (j && j.error && j.error.message) || '';
+  if (r.status === 404 && /database .*does not exist/i.test(msg)) throw new Error('NO_DB');
+  if (r.status === 404 && !data) return null;            // لاعب جديد: لسه ما عنده حفظ
+  if (r.status === 401 || r.status === 403) throw new Error('DENIED');
+  throw new Error('HTTP_' + r.status);
+}
+
 /* ---------- بيانات التقدم ---------- */
 const local = () => ({ save: read('ls_save') || null, coins: +ls.getItem('ls_coins') || 0, name: ls.getItem('ls_name') || '', char: ls.getItem('ls_char') || '' });
 const snap = d => { const s = d.save || {}; return JSON.stringify([s.kills || 0, s.msn || 0, s.owned || {}, s.ammo || {}, d.coins || 0, d.name || '', d.char || '']); };
@@ -72,8 +85,7 @@ export function sync(canApply, onApply) {
 }
 async function doSync(canApply, onApply) {
   const a = await freshAuth(); if (!a) return 'guest';
-  const url = DB + '/lastsignal/users/' + encodeURIComponent(a.uid) + '.json?auth=' + encodeURIComponent(a.idToken);
-  const remote = await call(url, { cache: 'no-store' });
+  const remote = await doc(a);
   if (!user() || user().uid !== a.uid) return 'guest';
   const owner = ls.getItem('ls_owner'), base = read('ls_base');
   const mine = owner === a.uid, other = !!owner && !mine;
@@ -94,6 +106,6 @@ async function doSync(canApply, onApply) {
   }
   if (action === 'same') return 'same';
   const d = { ...local(), t: Date.now() };
-  await call(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+  await doc(a, d);
   mark(d, d.t); return 'up';
 }

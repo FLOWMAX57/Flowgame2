@@ -1,21 +1,18 @@
 # إعداد Firebase للحسابات وحفظ المستوى
 
-مرة واحدة في https://console.firebase.google.com (مشروع mb3-mayiram):
+مرة واحدة في https://console.firebase.google.com (مشروع last-signal-ba7da):
 
-1. **Authentication → Sign-in method → Email/Password → Enable**
-2. **Realtime Database → Rules**: أضف العقدة `lastsignal` **جوا** `rules` الموجودة، وما تمسح قواعدك التانية:
+1. **Authentication → Get started → Sign-in method → Email/Password → Enable**
+2. **Firestore Database → Create database** (اسم القاعدة `(default)`، وضع Production)
+3. **Firestore Database → Rules**، استبدل القواعد بالآتي ثم **Publish**:
 
-```json
-"lastsignal": {
-  "users": {
-    "$uid": {
-      ".read": "auth != null && auth.uid === $uid",
-      ".write": "auth != null && auth.uid === $uid"
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /players/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
     }
   }
 }
 ```
-
-تنبيه: لو في أعلى `rules` سطر `".read": true` أو `".write": true`، فهو بيفتح كل القاعدة لأي زول، والقاعدة الفوق ما بتقفلها.
-
-المشروع مشترك مع تطبيق الموسيقى، فالمستخدمين في Authentication بيكونوا نفس القائمة.
