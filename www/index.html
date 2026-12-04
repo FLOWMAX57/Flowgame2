@@ -105,7 +105,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .it.on{border-color:#e02b2b;box-shadow:0 0 12px #e02b2b55}
 .it small{display:block;color:#9aa3b5;font-size:10px;margin-top:3px}
 .empty{color:#7c8497;font-size:12px;padding:8px;border:1px dashed #ffffff22;border-radius:10px;text-align:center}
-.panel input[type=text],.panel #addr{width:100%;margin:6px 0 0}
+.panel input[type=text],.panel input[type=email],.panel input[type=password],.panel #addr{width:100%;margin:6px 0 0}
 .panel label{display:block;font-size:12px;color:#c7cdda;margin:10px 0 4px}
 .panel input[type=range]{width:100%;padding:0;direction:ltr;accent-color:#e02b2b}
 .seg{display:flex;gap:6px}
@@ -154,6 +154,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <button data-p="chars"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>CHARACTERS</button>
     <button data-p="vault"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 016 0"/></svg>VAULT</button>
     <button data-p="mp"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0120 0"/><path d="M5 13a10 10 0 0114 0"/><path d="M8.5 16.5a5 5 0 017 0"/><circle cx="12" cy="20" r="1"/></svg>MULTIPLAYER</button>
+    <button data-p="acc"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c1-2 5-2 6 0M15 10h3M15 14h3"/></svg>ACCOUNT</button>
     <button data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>SETTINGS</button>
   </div>
 
@@ -183,6 +184,22 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       <button class="pbtn" id="goPlay" style="margin-top:10px">دخول اللعبة</button>
       <button class="pbtn alt sm" id="leaveRoom">مغادرة الغرفة</button>
     </div>
+  </div>
+  <div class="panel glass" id="pg-acc">
+    <h3>ACCOUNT · حسابي</h3>
+    <div id="accOut">
+      <label>الإيميل</label><input id="accEmail" type="email" autocomplete="username" maxlength="80">
+      <label>كلمة السر (6 حروف أو أكتر)</label><input id="accPass" type="password" autocomplete="current-password" maxlength="60">
+      <button class="pbtn" id="accIn">دخول</button>
+      <button class="pbtn alt sm" id="accNew">حساب جديد</button>
+      <button class="pbtn alt sm" id="accReset">نسيت كلمة السر</button>
+    </div>
+    <div id="accOn" class="hidden">
+      <div class="sub" id="accWho" style="direction:ltr"></div>
+      <button class="pbtn" id="accSync">حفظ الآن</button>
+      <button class="pbtn alt sm" id="accExit">تسجيل خروج</button>
+    </div>
+    <div class="sub" id="accMsg" style="margin-top:8px"></div>
   </div>
   <div class="panel glass" id="pg-set">
     <h3>SETTINGS · الإعدادات</h3>
@@ -253,6 +270,7 @@ import {CHARS,buildCharacter} from './chars.js';
 import {loadModel} from './gltf.js';
 import {Music} from './music.js';
 import {createLobby} from './lobby.js';
+import * as Cloud from './cloud.js';
 const $ = id => document.getElementById(id);
 let selected = localStorage.getItem('ls_char'); if(!CHARS[selected]) selected='rmox';
 /* ---- إعدادات + بيانات اللاعب ---- */
@@ -324,7 +342,7 @@ $('retry').onclick=()=>start();
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 const UPDATE_BASE='https://flowmax57.github.io/Flowgame2/';
-const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','gltf.js','sw.js','lib/three.module.js'];
+const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','cloud.js','gltf.js','sw.js','lib/three.module.js'];
 (async()=>{
   try{ const j=await (await fetch('./version.json?'+Date.now(),{cache:'no-store'})).json(); $('ver').textContent='الإصدار '+j.v+(j.bundled?' (مدمجة)':''); }
   catch{ $('ver').textContent='الإصدار: غير معروف'; }
@@ -391,7 +409,7 @@ async function start(){
 
 /* ============ اللوبي السينمائي ============ */
 let lobby=null, page='home', preview=selected;
-const MODE={home:'home',chars:'chars',vault:'vault',mp:'home',set:'home'};
+const MODE={home:'home',chars:'chars',vault:'vault',mp:'home',acc:'home',set:'home'};
 const SVG_SND=['<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6"/>','<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/>'];
 function refreshTop(){
   $('lvl').textContent=$('hlvl').textContent=getLevel(); $('coins').textContent=getCoins();
@@ -480,7 +498,7 @@ function go(p){
   if(page==='vault'&&p!=='vault'){ vsel=null; if(lobby){ lobby.setWeapon(null); lobby.setChar(selected); } preview=selected; }
   page=p;
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
-  for(const k of ['chars','vault','mp','set']) $('pg-'+k).classList.toggle('on',k===p);
+  for(const k of ['chars','vault','mp','acc','set']) $('pg-'+k).classList.toggle('on',k===p);
   if(p!=='set') $('pg-guide').classList.remove('on');
   $('hero').style.display=(p==='home')?'':'none';
   if(lobby)lobby.setMode(MODE[p]);
@@ -506,6 +524,35 @@ Music.vol=SET.music; Music.muted=!!SET.mute; applySetUI();
 addEventListener('pointerdown',()=>{ try{ if(!$('menu').classList.contains('hidden')) Music.start(); }catch{} },{once:true});
 $('pname').addEventListener('change',()=>getName());
 refreshTop(); go('home');
+/* ============ الحساب وحفظ المستوى ============ */
+const accMsg=t=>{ $('accMsg').textContent=t; };
+function accUI(){ const u=Cloud.user(); $('accOut').classList.toggle('hidden',!!u); $('accOn').classList.toggle('hidden',!u); $('accWho').textContent=u?u.email:''; }
+const inMenu=()=>!started&&!$('menu').classList.contains('hidden');
+function cloudApplied(){
+  const c=localStorage.getItem('ls_char'); if(CHARS[c]){ selected=preview=c; if(lobby)lobby.setChar(c); }
+  $('pname').value=localStorage.getItem('ls_name')||''; refreshTop(); if(page==='chars')renderCards(); if(page==='vault')renderVault();
+}
+const SYNC_TXT={up:'✔ تم حفظ تقدمك في حسابك',down:'✔ تم استرجاع تقدمك من حسابك',same:'✔ تقدمك محفوظ',later:'في تقدم في حسابك — حيتحمّل لما ترجع للقائمة',guest:''};
+async function cloudSync(){
+  if(!Cloud.user())return;
+  try{ accMsg(SYNC_TXT[await Cloud.sync(inMenu,cloudApplied)]||''); }catch(e){ accMsg(Cloud.errText(e)); }
+  accUI();
+}
+async function accLogin(isNew){
+  const email=$('accEmail').value.trim(), pass=$('accPass').value; if(!email||!pass){ accMsg('اكتب الإيميل وكلمة السر'); return; }
+  $('accIn').disabled=$('accNew').disabled=true; accMsg('لحظة…');
+  try{ await Cloud.signIn(email,pass,isNew); $('accPass').value=''; accUI(); await cloudSync(); }catch(e){ accMsg(Cloud.errText(e)); }
+  $('accIn').disabled=$('accNew').disabled=false;
+}
+$('accIn').onclick=()=>accLogin(false);
+$('accNew').onclick=()=>accLogin(true);
+$('accReset').onclick=async()=>{ const email=$('accEmail').value.trim(); if(!email){ accMsg('اكتب إيميلك فوق أول'); return; }
+  try{ await Cloud.resetPassword(email); accMsg('لو الإيميل مسجّل، حيوصلك رابط تغيير كلمة السر'); }catch(e){ accMsg(Cloud.errText(e)); } };
+$('accSync').onclick=cloudSync;
+$('accExit').onclick=()=>{ Cloud.signOut(); accUI(); accMsg('خرجت من الحساب'); };
+accUI(); cloudSync();
+setInterval(cloudSync,30000); addEventListener('online',cloudSync);
+document.addEventListener('visibilitychange',()=>setTimeout(cloudSync,300));
 /* مشهد 3D — لو فشل يبقى اللوبي شغّال بخلفية ثابتة وزر PLAY يعمل */
 (async()=>{
   try{

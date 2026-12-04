@@ -1,0 +1,99 @@
+// حساب اللاعب + حفظ المستوى في Firebase (عبر REST مباشرة: بدون مكتبات، ويشتغل داخل التطبيق)
+// مفتاح الويب ده عام بطبيعته؛ الحماية الفعلية من قواعد قاعدة البيانات (شوف FIREBASE.md)
+const KEY = 'AIzaSyDgcrmOh8--1IIv_wi6UqKddqXK6dBimT4';
+const DB = 'https://mb3-mayiram-default-rtdb.firebaseio.com';
+const ID = 'https://identitytoolkit.googleapis.com/v1/accounts:';
+const TOKEN = 'https://securetoken.googleapis.com/v1/token?key=' + KEY;
+const ls = localStorage;
+const read = k => { try { return JSON.parse(ls.getItem(k) || 'null'); } catch { return null; } };
+
+const ERR = {
+  EMAIL_EXISTS: 'الإيميل ده مسجّل قبل كده — اضغط «دخول»',
+  INVALID_LOGIN_CREDENTIALS: 'الإيميل أو كلمة السر غلط', INVALID_PASSWORD: 'الإيميل أو كلمة السر غلط', EMAIL_NOT_FOUND: 'الإيميل أو كلمة السر غلط',
+  INVALID_EMAIL: 'اكتب إيميل صحيح', MISSING_PASSWORD: 'اكتب كلمة السر', WEAK_PASSWORD: 'كلمة السر لازم 6 حروف على الأقل',
+  OPERATION_NOT_ALLOWED: 'تسجيل الإيميل ما مفعّل في Firebase', TOO_MANY_ATTEMPTS_TRY_LATER: 'محاولات كتيرة — جرّب بعدين',
+  DENIED: 'قاعدة البيانات رافضة الحفظ — راجع قواعد Firebase', OFFLINE: 'ما في إنترنت — تقدمك محفوظ في الجهاز'
+};
+export const errText = e => ERR[e && e.message] || ('حصل خطأ: ' + ((e && e.message) || 'غير معروف'));
+
+async function call(url, opt) {
+  let r, j;
+  try { r = await fetch(url, opt); j = await r.json(); } catch { throw new Error('OFFLINE'); }
+  if (!r.ok) {
+    if (r.status === 401 || r.status === 403) throw new Error('DENIED');
+    const m = (j && j.error && (j.error.message || j.error)) || 'HTTP_' + r.status;
+    throw new Error(String(m).split(/\s*:/)[0].trim());
+  }
+  return j;
+}
+const post = (url, body) => call(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+export const user = () => read('ls_auth');
+const setAuth = a => a ? ls.setItem('ls_auth', JSON.stringify(a)) : ls.removeItem('ls_auth');
+const toAuth = (uid, email, idToken, refresh, secs) => ({ uid, email, idToken, refresh, exp: Date.now() + (secs - 60) * 1000 });
+
+export async function signIn(email, password, isNew) {
+  const j = await post(ID + (isNew ? 'signUp' : 'signInWithPassword') + '?key=' + KEY, { email, password, returnSecureToken: true });
+  setAuth(toAuth(j.localId, j.email, j.idToken, j.refreshToken, +j.expiresIn));
+}
+export const resetPassword = email => post(ID + 'sendOobCode?key=' + KEY, { requestType: 'PASSWORD_RESET', email });
+export const signOut = () => setAuth(null);
+
+async function freshAuth() {
+  const a = user(); if (!a) return null;
+  if (Date.now() < a.exp) return a;
+  try {
+    const j = await post(TOKEN, { grant_type: 'refresh_token', refresh_token: a.refresh });
+    const n = toAuth(a.uid, a.email, j.id_token, j.refresh_token, +j.expires_in);
+    if (!user() || user().uid !== a.uid) return null;
+    setAuth(n); return n;
+  } catch (e) {
+    if (['TOKEN_EXPIRED', 'USER_DISABLED', 'USER_NOT_FOUND', 'INVALID_REFRESH_TOKEN'].includes(e.message)) setAuth(null);
+    throw e;
+  }
+}
+
+/* ---------- بيانات التقدم ---------- */
+const local = () => ({ save: read('ls_save') || null, coins: +ls.getItem('ls_coins') || 0, name: ls.getItem('ls_name') || '', char: ls.getItem('ls_char') || '' });
+const snap = d => { const s = d.save || {}; return JSON.stringify([s.kills || 0, s.msn || 0, s.owned || {}, s.ammo || {}, d.coins || 0, d.name || '', d.char || '']); };
+const score = d => ((d.save && d.save.kills) || 0) * 10 + ((d.save && d.save.msn) || 0) * 100;
+function apply(d) {
+  d.save ? ls.setItem('ls_save', JSON.stringify(d.save)) : ls.removeItem('ls_save');
+  ls.setItem('ls_coins', d.coins || 0);
+  if (d.name) ls.setItem('ls_name', d.name);
+  if (d.char) ls.setItem('ls_char', d.char);
+}
+
+let busy = null;
+// canApply(): هل مسموح نغيّر بيانات الجهاز هسي (ممنوع أثناء اللعب)
+export function sync(canApply, onApply) {
+  if (!busy) busy = doSync(canApply, onApply).finally(() => busy = null);
+  return busy;
+}
+async function doSync(canApply, onApply) {
+  const a = await freshAuth(); if (!a) return 'guest';
+  const url = DB + '/lastsignal/users/' + encodeURIComponent(a.uid) + '.json?auth=' + encodeURIComponent(a.idToken);
+  const remote = await call(url, { cache: 'no-store' });
+  if (!user() || user().uid !== a.uid) return 'guest';
+  const owner = ls.getItem('ls_owner'), base = read('ls_base');
+  const mine = owner === a.uid, other = !!owner && !mine;
+  const me = local(), changed = !mine || !base || base.snap !== snap(me);
+  let action;
+  if (other) action = remote ? 'down' : 'reset';              // حساب تاني على نفس الجهاز: ما نخلط التقدم
+  else if (!remote) action = 'up';
+  else if (mine && base && base.t === remote.t) action = changed ? 'up' : 'same';
+  else if (mine && !changed) action = 'down';
+  else action = score(me) > score(remote) || (mine && score(me) === score(remote)) ? 'up' : 'down';
+
+  const mark = (d, t) => { ls.setItem('ls_owner', a.uid); ls.setItem('ls_base', JSON.stringify({ snap: snap(d), t })); };
+  if (action === 'down' || action === 'reset') {
+    if (!canApply()) return 'later';
+    const d = action === 'down' ? remote : { save: null, coins: 0, name: me.name, char: me.char };
+    apply(d); mark(local(), remote ? remote.t : 0); onApply && onApply();
+    if (action === 'down') return 'down';
+  }
+  if (action === 'same') return 'same';
+  const d = { ...local(), t: Date.now() };
+  await call(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+  mark(d, d.t); return 'up';
+}
