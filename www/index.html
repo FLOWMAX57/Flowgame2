@@ -36,6 +36,11 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #bAim{right:115px;bottom:105px;width:62px;height:62px;font-size:13px}
 #bAct{right:115px;bottom:180px;width:62px;height:62px;font-size:13px}
 #bReload{right:20px;bottom:222px;width:58px;height:58px;font-size:12px}
+#bCar{right:190px;bottom:112px;display:none;background:#2c8a4a99;font-weight:700}
+#bBrake{right:20px;bottom:40px;width:90px;height:90px;display:none;background:#e0902b88;font-weight:700}
+#hud.driving #bBrake{display:flex}
+#hud.driving #bCar{right:130px;bottom:50px}
+#hud.driving :is(#bFire,#bAim,#bReload,#bCrouch,#bJump,#bRun,#bSwap,#crosshair,#ammo){display:none}
 #bSwap{right:20px;top:14px;width:76px;height:44px;border-radius:12px;font-size:13px}
 #bExit{left:14px;top:14px;width:40px;height:40px;border-radius:12px;font-size:11px;background:#00000066;border:1px solid #ffffff33}
 #exitConfirm{position:absolute;inset:0;background:#000000cc;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;pointer-events:auto}
@@ -100,7 +105,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .it.on{border-color:#e02b2b;box-shadow:0 0 12px #e02b2b55}
 .it small{display:block;color:#9aa3b5;font-size:10px;margin-top:3px}
 .empty{color:#7c8497;font-size:12px;padding:8px;border:1px dashed #ffffff22;border-radius:10px;text-align:center}
-.panel input[type=text],.panel #addr{width:100%;margin:6px 0 0}
+.panel input[type=text],.panel input[type=email],.panel input[type=password],.panel #addr{width:100%;margin:6px 0 0}
 .panel label{display:block;font-size:12px;color:#c7cdda;margin:10px 0 4px}
 .panel input[type=range]{width:100%;padding:0;direction:ltr;accent-color:#e02b2b}
 .seg{display:flex;gap:6px}
@@ -149,6 +154,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <button data-p="chars"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>CHARACTERS</button>
     <button data-p="vault"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 016 0"/></svg>VAULT</button>
     <button data-p="mp"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0120 0"/><path d="M5 13a10 10 0 0114 0"/><path d="M8.5 16.5a5 5 0 017 0"/><circle cx="12" cy="20" r="1"/></svg>MULTIPLAYER</button>
+    <button data-p="acc"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c1-2 5-2 6 0M15 10h3M15 14h3"/></svg>ACCOUNT</button>
     <button data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>SETTINGS</button>
   </div>
 
@@ -179,6 +185,22 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       <button class="pbtn alt sm" id="leaveRoom">مغادرة الغرفة</button>
     </div>
   </div>
+  <div class="panel glass" id="pg-acc">
+    <h3>ACCOUNT · حسابي</h3>
+    <div id="accOut">
+      <label>الإيميل</label><input id="accEmail" type="email" autocomplete="username" maxlength="80">
+      <label>كلمة السر (6 حروف أو أكتر)</label><input id="accPass" type="password" autocomplete="current-password" maxlength="60">
+      <button class="pbtn" id="accIn">دخول</button>
+      <button class="pbtn alt sm" id="accNew">حساب جديد</button>
+      <button class="pbtn alt sm" id="accReset">نسيت كلمة السر</button>
+    </div>
+    <div id="accOn" class="hidden">
+      <div class="sub" id="accWho" style="direction:ltr"></div>
+      <button class="pbtn" id="accSync">حفظ الآن</button>
+      <button class="pbtn alt sm" id="accExit">تسجيل خروج</button>
+    </div>
+    <div class="sub" id="accMsg" style="margin-top:8px"></div>
+  </div>
   <div class="panel glass" id="pg-set">
     <h3>SETTINGS · الإعدادات</h3>
     <label>جودة الرسوم (تُطبّق عند الدخول للعبة)</label>
@@ -200,6 +222,8 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       <div>🏃 جري/انحناء/قفز: حركة إضافية — الانحناء يقلل الصوت والدقة بالتصويب أفضل</div>
       <div>🎯 اتبع الشعاع البرتقالي للوصول لموقع المهمة الحالية</div>
       <div>👥 في وضع الجماعي: أنقذ زميلك الساقط بالاقتراب منه والضغط مطولاً على تفاعل</div>
+      <div>🏠 ادخل البيت من الباب، واطلع الطابق التاني بالسلم اللي على جنب</div>
+      <div>🚗 قرّب من أي عربية واضغط «ركوب» — العصا للسواقة، «فرامل» للوقوف، «نزول» للخروج</div>
       <div>🚪 زر خروج (أعلى يسار داخل اللعبة) للعودة للقائمة الرئيسية — بياناتك تُحفظ تلقائياً</div>
     </div>
   </div>
@@ -236,6 +260,8 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div class="btn" id="bExit">خروج</div>
   <div id="exitConfirm"><div>الخروج إلى القائمة الرئيسية؟ بياناتك محفوظة.</div><div class="row"><button id="exitYes">خروج</button><button id="exitNo" class="alt">إلغاء</button></div></div>
   <div class="btn" id="bAct">تفاعل</div>
+  <div class="btn" id="bCar">ركوب</div>
+  <div class="btn" id="bBrake">فرامل</div>
 </div>
 
 <script type="module">
@@ -244,6 +270,7 @@ import {CHARS,buildCharacter} from './chars.js';
 import {loadModel} from './gltf.js';
 import {Music} from './music.js';
 import {createLobby} from './lobby.js';
+import * as Cloud from './cloud.js';
 const $ = id => document.getElementById(id);
 let selected = localStorage.getItem('ls_char'); if(!CHARS[selected]) selected='rmox';
 /* ---- إعدادات + بيانات اللاعب ---- */
@@ -315,7 +342,7 @@ $('retry').onclick=()=>start();
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 const UPDATE_BASE='https://flowmax57.github.io/Flowgame2/';
-const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','gltf.js','sw.js','lib/three.module.js'];
+const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','cloud.js','gltf.js','sw.js','lib/three.module.js'];
 (async()=>{
   try{ const j=await (await fetch('./version.json?'+Date.now(),{cache:'no-store'})).json(); $('ver').textContent='الإصدار '+j.v+(j.bundled?' (مدمجة)':''); }
   catch{ $('ver').textContent='الإصدار: غير معروف'; }
@@ -382,7 +409,7 @@ async function start(){
 
 /* ============ اللوبي السينمائي ============ */
 let lobby=null, page='home', preview=selected;
-const MODE={home:'home',chars:'chars',vault:'vault',mp:'home',set:'home'};
+const MODE={home:'home',chars:'chars',vault:'vault',mp:'home',acc:'home',set:'home'};
 const SVG_SND=['<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6"/>','<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/>'];
 function refreshTop(){
   $('lvl').textContent=$('hlvl').textContent=getLevel(); $('coins').textContent=getCoins();
@@ -471,7 +498,7 @@ function go(p){
   if(page==='vault'&&p!=='vault'){ vsel=null; if(lobby){ lobby.setWeapon(null); lobby.setChar(selected); } preview=selected; }
   page=p;
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
-  for(const k of ['chars','vault','mp','set']) $('pg-'+k).classList.toggle('on',k===p);
+  for(const k of ['chars','vault','mp','acc','set']) $('pg-'+k).classList.toggle('on',k===p);
   if(p!=='set') $('pg-guide').classList.remove('on');
   $('hero').style.display=(p==='home')?'':'none';
   if(lobby)lobby.setMode(MODE[p]);
@@ -497,6 +524,35 @@ Music.vol=SET.music; Music.muted=!!SET.mute; applySetUI();
 addEventListener('pointerdown',()=>{ try{ if(!$('menu').classList.contains('hidden')) Music.start(); }catch{} },{once:true});
 $('pname').addEventListener('change',()=>getName());
 refreshTop(); go('home');
+/* ============ الحساب وحفظ المستوى ============ */
+const accMsg=t=>{ $('accMsg').textContent=t; };
+function accUI(){ const u=Cloud.user(); $('accOut').classList.toggle('hidden',!!u); $('accOn').classList.toggle('hidden',!u); $('accWho').textContent=u?u.email:''; }
+const inMenu=()=>!started&&!$('menu').classList.contains('hidden');
+function cloudApplied(){
+  const c=localStorage.getItem('ls_char'); if(CHARS[c]){ selected=preview=c; if(lobby)lobby.setChar(c); }
+  $('pname').value=localStorage.getItem('ls_name')||''; refreshTop(); if(page==='chars')renderCards(); if(page==='vault')renderVault();
+}
+const SYNC_TXT={up:'✔ تم حفظ تقدمك في حسابك',down:'✔ تم استرجاع تقدمك من حسابك',same:'✔ تقدمك محفوظ',later:'في تقدم في حسابك — حيتحمّل لما ترجع للقائمة',guest:''};
+async function cloudSync(){
+  if(!Cloud.user())return;
+  try{ accMsg(SYNC_TXT[await Cloud.sync(inMenu,cloudApplied)]||''); }catch(e){ accMsg(Cloud.errText(e)); }
+  accUI();
+}
+async function accLogin(isNew){
+  const email=$('accEmail').value.trim(), pass=$('accPass').value; if(!email||!pass){ accMsg('اكتب الإيميل وكلمة السر'); return; }
+  $('accIn').disabled=$('accNew').disabled=true; accMsg('لحظة…');
+  try{ await Cloud.signIn(email,pass,isNew); $('accPass').value=''; accUI(); await cloudSync(); }catch(e){ accMsg(Cloud.errText(e)); }
+  $('accIn').disabled=$('accNew').disabled=false;
+}
+$('accIn').onclick=()=>accLogin(false);
+$('accNew').onclick=()=>accLogin(true);
+$('accReset').onclick=async()=>{ const email=$('accEmail').value.trim(); if(!email){ accMsg('اكتب إيميلك فوق أول'); return; }
+  try{ await Cloud.resetPassword(email); accMsg('لو الإيميل مسجّل، حيوصلك رابط تغيير كلمة السر'); }catch(e){ accMsg(Cloud.errText(e)); } };
+$('accSync').onclick=cloudSync;
+$('accExit').onclick=()=>{ Cloud.signOut(); accUI(); accMsg('خرجت من الحساب'); };
+accUI(); cloudSync();
+setInterval(cloudSync,30000); addEventListener('online',cloudSync);
+document.addEventListener('visibilitychange',()=>setTimeout(cloudSync,300));
 /* مشهد 3D — لو فشل يبقى اللوبي شغّال بخلفية ثابتة وزر PLAY يعمل */
 (async()=>{
   try{
@@ -653,11 +709,50 @@ function runGame(THREE){
   }
 
   /* ---------- التصادم ---------- */
-  const colliders=[];
+  const colliders=[];            // {x1,x2,z1,z2,y1,y2} — y اختياري (بدونه = من الأرض للسما)
+  const surfaces=[];             // أرضيات وسلالم يمشي عليها اللاعب
+  const camBlocks=[];            // جدران وأسقف البيوت: الكاميرا والرصاص ما يخترقوها
+  const BODY=1.7;                // ارتفاع جسم اللاعب
   function addCollider(obj,pad=0){
     obj.updateWorldMatrix(true,true);
     const b=new THREE.Box3().setFromObject(obj);
-    colliders.push({x1:b.min.x-pad,x2:b.max.x+pad,z1:b.min.z-pad,z2:b.max.z+pad});
+    const c={x1:b.min.x-pad,x2:b.max.x+pad,z1:b.min.z-pad,z2:b.max.z+pad,y1:b.min.y,y2:b.max.y};
+    colliders.push(c); return c;
+  }
+  const hitsY=(c,y)=>y<(c.y2??99)-.05&&y+BODY>(c.y1??0);
+  function pushOut(p,R,y){
+    for(const c of colliders){
+      if(!hitsY(c,y))continue;
+      const nx=Math.max(c.x1,Math.min(p.x,c.x2)), nz=Math.max(c.z1,Math.min(p.z,c.z2));
+      const dx=p.x-nx, dz=p.z-nz, d=Math.hypot(dx,dz);
+      if(d>=R)continue;
+      if(d>0){p.x=nx+dx/d*R;p.z=nz+dz/d*R;continue;}
+      const l=p.x-c.x1, r=c.x2-p.x, n=p.z-c.z1, f=c.z2-p.z, m=Math.min(l,r,n,f);
+      if(m===l)p.x=c.x1-R; else if(m===r)p.x=c.x2+R; else if(m===n)p.z=c.z1-R; else p.z=c.z2+R;
+    }
+  }
+  function groundAt(x,z,y){      // أعلى سطح تحت القدمين (مع السماح بصعود درجة صغيرة)
+    let g=0;
+    for(const s of surfaces){
+      if(x<s.x1||x>s.x2||z<s.z1||z>s.z2)continue;
+      const h=s.za===undefined?s.y:s.y*Math.min(1,Math.max(0,(z-s.za)/(s.zb-s.za)));
+      if(h<=y+.45&&h>g)g=h;
+    }
+    return g;
+  }
+  function rayBoxes(list,o,d,maxT,minT){
+    let best=maxT;
+    for(const c of list){
+      let t0=0,t1=best,ok=true;
+      for(let k=0;k<3;k++){
+        const oo=k===0?o.x:k===1?o.z:o.y, dd=k===0?d.x:k===1?d.z:d.y;
+        const lo=k===0?c.x1:k===1?c.z1:(c.y1??0), hi=k===0?c.x2:k===1?c.z2:(c.y2??99);
+        if(Math.abs(dd)<1e-6){ if(oo<lo||oo>hi){ok=false;break;} }
+        else { let a=(lo-oo)/dd, b=(hi-oo)/dd; if(a>b){const q=a;a=b;b=q;} if(a>t0)t0=a; if(b<t1)t1=b; if(t0>t1){ok=false;break;} }
+      }
+      if(ok&&t0>minT&&t0<best)best=t0;
+    }
+    return best;
   }
 
   /* ---------- البيوت ---------- */
@@ -667,26 +762,54 @@ function runGame(THREE){
     const sill=new THREE.Mesh(new THREE.BoxGeometry(1.7,.1,.3),concrete); 
     const ox=Math.sin(ry)*.1, oz=Math.cos(ry)*.1; sill.position.set(x+ox,y-.8,z+oz); sill.rotation.y=ry; g.add(sill);
   }
+  const houses=[];
   function house(o){
-    const {x,z,w,d,h,rot=0,wall=0xb9ae98,roof=0x7a4a38,lit=false,bricks=false}=o;
+    const {x,z,w,d,rot=0,wall=0xb9ae98,roof=0x7a4a38,lit=false,bricks=false}=o;
+    const h=Math.max(o.h,6), FH=3;          // كل بيت طابقين
+    const k=Math.cos(rot)<0?-1:1;           // البيوت بزاوية 0 أو 180 فقط عشان التصادم يكون دقيق
+    const box=(a,b,c,e,y1,y2)=>({x1:Math.min(x+k*a,x+k*b),x2:Math.max(x+k*a,x+k*b),z1:Math.min(z+k*c,z+k*e),z2:Math.max(z+k*c,z+k*e),y1,y2});
     const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rot;
     const wm=bricks?brick(wall):plaster(wall);
-    const fnd=cs(new THREE.Mesh(boxUV(new THREE.BoxGeometry(w+.2,.5,d+.2),w,.5,d,.3),concrete)); fnd.position.y=.25; g.add(fnd);
+    const walls=[];
+    const wallCol=(m,pad)=>walls.push([m,pad]);
     // جدران منفصلة (بدل صندوق واحد مصمت) مع فتحة باب حقيقية — تقدر تدخل البيت
     const wallT=.25, doorW=1.9;
     const wallBox=(ww,hh,dd)=>cs(new THREE.Mesh(boxUV(new THREE.BoxGeometry(ww,hh,dd),ww,hh,dd),wm));
-    const back=wallBox(w,h,wallT); back.position.set(0,h/2,-d/2); g.add(back); addCollider(back,.12);
-    const left=wallBox(wallT,h,d); left.position.set(-w/2,h/2,0); g.add(left); addCollider(left,.12);
-    const right=wallBox(wallT,h,d); right.position.set(w/2,h/2,0); g.add(right); addCollider(right,.12);
+    const back=wallBox(w,h,wallT); back.position.set(0,h/2,-d/2); g.add(back); wallCol(back,.12);
+    const left=wallBox(wallT,h,d); left.position.set(-w/2,h/2,0); g.add(left); wallCol(left,.12);
+    const right=wallBox(wallT,h,d); right.position.set(w/2,h/2,0); g.add(right); wallCol(right,.12);
     const fSeg=(w-doorW)/2;
     if(fSeg>.25){
-      const fl=wallBox(fSeg,h,wallT); fl.position.set(-(doorW/2+fSeg/2),h/2,d/2); g.add(fl); addCollider(fl,.12);
-      const fr=wallBox(fSeg,h,wallT); fr.position.set(doorW/2+fSeg/2,h/2,d/2); g.add(fr); addCollider(fr,.12);
+      const fl=wallBox(fSeg,h,wallT); fl.position.set(-(doorW/2+fSeg/2),h/2,d/2); g.add(fl); wallCol(fl,.12);
+      const fr=wallBox(fSeg,h,wallT); fr.position.set(doorW/2+fSeg/2,h/2,d/2); g.add(fr); wallCol(fr,.12);
     }
     const lintH=h-2.3;
-    if(lintH>.2){ const lint=wallBox(doorW,lintH,wallT); lint.position.set(0,2.3+lintH/2,d/2); g.add(lint); addCollider(lint,.1); }
+    if(lintH>.2){ const lint=wallBox(doorW,lintH,wallT); lint.position.set(0,2.3+lintH/2,d/2); g.add(lint); wallCol(lint,.1); }
     const floor=new THREE.Mesh(new THREE.PlaneGeometry(w-wallT,d-wallT),concrete); floor.rotation.x=-Math.PI/2; floor.position.set(0,.03,0); floor.receiveShadow=true; g.add(floor);
-    if(lit){ const pl=new THREE.PointLight(0xffdca8,1.3,Math.max(w,d)+2,2); pl.position.set(0,h*.65,0); g.add(pl); }
+    if(lit)for(const ly of[2.4,5.2]){ const pl=new THREE.PointLight(0xffdca8,2.2,Math.max(w,d),2); pl.position.set(0,ly,0); g.add(pl); }
+    /* الطابق التاني + السلم (على الحيطة الشمال من الباب) */
+    {
+      const iw=w/2-wallT/2, id=d/2-wallT/2, SW=1.7, sx=-iw+SW, zs=d/2-1.6, RUN=Math.min(4.6,d-3.2), ze=zs-RUN, N=14;
+      const slab=(a,b,c,e)=>{
+        const m=new THREE.Mesh(boxUV(new THREE.BoxGeometry(b-a,.14,e-c),b-a,.14,e-c,.4),woodDark); m.position.set((a+b)/2,FH-.07,(c+e)/2); m.castShadow=m.receiveShadow=true; g.add(m);
+        surfaces.push({...box(a,b,c,e),y:FH}); camBlocks.push(box(a,b,c,e,FH-.14,FH));
+      };
+      slab(sx,iw,-id,id); slab(-iw,sx,-id,ze); slab(-iw,sx,zs,id);
+      for(let i=0;i<N;i++){
+        const sh=(i+1)*FH/N, m=cs(new THREE.Mesh(new THREE.BoxGeometry(SW,sh,RUN/N),i%2?concrete:woodDark));
+        m.position.set(-iw+SW/2,sh/2,zs-(i+.5)*RUN/N); g.add(m);
+        const post=new THREE.Mesh(new THREE.BoxGeometry(.07,.9,.07),woodDark); post.position.set(sx,sh+.45,m.position.z); g.add(post);
+      }
+      const hand=new THREE.Mesh(new THREE.BoxGeometry(.1,.1,Math.hypot(RUN,FH)),woodDark); hand.position.set(sx,FH/2+1.05,(zs+ze)/2); hand.rotation.x=Math.atan2(FH,RUN); g.add(hand);
+      const rail=new THREE.Mesh(new THREE.BoxGeometry(SW,.1,.1),woodDark); rail.position.set(-iw+SW/2,FH+.95,zs); g.add(rail);
+      for(const px of[-iw+.1,-iw+SW/2,sx]){ const post=new THREE.Mesh(new THREE.BoxGeometry(.08,.95,.08),woodDark); post.position.set(px,FH+.47,zs); g.add(post); }
+      surfaces.push({...box(-iw,sx,ze,zs),y:FH,za:z+k*zs,zb:z+k*ze});
+      colliders.push(box(sx-.05,sx+.05,ze,zs,0,FH+1));       // جنب السلم ودرابزين الفتحة
+      colliders.push(box(-iw,sx,zs-.05,zs+.05,FH+.1,FH+1));  // درابزين فوق
+      colliders.push(box(-iw,sx,ze-.05,ze+.05,0,2.4));       // ظهر السلم من تحت
+      camBlocks.push(box(-w/2,w/2,-d/2,d/2,h,h+.1));
+      houses.push(box(-w/2,w/2,-d/2,d/2));
+    }
     const rh=Math.max(1.6,w*.22);
     const tri=new THREE.Shape(); tri.moveTo(-w/2,0);tri.lineTo(w/2,0);tri.lineTo(0,rh);tri.closePath();
     const gab=cs(new THREE.Mesh(scaleUV(new THREE.ExtrudeGeometry(tri,{depth:d,bevelEnabled:false}),.25),wm));
@@ -706,7 +829,7 @@ function runGame(THREE){
       const y=.5+f*fh+fh*.58;
       for(let i=0;i<n;i++){
         const px=-w/2+(i+.5)*w/n; const L=lit&&rnd()<.6;
-        if(!(f===0&&Math.abs(px)<1.3)) addWin(g,px,y,d/2+.02,0,L);
+        if(!(f===0&&Math.abs(px)<1.8)) addWin(g,px,y,d/2+.02,0,L);
         addWin(g,px,y,-d/2-.02,Math.PI,lit&&rnd()<.5);
       }
       const n2=Math.max(1,Math.floor((d-2)/3.5));
@@ -714,19 +837,20 @@ function runGame(THREE){
     }
     // باب مفتوح فعلياً: قائمتان رفيعتان + عتبة علوية فقط — الفتحة نفسها فاضية تماماً عشان تدخل
     const postW=.12, postH=2.3;
-    const postL=cs(new THREE.Mesh(new THREE.BoxGeometry(postW,postH,.16),woodDark)); postL.position.set(-doorW/2-postW/2,.5+postH/2,d/2); g.add(postL);
-    const postR=cs(new THREE.Mesh(new THREE.BoxGeometry(postW,postH,.16),woodDark)); postR.position.set(doorW/2+postW/2,.5+postH/2,d/2); g.add(postR);
-    const topBeam=cs(new THREE.Mesh(new THREE.BoxGeometry(doorW+postW*2,.18,.16),woodDark)); topBeam.position.set(0,.5+postH+.09,d/2); g.add(topBeam);
+    const postL=cs(new THREE.Mesh(new THREE.BoxGeometry(postW,postH,.16),woodDark)); postL.position.set(-doorW/2-postW/2,postH/2,d/2); g.add(postL);
+    const postR=cs(new THREE.Mesh(new THREE.BoxGeometry(postW,postH,.16),woodDark)); postR.position.set(doorW/2+postW/2,postH/2,d/2); g.add(postR);
+    const topBeam=cs(new THREE.Mesh(new THREE.BoxGeometry(doorW+postW*2,.18,.16),woodDark)); topBeam.position.set(0,postH+.09,d/2); g.add(topBeam);
     void doorMat;
-    const step=cs(new THREE.Mesh(new THREE.BoxGeometry(2.2,.25,1),concrete)); step.position.set(0,.12,d/2+.5); g.add(step);
+    const step=cs(new THREE.Mesh(new THREE.BoxGeometry(2.2,.08,1),concrete)); step.position.set(0,.04,d/2+.5); g.add(step);
     scene.add(g);
+    for(const [m,pad] of walls)camBlocks.push(addCollider(m,pad));
     return g;
   }
-  house({x:-30,z:-28,w:16,d:11,h:5.2,wall:0xa89b82,roof:0x6e4636,lit:true,rot:.05});
+  house({x:-30,z:-28,w:16,d:11,h:5.2,wall:0xa89b82,roof:0x6e4636,lit:true});
   house({x:-14,z:-36,w:9,d:8,h:4.2,wall:0x8c9096,roof:0x5b6a5c,bricks:false});
   house({x:30,z:-24,w:12,d:9,h:7.6,wall:0xa0553f,roof:0x4e4a46,bricks:true,lit:true});
   house({x:36,z:28,w:13,d:10,h:7.4,wall:0xc7bda4,roof:0x7f5a3c});
-  house({x:-36,z:32,w:10,d:9,h:4.4,wall:0xb4a07c,roof:0x6a3f35,lit:true,rot:-.1});
+  house({x:-36,z:32,w:10,d:9,h:4.4,wall:0xb4a07c,roof:0x6a3f35,lit:true});
   house({x:-62,z:-6,w:11,d:9,h:4.6,wall:0x7f8a86,roof:0x4a5f6a,bricks:true});
   house({x:62,z:8,w:10,d:8,h:4.2,wall:0xb9a48a,roof:0x85503a,rot:Math.PI});
   house({x:-70,z:40,w:9,d:8,h:4.2,wall:0xa9b0a0,roof:0x5e4632});
@@ -765,8 +889,17 @@ function runGame(THREE){
     const g=new THREE.ExtrudeGeometry(sh,{depth:width-bev*2,bevelEnabled:true,bevelSize:bev,bevelThickness:bev,bevelSegments:2,curveSegments:1});
     g.rotateY(-Math.PI/2); g.translate(width/2-bev,0,0); return g;
   }
+  const cars=[]; let drv=null;
+  function carColliders(v){
+    const fx=Math.sin(v.g.rotation.y), fz=Math.cos(v.g.rotation.y), h=v.r*.9;
+    v.offs.forEach((o,i)=>{ const c=v.cols[i], x=v.g.position.x+fx*o, z=v.g.position.z+fz*o; c.x1=x-h;c.x2=x+h;c.z1=z-h;c.z2=z+h; });
+  }
+  function addVehicle(g,name,offs,r,top,max){
+    const v={id:cars.length,g,name,offs,r,max,speed:0,wheels:g.children.filter(m=>m.userData.wr),cols:offs.map(()=>({y1:0,y2:top}))};
+    v.cols.forEach(c=>{c.car=v;colliders.push(c);}); carColliders(v); cars.push(v); return g;
+  }
   function wheel(r,wd){
-    const w=new THREE.Group();
+    const w=new THREE.Group(); w.userData.wr=r;
     const tire=cs(new THREE.Mesh(new THREE.CylinderGeometry(r,r,wd,24),rubber)); tire.rotation.z=Math.PI/2; w.add(tire);
     const rim=new THREE.Mesh(new THREE.CylinderGeometry(r*.62,r*.62,wd+.02,16),chrome); rim.rotation.z=Math.PI/2; w.add(rim);
     const hub=new THREE.Mesh(new THREE.CylinderGeometry(r*.2,r*.2,wd+.05,8),plastic); hub.rotation.z=Math.PI/2; w.add(hub);
@@ -804,7 +937,9 @@ function runGame(THREE){
       const hd=cs(new THREE.Mesh(new THREE.BoxGeometry(c.W,.42,.08),pm)); hd.position.set(0,1.4,-.2); g.add(hd);
     }
     g.position.set(o.x,0,o.z); g.rotation.y=o.rot||0; if(o.tilt)g.rotation.z=o.tilt;
-    scene.add(g); addCollider(g,.1); return g;
+    scene.add(g);
+    const len=c.hl-c.tl, r=c.W/2+.05, e=len/2-r;
+    return addVehicle(g,{sedan:'صالون',suv:'دفع رباعي',pickup:'بوكس'}[type],[-e,0,e],r,top,{sedan:19,suv:17,pickup:16}[type]);
   }
   function armored(x,z,rot){
     const g=new THREE.Group(), mt=new THREE.MeshStandardMaterial({color:0x6f7561,roughness:.65,metalness:.45,
@@ -821,7 +956,7 @@ function runGame(THREE){
     const tur=cs(new THREE.Mesh(new THREE.CylinderGeometry(.5,.55,.35,16),mt)); tur.position.set(0,3.25,-1); g.add(tur);
     const gun=cs(new THREE.Mesh(new THREE.BoxGeometry(.14,.14,1.3),plastic)); gun.position.set(0,3.5,-.4); g.add(gun);
     const spare=cs(new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.4,20),rubber)); spare.rotation.x=Math.PI/2; spare.position.set(0,1.9,-2.9); g.add(spare);
-    g.position.set(x,0,z); g.rotation.y=rot; scene.add(g); addCollider(g,.1); return g;
+    g.position.set(x,0,z); g.rotation.y=rot; scene.add(g); return addVehicle(g,'المدرعة',[-1.75,.6,2.95],1.5,3,13);
   }
   armored(-8,-8,.5);
   car('sedan',{x:3,z:22,rot:.18,color:0x2f4f7a,rust:true});
@@ -939,7 +1074,7 @@ function runGame(THREE){
     else if(m.t==='join') addRemote(m.p);
     else if(m.t==='leave') removeRemote(m.id);
     else if(m.t==='full') netState='full';
-    else if(m.t==='s'){ const r=remotes.get(m.id); if(r){r.tx=m.x;r.ty=m.y;r.tz=m.z;r.tr=m.r;r.w=m.w;r.hp=m.hp;r.down=!!m.d;r.wp=m.wp;} }
+    else if(m.t==='s'){ const r=remotes.get(m.id); if(r){r.tx=m.x;r.ty=m.y;r.tz=m.z;r.tr=m.r;r.w=m.w;r.hp=m.hp;r.down=!!m.d;r.wp=m.wp;r.v=m.v;} }
     else if(m.t==='e'){ if(!G.isHost())G.onEnemies(m); }
     else if(m.t==='hit'){ if(G.isHost())G.hitEnemy(m.id,m.dmg); }
     else if(m.t==='fx'){ G.onFx(m); }
@@ -1104,17 +1239,12 @@ function runGame(THREE){
       enemies.set(id,e); return e;
     }
     function killEnemy(e){ puff(new THREE.Vector3(e.mesh.position.x,1,e.mesh.position.z),'red',10); scene.remove(e.mesh); enemies.delete(e.id); }
+    function ram(e){ if(isHost())hitEnemy(e.id,200); else send({t:'hit',id:e.id,dmg:200}); puff(new THREE.Vector3(e.mesh.position.x,1,e.mesh.position.z),'red',8); sfx('hit'); }
     function blocked(x,z){ for(const c of colliders) if(x>c.x1-1.5&&x<c.x2+1.5&&z>c.z1-1.5&&z<c.z2+1.5) return true; return false; }
-    function collideR(p,R){
-      for(const c of colliders){
-        const nx=Math.max(c.x1,Math.min(p.x,c.x2)), nz=Math.max(c.z1,Math.min(p.z,c.z2));
-        const dx=p.x-nx, dz=p.z-nz, d=Math.hypot(dx,dz);
-        if(d<R){ if(d>0){p.x=nx+dx/d*R;p.z=nz+dz/d*R;} else p.x=c.x1-R; }
-      }
-    }
+    function collideR(p,R){ pushOut(p,R,0); }
     function targets(){
-      const l=[]; if(!st.down) l.push({id:'me',x:player.position.x,z:player.position.z});
-      remotes.forEach((r,id)=>{ if(!r.down) l.push({id,x:r.ch.position.x,z:r.ch.position.z}); });
+      const l=[]; if(!st.down) l.push({id:'me',x:player.position.x,y:player.position.y,z:player.position.z,reach:drv?drv.r+1:1.3});
+      remotes.forEach((r,id)=>{ if(!r.down) l.push({id,x:r.ch.position.x,y:r.ch.position.y,z:r.ch.position.z,reach:r.v>=0&&cars[r.v]?cars[r.v].r+1:1.3}); });
       return l;
     }
     function alertAt(x,z){ if(!isHost())return; enemies.forEach(e=>{ if(Math.hypot(e.x-x,e.z-z)<60)e.alert=8; }); }
@@ -1134,8 +1264,8 @@ function runGame(THREE){
         const ty=ETYPE[e.type]; let mv=0; e.alert-=dt;
         if(bd<(e.alert>0?60:28)){
           const dx=best.x-e.x, dz=best.z-e.z, L=Math.max(bd,.001); e.tr=Math.atan2(dx,dz);
-          if(bd>1.3){ e.x+=dx/L*ty.sp*dt; e.z+=dz/L*ty.sp*dt; mv=ty.sp; }
-          else { e.atk-=dt; if(e.atk<=0){ e.atk=1; if(best.id==='me')damage(ty.dmg); else send({t:'dmg',to:best.id,v:ty.dmg}); } }
+          if(bd>best.reach){ e.x+=dx/L*ty.sp*dt; e.z+=dz/L*ty.sp*dt; mv=ty.sp; }
+          else if(best.y<1.5){ e.atk-=dt; if(e.atk<=0){ e.atk=1; if(best.id==='me')damage(ty.dmg); else send({t:'dmg',to:best.id,v:ty.dmg}); } }
         } else {
           e.wt-=dt; if(e.wt<=0){ e.wt=2+Math.random()*3; e.wander=Math.random()*6.283; e.idle=Math.random()<.4; }
           if(!e.idle){ e.x+=Math.sin(e.wander)*.9*dt; e.z+=Math.cos(e.wander)*.9*dt; e.tr=e.wander; mv=.9; }
@@ -1168,8 +1298,9 @@ function runGame(THREE){
     /* ---------- الصحة ---------- */
     function damage(v){
       if(st.down)return;
+      if(drv)v*=.35;
       const a=Math.min(st.armor,v*.6); st.armor-=a; st.hp-=v-a; st.hurt=1; sfx('hurt');
-      if(st.hp<=0){ st.hp=0; st.down=true; st.downT=0; st.fireBtn=false; notice('أنت مصاب! انتظر إنقاذاً من زميل…'); }
+      if(st.hp<=0){ st.hp=0; st.down=true; st.downT=0; st.fireBtn=false; leaveCar(true); notice('أنت مصاب! انتظر إنقاذاً من زميل…'); }
     }
     function respawn(){
       player.position.set(-28,0,-15); st.hp=60; st.down=false; notice('عدت للحياة عند القاعدة');
@@ -1178,19 +1309,7 @@ function runGame(THREE){
 
     /* ---------- التصويب وإطلاق النار ---------- */
     const D=new THREE.Vector3(), O=new THREE.Vector3(), HEAD=new THREE.Vector3();
-    function rayWalls(o,d,maxT){
-      let best=maxT;
-      for(const c of colliders){
-        let t0=0,t1=best,ok=true;
-        for(let k=0;k<2;k++){
-          const oo=k?o.z:o.x, dd=k?d.z:d.x, lo=k?c.z1:c.x1, hi=k?c.z2:c.x2;
-          if(Math.abs(dd)<1e-6){ if(oo<lo||oo>hi){ok=false;break;} }
-          else { let a=(lo-oo)/dd, b=(hi-oo)/dd; if(a>b){const q=a;a=b;b=q;} if(a>t0)t0=a; if(b<t1)t1=b; if(t0>t1){ok=false;break;} }
-        }
-        if(ok&&t0>.3&&t0<best)best=t0;
-      }
-      return best;
-    }
+    function rayWalls(o,d,maxT){ return rayBoxes(camBlocks,o,d,rayBoxes(colliders,o,d,maxT,.3),.3); }
     function raySphere(o,d,cx,cy,cz,r){
       const ox=o.x-cx,oy=o.y-cy,oz=o.z-cz, b=ox*d.x+oy*d.y+oz*d.z, c=ox*ox+oy*oy+oz*oz-r*r, disc=b*b-c;
       if(disc<0)return null; const t=-b-Math.sqrt(disc); return t>0?t:null;
@@ -1201,7 +1320,7 @@ function runGame(THREE){
         st.cool=w.rate; sfx('swing'); let best=null,bd=w.range;
         enemies.forEach(e=>{
           const dx=e.mesh.position.x-player.position.x, dz=e.mesh.position.z-player.position.z, d=Math.hypot(dx,dz);
-          if(d<bd){ let da=Math.atan2(dx,dz)-player.rotation.y; da=Math.atan2(Math.sin(da),Math.cos(da)); if(Math.abs(da)<1.0){best=e;bd=d;} }
+          if(d<bd&&player.position.y<1.5){ let da=Math.atan2(dx,dz)-player.rotation.y; da=Math.atan2(Math.sin(da),Math.cos(da)); if(Math.abs(da)<1.0){best=e;bd=d;} }
         });
         if(best){ puff(new THREE.Vector3(best.mesh.position.x,1.3,best.mesh.position.z),'red',5); sfx('hit'); st.hm=1;
           if(isHost())hitEnemy(best.id,w.dmg); else send({t:'hit',id:best.id,dmg:w.dmg}); }
@@ -1249,7 +1368,7 @@ function runGame(THREE){
     function tryFire(dt){
       st.cool-=dt;
       if(st.reload>0){ st.reload-=dt; if(st.reload<=0)finishReload(); st.trigger=false; return; }
-      const w=WEAPONS[st.cur], want=st.down?false:(w.auto?(st.fireBtn||keys.KeyF):(st.trigger||false));
+      const w=WEAPONS[st.cur], want=(st.down||drv)?false:(w.auto?(st.fireBtn||keys.KeyF):(st.trigger||false));
       st.trigger=false;
       if(want&&st.cool<=0)fire();
     }
@@ -1421,7 +1540,7 @@ function runGame(THREE){
       for(const p of picks){
         p.g.rotation.y+=dt*1.5; p.g.position.y=.9+Math.sin(performance.now()/400+p.x)*.12;
         if(p.t>0){ p.t-=dt; p.g.visible=p.t<=0; continue; }
-        if(!st.down&&Math.hypot(p.x-player.position.x,p.z-player.position.z)<1.6&&take(p.k)){ sfx('pick'); p.t=90; p.g.visible=false; }
+        if(!st.down&&player.position.y<1.5&&Math.hypot(p.x-player.position.x,p.z-player.position.z)<(drv?2.6:1.6)&&take(p.k)){ sfx('pick'); p.t=90; p.g.visible=false; }
       }
       for(let i=fxList.length-1;i>=0;i--){
         const f=fxList[i]; f.t-=dt;
@@ -1439,7 +1558,7 @@ function runGame(THREE){
     onMsnChange(); notice('ابدأ: اتبع الشعاع البرتقالي');
 
     return {
-      update, isHost, damage, revived, onEnemies, hitEnemy, advance, alertAt, tracer, sfx, notice, reward, save,
+      update, ram, enemies, isHost, damage, revived, onEnemies, hitEnemy, advance, alertAt, tracer, sfx, notice, reward, save,
       speedMul:()=>(st.crouch?.55:1)*(st.aim?.65:1), isDown:()=>st.down, isAim:()=>st.aim,
       fov:()=>st.aim?(WEAPONS[st.cur].zoom||42):58,
       netState:()=>({hp:Math.round(st.hp),d:st.down?1:0,wp:st.cur}),
@@ -1464,13 +1583,74 @@ function runGame(THREE){
   /* ---------- حلقة اللعب ---------- */
   let vy=0, walkT=0, dayT=.3, last=performance.now(), fpsAcc=0, fpsN=0, fps=60, aimOff=0;
   const camTarget=new THREE.Vector3();
-  function collide(p){
-    for(const c of colliders){
-      const nx=Math.max(c.x1,Math.min(p.x,c.x2)), nz=Math.max(c.z1,Math.min(p.z,c.z2));
-      const dx=p.x-nx, dz=p.z-nz, d=Math.hypot(dx,dz), R=.4;
-      if(d<R){ if(d>0){p.x=nx+dx/d*R;p.z=nz+dz/d*R;} else p.x=c.x1-R; }
-    }
+  /* ---------- ركوب وسواقة العربات ---------- */
+  let brake=false;
+  const taken=v=>[...remotes.values()].some(r=>r.v===v.id);
+  function nearCar(){
+    if(player.position.y>.5)return null;
+    let best=null,bd=1.5;
+    for(const v of cars){ if(taken(v))continue; for(const c of v.cols){ const d=Math.hypot((c.x1+c.x2)/2-player.position.x,(c.z1+c.z2)/2-player.position.z)-v.r; if(d<bd){bd=d;best=v;} } }
+    return best;
   }
+  function enterCar(v){
+    drv=v; v.speed=0; vy=0; run=false; $('bRun').style.background='';
+    player.visible=false; player.position.set(v.g.position.x,0,v.g.position.z); player.rotation.y=v.g.rotation.y;
+    camYaw=v.g.rotation.y+Math.PI; $('hud').classList.add('driving'); G.notice('ركبت '+v.name+'\nالعصا لقدّام: بنزين — لورا: رجوع — يمين/شمال: الدركسون');
+  }
+  function leaveCar(force){
+    const v=drv; if(!v)return;
+    const r=v.g.rotation.y, fx=Math.sin(r), fz=Math.cos(r), rx=-fz, rz=fx, side=v.r+.75;
+    const spots=[[-side,0],[side,0],[-side,2],[side,2],[-side,-2],[side,-2],[0,v.offs[0]-v.r-.8],[0,v.offs[2]+v.r+.8]];
+    let out=null;
+    for(const [s,f] of spots){ const p={x:v.g.position.x+rx*s+fx*f,z:v.g.position.z+rz*s+fz*f}, q={...p}; pushOut(q,.4,0); if(Math.hypot(q.x-p.x,q.z-p.z)<.01){out=p;break;} }
+    if(!out){ if(!force){ G.notice('ما في مساحة للنزول — حرّك العربية شوية'); return; } out={x:v.g.position.x+rx*side,z:v.g.position.z+rz*side}; }
+    drv=null; v.speed=0; brake=false; player.visible=true; player.position.set(out.x,0,out.z); $('hud').classList.remove('driving');
+  }
+  function carPen(v,x,z,r){      // مقدار تداخل العربية مع العوائق
+    const fx=Math.sin(r), fz=Math.cos(r); let pen=0;
+    const pts=v.offs.map(o=>[x+fx*o,z+fz*o]);
+    for(const c of colliders){
+      if(c.car===v||(c.y1??0)>1.8||(c.y2??99)<.35)continue;
+      for(const [px,pz] of pts){
+        const dx=px-Math.max(c.x1,Math.min(px,c.x2)), dz=pz-Math.max(c.z1,Math.min(pz,c.z2)); let d=Math.hypot(dx,dz);
+        if(d===0)d=-Math.min(px-c.x1,c.x2-px,pz-c.z1,c.z2-pz);
+        if(d<v.r)pen+=v.r-d;
+      }
+    }
+    return pen;
+  }
+  function drive(dt,ix,iy){
+    const v=drv, gas=-iy;
+    const slow=a=>{ v.speed=Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-a*dt); };
+    if(brake)slow(28);
+    else if(gas>.15){ if(v.speed<0)slow(22); else v.speed=Math.min(v.max,v.speed+9*Math.min(1,gas)*dt); }
+    else if(gas<-.15){ if(v.speed>0)slow(18); else v.speed=Math.max(-7,v.speed+6*Math.max(-1,gas)*dt); }
+    else slow(4);
+    const steer=Math.max(-1,Math.min(1,ix)), n=Math.max(1,Math.ceil(Math.abs(v.speed)*dt/.25)), h=dt/n;
+    for(let i=0;i<n;i++){
+      const p=v.g.position, r=v.g.rotation.y;
+      const nr=r-steer*1.8*h*Math.max(-1,Math.min(1,v.speed/6));
+      const nx=Math.max(-290,Math.min(290,p.x+Math.sin(nr)*v.speed*h)), nz=Math.max(-290,Math.min(290,p.z+Math.cos(nr)*v.speed*h));
+      const after=carPen(v,nx,nz,nr);
+      if(after>0&&after>carPen(v,p.x,p.z,r)+1e-4){ v.speed*=-.25; break; }
+      p.x=nx; p.z=nz; v.g.rotation.y=nr;
+    }
+    carColliders(v);
+    v.wheels.forEach(w=>w.rotation.x+=v.speed*dt/w.userData.wr);
+    if(Math.abs(v.speed)>4){
+      const now=performance.now();
+      G.enemies.forEach(e=>{ if((e.ramT||0)>now)return; if(v.cols.some(c=>Math.hypot((c.x1+c.x2)/2-e.mesh.position.x,(c.z1+c.z2)/2-e.mesh.position.z)<v.r+.8)){ e.ramT=now+600; G.ram(e); v.speed*=.9; } });
+    }
+    player.position.set(v.g.position.x,0,v.g.position.z); player.rotation.y=v.g.rotation.y;
+    if(camPtr===null&&v.speed>.5){ let d=v.g.rotation.y+Math.PI-camYaw; d=Math.atan2(Math.sin(d),Math.cos(d)); camYaw+=d*Math.min(1,dt*3); }
+  }
+  function toggleCar(){ if(drv)leaveCar(false); else { const v=nearCar(); if(v&&!G.isDown())enterCar(v); } }
+  $('bCar').addEventListener('pointerdown',e=>{e.preventDefault();toggleCar();});
+  const bk=$('bBrake'); bk.addEventListener('pointerdown',e=>{e.preventDefault();brake=true;try{bk.setPointerCapture(e.pointerId);}catch{}});
+  for(const ev of['pointerup','pointercancel','lostpointercapture'])bk.addEventListener(ev,()=>brake=false);
+  addEventListener('keydown',e=>{ if(e.code==='KeyG'&&!e.repeat)toggleCar(); });
+  let carLbl='';
+  const rayD=new THREE.Vector3(), rayH=new THREE.Vector3();
   function loop(now){
     requestAnimationFrame(loop);
     const dt=Math.min(.05,(now-last)/1000); last=now;
@@ -1481,7 +1661,8 @@ function runGame(THREE){
     const mag=G.isDown()?0:Math.min(1,Math.hypot(ix,iy)), sprint=run||keys.ShiftLeft;
     const fx=-Math.sin(camYaw), fz=-Math.cos(camYaw), rx=Math.cos(camYaw), rz=-Math.sin(camYaw);
     let moveAmp=0;
-    if(mag>.1){
+    if(drv){ drive(dt,ix,keys.Space?0:iy); if(keys.Space)drv&&(drv.speed*=Math.max(0,1-dt*6)); }
+    else if(mag>.1){
       let dx=fx*(-iy)+rx*ix, dz=fz*(-iy)+rz*ix; const l=Math.hypot(dx,dz)||1; dx/=l; dz/=l;
       const speed=(sprint?7:3.8)*mag*G.speedMul();
       player.position.x+=dx*speed*dt; player.position.z+=dz*speed*dt;
@@ -1489,11 +1670,21 @@ function runGame(THREE){
       player.rotation.y+=d*Math.min(1,dt*12);
       walkT+=dt*(sprint?12:8)*mag; moveAmp=(sprint?.9:.6)*Math.min(1,mag*1.5);
     }
-    collide(player.position);
-    if(jumpReq&&player.position.y<=0.001&&!G.isDown())vy=6; jumpReq=false;
-    vy-=18*dt; player.position.y=Math.max(0,player.position.y+vy*dt); if(player.position.y===0&&vy<0)vy=0;
-    animate(player,walkT,moveAmp);
-    G.update(dt,mag>.1);
+    if(drv){ jumpReq=false; vy=0; }
+    else {
+      pushOut(player.position,.4,player.position.y);
+      const p=player.position; let gy=groundAt(p.x,p.z,p.y);
+      const grounded=vy<=0&&p.y-gy<.35;
+      if(grounded){ p.y=gy; vy=0; if(jumpReq&&!G.isDown())vy=6; }
+      jumpReq=false;
+      if(vy!==0||p.y>gy){ vy-=18*dt; p.y+=vy*dt; gy=groundAt(p.x,p.z,Math.max(p.y,p.y-vy*dt)); if(p.y<=gy&&vy<0){p.y=gy;vy=0;} }
+      animate(player,walkT,moveAmp);
+    }
+    {
+      const v=drv||(!G.isDown()&&nearCar()), lbl=drv?'نزول':v?'ركوب':'';
+      if(lbl!==carLbl){ carLbl=lbl; $('bCar').textContent=lbl; $('bCar').style.display=lbl?'flex':'none'; }
+    }
+    G.update(dt,!drv&&mag>.1);
 
     // ---- لاعبون آخرون ----
     remotes.forEach(r=>{
@@ -1501,14 +1692,20 @@ function runGame(THREE){
       const ox=p.x,oz=p.z;
       p.x+=(r.tx-p.x)*k; p.y+=(r.ty-p.y)*k; p.z+=(r.tz-p.z)*k;
       let d=r.tr-r.ch.rotation.y; d=Math.atan2(Math.sin(d),Math.cos(d)); r.ch.rotation.y+=d*k;
+      const v=r.v>=0?cars[r.v]:null; r.ch.visible=!v;
+      if(v){
+        if(v===drv&&!(myId<[...remotes.keys()].find(id=>remotes.get(id)===r)))leaveCar(true);
+        if(v!==drv){ v.g.position.set(p.x,0,p.z); v.g.rotation.y=r.ch.rotation.y; carColliders(v); }
+      }
       const sp=Math.hypot(p.x-ox,p.z-oz)/Math.max(dt,.001); r.t+=dt*(sp>5?12:8)*(sp>.3?1:0); animate(r.ch,r.t,sp>.3?(sp>5?.9:.6):0);
     });
     if(tr&&netState==='online'&&now-lastSend>66){
-      lastSend=now; tr.send({t:'s',x:+player.position.x.toFixed(2),y:+player.position.y.toFixed(2),z:+player.position.z.toFixed(2),r:+player.rotation.y.toFixed(2),w:mag,...G.netState()});
+      lastSend=now; tr.send({t:'s',x:+player.position.x.toFixed(2),y:+player.position.y.toFixed(2),z:+player.position.z.toFixed(2),r:+player.rotation.y.toFixed(2),w:mag,v:drv?drv.id:-1,...G.netState()});
     }
 
     // ---- كاميرا ----
-    const dist=G.isAim()?3.4:5.2;
+    const pp=player.position, indoor=!drv&&houses.some(b=>pp.x>b.x1&&pp.x<b.x2&&pp.z>b.z1&&pp.z<b.z2);
+    const dist=drv?(drv.r>1.2?12:9):G.isAim()?(indoor?2.2:3.4):indoor?3.2:5.2;
     camera.fov+=(G.fov()-camera.fov)*Math.min(1,dt*10); camera.updateProjectionMatrix();
     // عند التصويب: إزاحة الكاميرا لجهة الكتف عشان جسم اللاعب ما يحجب نقطة التصويب
     aimOff+=((G.isAim()?.6:0)-aimOff)*Math.min(1,dt*8);
@@ -1516,6 +1713,12 @@ function runGame(THREE){
     camTarget.set(player.position.x+Math.sin(camYaw)*Math.cos(camPitch)*dist+crx*aimOff, player.position.y+1.7+Math.sin(camPitch)*dist, player.position.z+Math.cos(camYaw)*Math.cos(camPitch)*dist+crz*aimOff);
     camera.position.lerp(camTarget,Math.min(1,dt*12));
     camera.position.y=Math.max(.4,camera.position.y);
+    if(!drv){   // الكاميرا ما تطلع ورا الجدار أو فوق السقف
+      rayH.set(pp.x,pp.y+1.6,pp.z); rayD.copy(camera.position).sub(rayH); const len=rayD.length(); rayD.divideScalar(len||1);
+      const t=rayBoxes(camBlocks,rayH,rayD,len,0);
+      if(t<len)camera.position.copy(rayH).addScaledVector(rayD,Math.max(.15,t-.2));
+      player.visible=camera.position.distanceTo(rayH)>.9;
+    }
     camera.lookAt(player.position.x+crx*aimOff*1.6,player.position.y+1.45,player.position.z+crz*aimOff*1.6);
 
     // ---- وقت اليوم (دورة كاملة ≈ 8 دقائق) ----
