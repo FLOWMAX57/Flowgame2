@@ -663,8 +663,22 @@ function runGame(THREE){
     const {x,z,w,d,h,rot=0,wall=0xb9ae98,roof=0x7a4a38,lit=false,bricks=false}=o;
     const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rot;
     const wm=bricks?brick(wall):plaster(wall);
-    const body=cs(new THREE.Mesh(boxUV(new THREE.BoxGeometry(w,h,d),w,h,d),wm)); body.position.y=h/2; g.add(body);
     const fnd=cs(new THREE.Mesh(boxUV(new THREE.BoxGeometry(w+.2,.5,d+.2),w,.5,d,.3),concrete)); fnd.position.y=.25; g.add(fnd);
+    // جدران منفصلة (بدل صندوق واحد مصمت) مع فتحة باب حقيقية — تقدر تدخل البيت
+    const wallT=.25, doorW=1.3;
+    const wallBox=(ww,hh,dd)=>cs(new THREE.Mesh(boxUV(new THREE.BoxGeometry(ww,hh,dd),ww,hh,dd),wm));
+    const back=wallBox(w,h,wallT); back.position.set(0,h/2,-d/2); g.add(back); addCollider(back,.12);
+    const left=wallBox(wallT,h,d); left.position.set(-w/2,h/2,0); g.add(left); addCollider(left,.12);
+    const right=wallBox(wallT,h,d); right.position.set(w/2,h/2,0); g.add(right); addCollider(right,.12);
+    const fSeg=(w-doorW)/2;
+    if(fSeg>.25){
+      const fl=wallBox(fSeg,h,wallT); fl.position.set(-(doorW/2+fSeg/2),h/2,d/2); g.add(fl); addCollider(fl,.12);
+      const fr=wallBox(fSeg,h,wallT); fr.position.set(doorW/2+fSeg/2,h/2,d/2); g.add(fr); addCollider(fr,.12);
+    }
+    const lintH=h-2.15;
+    if(lintH>.2){ const lint=wallBox(doorW,lintH,wallT); lint.position.set(0,2.15+lintH/2,d/2); g.add(lint); addCollider(lint,.1); }
+    const floor=new THREE.Mesh(new THREE.PlaneGeometry(w-wallT,d-wallT),concrete); floor.rotation.x=-Math.PI/2; floor.position.set(0,.03,0); floor.receiveShadow=true; g.add(floor);
+    if(lit){ const pl=new THREE.PointLight(0xffdca8,1.3,Math.max(w,d)+2,2); pl.position.set(0,h*.65,0); g.add(pl); }
     const rh=Math.max(1.6,w*.22);
     const tri=new THREE.Shape(); tri.moveTo(-w/2,0);tri.lineTo(w/2,0);tri.lineTo(0,rh);tri.closePath();
     const gab=cs(new THREE.Mesh(scaleUV(new THREE.ExtrudeGeometry(tri,{depth:d,bevelEnabled:false}),.25),wm));
@@ -693,7 +707,7 @@ function runGame(THREE){
     const door=new THREE.Mesh(new THREE.PlaneGeometry(1.1,2.1),doorMat); door.position.set(0,.5+1.05,d/2+.025); g.add(door);
     const frame=cs(new THREE.Mesh(new THREE.BoxGeometry(1.4,2.35,.1),woodDark)); frame.position.set(0,.5+1.17,d/2+.0); g.add(frame);
     const step=cs(new THREE.Mesh(new THREE.BoxGeometry(2.2,.25,1),concrete)); step.position.set(0,.12,d/2+.5); g.add(step);
-    scene.add(g); addCollider(body,.1);
+    scene.add(g);
     return g;
   }
   house({x:-30,z:-28,w:16,d:11,h:5.2,wall:0xa89b82,roof:0x6e4636,lit:true,rot:.05});
