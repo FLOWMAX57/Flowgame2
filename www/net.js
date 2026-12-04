@@ -17,6 +17,7 @@ export async function ensurePerms() {
 // بحث عن غرف قريبة. يرجع دالة إيقاف.
 export async function discover(onFound, onLost) {
   const P = plugin(); if (!P) throw new Error('الإضافة LocalNet غير موجودة');
+  if (!(await ensurePerms())) throw new Error('PERM_DENIED');
   const subs = [await P.addListener('endpointFound', onFound), await P.addListener('endpointLost', onLost)];
   await P.startDiscovery();
   return async () => { subs.forEach(s => s && s.remove && s.remove()); try { await P.stopDiscovery(); } catch {} };
@@ -95,9 +96,10 @@ class NearbyClientTransport {
   }
   async start() {
     if (this.up) { queueMicrotask(() => this.onopen && this.onopen()); return; }
-    const P = plugin(); if (!P) { this.onclose && this.onclose(); return; }
+    const P = plugin(); if (!P) { this.onclose && this.onclose('NO_PLUGIN'); return; }
+    if (!(await ensurePerms())) { this.onclose && this.onclose('PERM_DENIED'); return; }
     this.subs.forEach(s => s && s.remove && s.remove()); this.subs = []; this.up = false;
-    if (this.cfg._used) { if (!(await this.rediscover(P))) { this.onclose && this.onclose(); return; } }
+    if (this.cfg._used) { if (!(await this.rediscover(P))) { this.onclose && this.onclose('REDISCOVER_FAIL'); return; } }
     this.cfg._used = true;
     const id = this.cfg.endpointId;
     this.subs.push(await P.addListener('message', e => {
@@ -122,12 +124,13 @@ class NearbyHostTransport {
   }
   async start() {
     if (this.started) { queueMicrotask(() => this.onopen && this.onopen()); return; }
-    const P = plugin(); if (!P) { this.onclose && this.onclose(); return; }
+    const P = plugin(); if (!P) { this.onclose && this.onclose('NO_PLUGIN'); return; }
+    if (!(await ensurePerms())) { this.onclose && this.onclose('PERM_DENIED'); return; }
     this.started = true;
     await P.addListener('message', e => { let m; try { m = JSON.parse(e.data); } catch { return; } this.core.handle(e.endpointId, m); });
     await P.addListener('peerDisconnected', e => this.core.closed(e.endpointId));
     try { await P.startHost({ name: this.cfg.name }); }
-    catch { this.started = false; this.onclose && this.onclose(); return; }
+    catch (e) { this.started = false; this.onclose && this.onclose('HOST_FAIL:' + e); return; }
     this.onopen && this.onopen();
   }
   send(o) { this.core.handle('local', o); }

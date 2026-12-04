@@ -402,7 +402,9 @@ function renderRoomPlayers(){
   const me=document.createElement('div'); me.className='cc sel'; me.innerHTML=`<b>${getName()}</b><small>أنت — ${CHARS[selected].name}</small>`; box.appendChild(me);
   roomPlayers.forEach(p=>{ const d=document.createElement('div'); d.className='cc'; d.innerHTML=`<b>${p.name}</b><small>${CHARS[p.char]?CHARS[p.char].name:''}</small>`; box.appendChild(d); });
 }
+let lastRoomCfg=null;
 function connectRoom(cfg){
+  lastRoomCfg=cfg;
   roomPlayers.clear();
   const t=Net.makeTransport(cfg);
   t.onopen=()=>{ t.send({t:'join',token,name:cfg.name,char:selected}); $('roomInfo').textContent=cfg.label||'متصل'; };
@@ -412,7 +414,13 @@ function connectRoom(cfg){
     else if(m.t==='leave'){ roomPlayers.delete(m.id); renderRoomPlayers(); }
     else if(m.t==='full'){ $('roomInfo').textContent='الغرفة ممتلئة (8 لاعبين كحد أقصى).'; }
   };
-  t.onclose=()=>{ $('roomInfo').textContent='انقطع الاتصال بالغرفة.'; };
+  const CLOSE_MSG={PERM_DENIED:'لازم توافق على صلاحيات "الأجهزة القريبة" وتشغّل البلوتوث والواي فاي والموقع من إعدادات الهاتف، ثم أعد المحاولة.',NO_PLUGIN:'الاتصال القريب غير متاح هنا — جرّب من تطبيق الأندرويد.'};
+  t.onclose=(reason)=>{
+    $('roomInfo').innerHTML=(CLOSE_MSG[reason]||'انقطع الاتصال بالغرفة.')+' <button class="pbtn alt sm" id="roomRetry" style="width:auto;display:inline-block;margin-top:6px">إعادة المحاولة</button>';
+    const rb=document.getElementById('roomRetry'); if(rb) rb.onclick=()=>{ if(cfg._tr){ cfg._tr=null; } if(lastRoomCfg) connectRoom(lastRoomCfg); };
+    $('roomWait').classList.add('hidden');
+  };
+  $('roomInfo').textContent='جاري الاتصال…';
   t.start();
   $('roomWait').classList.remove('hidden'); renderRoomPlayers();
 }
