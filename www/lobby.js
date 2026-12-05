@@ -129,7 +129,8 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, quality = 2 
     if (ch) {
       popT = Math.min(1, popT + dt * 3); const e = 1 - Math.pow(1 - popT, 3); ch.scale.setScalar(1.05 * (.9 + .1 * e));
       const u = ch.userData; u.torso.scale.y = 1 + Math.sin(t * 1.6) * .012; u.torso.rotation.z = Math.sin(t * .8) * .018; u.torso.rotation.y = Math.sin(t * .5) * .04;
-      u.arms[0].rotation.x = Math.sin(t * 1.3) * .04; u.arms[1].rotation.x = -Math.sin(t * 1.3) * .04; u.arms[0].rotation.z = .07 + Math.sin(t * 1.6) * .015; u.arms[1].rotation.z = -.07 - Math.sin(t * 1.6) * .015;
+      for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; u.arms[i].rotation.set(sd * -Math.sin(t * 1.3) * .04, 0, sd * (.12 + Math.sin(t * 1.6) * .015)); u.elbows[i].rotation.set(-.2 - Math.sin(t * 1.3 + i) * .04, 0, 0); }
+      u.head.rotation.y = Math.sin(t * .37) * .22; u.head.rotation.x = Math.sin(t * .61) * .04;
       u.legs[0].rotation.x = Math.sin(t * .8) * .01; u.legs[1].rotation.x = -Math.sin(t * .8) * .01;
     }
     if (!dragging) { yaw += yawV; yawV *= .94; if (idleT > 3 && !weapon) { let d = .35 - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * dt * .8; } if (weapon) yaw += dt * .6; }
