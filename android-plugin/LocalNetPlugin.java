@@ -1,7 +1,11 @@
 package com.lastsignal.game;
 
+import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.provider.Settings;
 
 import androidx.core.content.ContextCompat;
 
@@ -63,7 +67,11 @@ public class LocalNetPlugin extends Plugin {
             l.add("android.permission.BLUETOOTH_SCAN");
         }
         if (sdk >= 33) l.add("android.permission.NEARBY_WIFI_DEVICES");
-        if (sdk <= 32) l.add("android.permission.ACCESS_FINE_LOCATION");
+        if (sdk <= 32) {
+            // أندرويد 12 بيتجاهل طلب الموقع الدقيق لو ما اتطلب معاه التقريبي
+            l.add("android.permission.ACCESS_COARSE_LOCATION");
+            l.add("android.permission.ACCESS_FINE_LOCATION");
+        }
         return l;
     }
 
@@ -86,6 +94,20 @@ public class LocalNetPlugin extends Plugin {
         for (int r : results) if (r != PackageManager.PERMISSION_GRANTED) ok = false;
         JSObject o = new JSObject(); o.put("granted", ok);
         pendingPerm.resolve(o); pendingPerm = null;
+    }
+
+    /* ---------- الواي فاي ---------- */
+    @PluginMethod
+    public void wifiState(PluginCall call) {
+        WifiManager w = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        JSObject o = new JSObject(); o.put("enabled", w == null || w.isWifiEnabled()); call.resolve(o);
+    }
+
+    @PluginMethod
+    public void openWifi(PluginCall call) {
+        String action = Build.VERSION.SDK_INT >= 29 ? Settings.Panel.ACTION_WIFI : Settings.ACTION_WIFI_SETTINGS;
+        try { getActivity().startActivity(new Intent(action)); call.resolve(); }
+        catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
     }
 
     /* ---------- المضيف ---------- */

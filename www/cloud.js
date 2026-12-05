@@ -69,6 +69,8 @@ async function freshAuth() {
   }
 }
 
+export const authToken = async () => { const a = await freshAuth(); return a && a.idToken; };
+
 /* ---------- مستند اللاعب في Firestore: players/{uid} ---------- */
 async function doc(a, data) {
   const opt = { cache: 'no-store', headers: { Authorization: 'Bearer ' + a.idToken } };
