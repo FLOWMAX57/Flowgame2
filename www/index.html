@@ -43,6 +43,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #hud.driving :is(#bFire,#bAim,#bReload,#bCrouch,#bJump,#bRun,#bSwap,#crosshair,#ammo){display:none}
 #bSwap{right:20px;top:14px;width:76px;height:44px;border-radius:12px;font-size:13px}
 #bExit{left:14px;top:14px;width:40px;height:40px;border-radius:12px;font-size:11px;background:#00000066;border:1px solid #ffffff33}
+#bTime{right:106px;top:14px;width:84px;height:44px;border-radius:12px;font-size:12px;background:#00000066;border:1px solid #ffffff33}
 #exitConfirm{position:absolute;inset:0;background:#000000cc;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;pointer-events:auto}
 #exitConfirm button{font-size:15px;padding:10px 26px}
 #crosshair{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #ffffffaa;border-radius:50%;pointer-events:none}
@@ -249,6 +250,8 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <h3>SETTINGS · الإعدادات</h3>
     <label>جودة الرسوم (تُطبّق عند الدخول للعبة)</label>
     <div class="seg" id="sQ"><button data-v="0">منخفضة</button><button data-v="1">متوسطة</button><button data-v="2">عالية</button></div>
+    <label>وقت اللعبة</label>
+    <div class="seg" id="sTime"><button data-v="auto">🔄 تلقائي</button><button data-v="day">☀️ نهار</button><button data-v="night">🌙 ليل</button></div>
     <label>صوت الموسيقى</label><input type="range" id="sMus" min="0" max="100">
     <label>صوت المؤثرات (داخل اللعبة)</label><input type="range" id="sSfx" min="0" max="100">
     <label>حساسية الكاميرا</label><input type="range" id="sSens" min="40" max="200">
@@ -268,6 +271,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       <div>👥 في وضع الجماعي: أنقذ زميلك الساقط بالاقتراب منه والضغط مطولاً على تفاعل</div>
       <div>🏠 ادخل البيت من الباب، واطلع الطابق التاني بالسلم اللي على جنب</div>
       <div>🚗 قرّب من أي عربية واضغط «ركوب» — العصا للسواقة، «فرامل» للوقوف، «نزول» للخروج</div>
+      <div>🌙 زر الوقت (أعلى يمين) يبدّل بين تلقائي ونهار وليل — الزومبي أكثر بالليل</div>
       <div>🚪 زر خروج (أعلى يسار داخل اللعبة) للعودة للقائمة الرئيسية — بياناتك تُحفظ تلقائياً</div>
     </div>
   </div>
@@ -302,6 +306,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div class="btn" id="bCrouch">انحناء</div>
   <div class="btn" id="bSwap">مسدس</div>
   <div class="btn" id="bExit">خروج</div>
+  <div class="btn" id="bTime"></div>
   <div id="exitConfirm"><div>الخروج إلى القائمة الرئيسية؟ بياناتك محفوظة.</div><div class="row"><button id="exitYes">خروج</button><button id="exitNo" class="alt">إلغاء</button></div></div>
   <div class="btn" id="bAct">تفاعل</div>
   <div class="btn" id="bCar">ركوب</div>
@@ -319,7 +324,7 @@ import * as Media from './media.js';
 const $ = id => document.getElementById(id);
 let selected = localStorage.getItem('ls_char'); if(!CHARS[selected]) selected='rmox';
 /* ---- إعدادات + بيانات اللاعب ---- */
-const SET=(()=>{ const d={q:1,music:.5,sfx:1,sens:1,mute:0}; try{ return Object.assign(d,JSON.parse(localStorage.ls_set||'{}')); }catch{ return d; } })();
+const SET=(()=>{ const d={q:1,time:'auto',music:.5,sfx:1,sens:1,mute:0}; try{ return Object.assign(d,JSON.parse(localStorage.ls_set||'{}')); }catch{ return d; } })();
 const saveSet=()=>{ try{ localStorage.ls_set=JSON.stringify(SET); }catch{} };
 const readSave=()=>{ try{ return JSON.parse(localStorage.ls_save||'null')||{}; }catch{ return {}; } };
 const getCoins=()=>+localStorage.ls_coins||0;
@@ -655,11 +660,18 @@ async function applyMedia(){
 async function pullMedia(){ try{ if(await Media.refresh()){ applyMedia(); if(page==='admin')renderAdmin(); } }catch{} }
 setInterval(()=>{ if(!document.hidden)pullMedia(); },120000); addEventListener('online',pullMedia);
 /* الإعدادات */
+const TIMES={auto:'🔄 تلقائي',day:'☀️ نهار',night:'🌙 ليل'};
+function setTimeMode(v){ SET.time=TIMES[v]?v:'auto'; saveSet(); applySetUI(); }
+function nextTimeMode(){ const k=Object.keys(TIMES); setTimeMode(k[(k.indexOf(SET.time)+1)%k.length]); }
 function applySetUI(){
+  if(!TIMES[SET.time])SET.time='auto';
+  document.querySelectorAll('#sTime button').forEach(b=>b.classList.toggle('on',b.dataset.v===SET.time));
+  $('bTime').textContent=TIMES[SET.time];
   document.querySelectorAll('#sQ button').forEach(b=>b.classList.toggle('on',+b.dataset.v===SET.q));
   $('sMus').value=SET.music*100; $('sSfx').value=SET.sfx*100; $('sSens').value=SET.sens*100;
 }
 document.querySelectorAll('#sQ button').forEach(b=>b.onclick=()=>{ SET.q=+b.dataset.v; saveSet(); applySetUI(); });
+document.querySelectorAll('#sTime button').forEach(b=>b.onclick=()=>setTimeMode(b.dataset.v));
 $('sMus').oninput=e=>{ SET.music=e.target.value/100; saveSet(); Music.setVol(SET.music); Media.Songs.vol=SET.music; Media.Songs.apply(); };
 $('sSfx').oninput=e=>{ SET.sfx=e.target.value/100; saveSet(); };
 $('sSens').oninput=e=>{ SET.sens=e.target.value/100; saveSet(); };
@@ -1677,6 +1689,9 @@ function runGame(THREE){
   /* ---------- الخروج إلى القائمة ---------- */
   $('bExit').addEventListener('touchstart',e=>{e.preventDefault();$('exitConfirm').style.display='flex';},{passive:false});
   $('bExit').addEventListener('click',()=>{$('exitConfirm').style.display='flex';});
+  $('bTime').addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();nextTimeMode();},{passive:false});
+  $('bTime').addEventListener('click',nextTimeMode);
+  addEventListener('keydown',e=>{ if(e.code==='KeyN'&&!e.repeat&&!$('hud').classList.contains('hidden'))nextTimeMode(); });
   $('exitNo').onclick=()=>{$('exitConfirm').style.display='none';};
   $('exitYes').onclick=()=>{
     try{G.save();}catch{}
@@ -1685,7 +1700,8 @@ function runGame(THREE){
   };
 
   /* ---------- حلقة اللعب ---------- */
-  let vy=0, walkT=0, dayT=.3, last=performance.now(), fpsAcc=0, fpsN=0, fps=60, aimOff=0;
+  const FIXED_T={day:.2,night:.75};
+  let vy=0, walkT=0, dayT=FIXED_T[SET.time]??.3, last=performance.now(), fpsAcc=0, fpsN=0, fps=60, aimOff=0;
   const camTarget=new THREE.Vector3();
   /* ---------- ركوب وسواقة العربات ---------- */
   let brake=false;
@@ -1827,8 +1843,10 @@ function runGame(THREE){
     }
     camera.lookAt(player.position.x+crx*aimOff*1.6,player.position.y+1.45,player.position.z+crz*aimOff*1.6);
 
-    // ---- وقت اليوم (دورة كاملة ≈ 8 دقائق) ----
-    dayT=(dayT+dt/480)%1;
+    // ---- وقت اليوم: تلقائي (دورة كاملة ≈ 8 دقائق) أو نهار/ليل ثابت مع انتقال سلس ----
+    const goal=FIXED_T[SET.time];
+    if(goal===undefined)dayT=(dayT+dt/480)%1;
+    else { const d=((goal-dayT+1.5)%1)-.5; dayT=(dayT+Math.sign(d)*Math.min(Math.abs(d),dt*.25)+1)%1; }
     sun.target.position.copy(player.position); moon.target.position.copy(player.position);
     const h=setTimeOfDay(dayT);
     skyMesh.position.copy(camera.position); stars.position.copy(camera.position);
