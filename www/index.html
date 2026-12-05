@@ -185,6 +185,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <button class="pbtn alt sm" id="join">انضمام</button>
     <button class="pbtn alt sm" id="scan">بحث عن غرف قريبة</button>
     <div id="rooms"></div>
+    <div id="wifiHint" class="sub hidden" style="color:#ffcf6a">📶 الواي فاي مقفول — شغّلو عشان اللعب يكون سريع وثابت (أو شغّل الهوتسبوت).<button class="pbtn alt sm" id="wifiOpen" style="margin-top:6px">تشغيل الواي فاي</button></div>
     <div id="roomInfo" class="sub"></div>
     <div id="roomWait" class="hidden">
       <h4 style="margin-top:14px">اللاعبون في الغرفة</h4>
@@ -411,8 +412,16 @@ $('pname').value = localStorage.ls_name || '';
 if(location.protocol.startsWith('http') && location.host && !/github\.io$/.test(location.hostname)) $('addr').value = location.host;
 const getName=()=>{ const n=$('pname').value.trim()||'Survivor'; localStorage.ls_name=n; return n; };
 
-$('solo').onclick=()=>{ net=null; start(); };
-$('play').onclick=()=>{ net=null; try{ if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{}); screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch{} start(); };
+let entering=false;
+function enterGame(){
+  if(entering||started)return; entering=true;
+  try{ if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{}); screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch{}
+  if(stopScan){ stopScan(); stopScan=null; }
+  start();
+}
+const inRoom=()=>!!net&&!$('roomWait').classList.contains('hidden');
+$('solo').onclick=()=>{ closeRoom(); enterGame(); };
+$('play').onclick=()=>{ if(!inRoom())closeRoom(); enterGame(); };   // لو في غرفة، PLAY يدخلك اللعبة معاهم
 $('join').onclick=()=>{
   const a=$('addr').value.trim().replace(/^https?:\/\//,'').replace(/\/$/,'');
   if(!a){ $('roomInfo').textContent='اكتب عنوان الغرفة (مثال 192.168.1.5:8080)'; return; }
@@ -420,6 +429,7 @@ $('join').onclick=()=>{
 };
 $('host').onclick=async()=>{
   if(Net.isNative()){
+    wifiHint();
     $('roomInfo').textContent='جاري طلب الصلاحيات…';
     if(!(await Net.ensurePerms().catch(()=>false))){ $('roomInfo').textContent='لازم توافق على صلاحيات الأجهزة القريبة/البلوتوث، وتشغّل البلوتوث والواي فاي والموقع.'; return; }
     net={mode:'nearby-host',name:getName(),label:'غرفتك: '+getName()+' (اتصال قريب)'}; connectRoom(net); return;
@@ -438,6 +448,7 @@ $('host').onclick=async()=>{
 let stopScan=null;
 $('scan').onclick=async()=>{
   const box=$('rooms');
+  wifiHint();
   if(!Net.isNative()){ $('roomInfo').textContent='البحث عن غرف قريبة يعمل داخل تطبيق الأندرويد فقط. في المتصفح استخدم "انضمام" بعنوان الغرفة.'; return; }
   if(stopScan){ await stopScan(); stopScan=null; }
   box.innerHTML=''; $('roomInfo').textContent='جاري طلب الصلاحيات…';
@@ -562,14 +573,35 @@ function renderRoomPlayers(){
   roomPlayers.forEach(p=>{ const d=document.createElement('div'); d.className='cc'; d.innerHTML=`<b>${p.name}</b><small>${CHARS[p.char]?CHARS[p.char].name:''}</small>`; box.appendChild(d); });
 }
 let lastRoomCfg=null;
+function closeTransport(cfg){
+  const t=cfg&&cfg._tr; if(!t)return; cfg._tr=null; t.onclose=null; t.onmessage=null; try{ t.close(); }catch{}
+}
+function closeRoom(){
+  closeTransport(net); net=null; lastRoomCfg=null; roomPlayers.clear(); $('roomWait').classList.add('hidden');
+}
+// لعب الأجهزة القريبة أسرع وأثبت بالواي فاي: ننبّه لو مقفول (ما بنمنع، لأن صاحب الهوتسبوت واي فايه بيظهر مقفول)
+async function wifiHint(){
+  const box=$('wifiHint'); box.classList.add('hidden');
+  if(!Net.isNative()||await Net.wifiOn())return;
+  box.classList.remove('hidden');
+}
+$('wifiOpen').onclick=()=>Net.openWifi();
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!$('wifiHint').classList.contains('hidden'))wifiHint(); });
 function connectRoom(cfg){
+  if(lastRoomCfg&&lastRoomCfg!==cfg)closeTransport(lastRoomCfg);
   lastRoomCfg=cfg;
+  // أول ما يبقى في لاعب تاني في الغرفة، اللعبة تبدأ تلقائياً عند الاتنين
+  let auto=0;
+  const autoStart=()=>{
+    if(auto||!roomPlayers.size)return; $('roomInfo').textContent='اللاعب دخل الغرفة ✓ اللعبة حتبدأ…';
+    auto=setTimeout(()=>{ auto=0; if(net===cfg&&roomPlayers.size)enterGame(); },1500);
+  };
   roomPlayers.clear();
   const t=Net.makeTransport(cfg);
   t.onopen=()=>{ t.send({t:'join',token,name:cfg.name,char:selected}); $('roomInfo').textContent=cfg.label||'متصل'; };
   t.onmessage=m=>{
-    if(m.t==='welcome'){ roomPlayers.clear(); (m.players||[]).forEach(p=>roomPlayers.set(p.id,p)); renderRoomPlayers(); logEvent('🔗 دخلت غرفة لعب جماعي'); }
-    else if(m.t==='join'){ roomPlayers.set(m.p.id,m.p); renderRoomPlayers(); logEvent('👋 '+(m.p.name||'لاعب')+' انضم للغرفة'); }
+    if(m.t==='welcome'){ roomPlayers.clear(); (m.players||[]).forEach(p=>roomPlayers.set(p.id,p)); renderRoomPlayers(); logEvent('🔗 دخلت غرفة لعب جماعي'); autoStart(); }
+    else if(m.t==='join'){ roomPlayers.set(m.p.id,m.p); renderRoomPlayers(); logEvent('👋 '+(m.p.name||'لاعب')+' انضم للغرفة'); autoStart(); }
     else if(m.t==='leave'){ roomPlayers.delete(m.id); renderRoomPlayers(); logEvent('🚪 لاعب غادر الغرفة'); }
     else if(m.t==='full'){ $('roomInfo').textContent='الغرفة ممتلئة (8 لاعبين كحد أقصى).'; }
   };
@@ -583,10 +615,9 @@ function connectRoom(cfg){
   t.start();
   $('roomWait').classList.remove('hidden'); renderRoomPlayers();
 }
-$('goPlay').onclick=()=>{ $('play').click(); };
+$('goPlay').onclick=()=>enterGame();
 $('leaveRoom').onclick=()=>{
-  try{ if(net&&net._tr&&net._tr.close) net._tr.close(); }catch{}
-  net=null; roomPlayers.clear(); $('roomWait').classList.add('hidden'); $('roomInfo').textContent='';
+  closeRoom(); $('roomInfo').textContent='';
 };
 function renderCards(){
   const box=$('cards'); box.innerHTML='';
@@ -1187,7 +1218,8 @@ function runGame(THREE){
   }
   function removeRemote(id){const r=remotes.get(id); if(r){scene.remove(r.ch);remotes.delete(id);}}
   function handleMsg(m){
-    if(m.t==='welcome'){ myId=m.id; netState='online'; [...remotes.keys()].forEach(removeRemote); m.players.forEach(addRemote); }
+    if(m.t==='welcome'){ if(myId===null&&m.id>1&&Math.hypot(player.position.x,player.position.z-8)<.5){ const n=m.id-1; player.position.x=(n%2?1:-1)*Math.ceil(n/2)*1.8; }   // ما نظهر فوق بعض
+      myId=m.id; netState='online'; [...remotes.keys()].forEach(removeRemote); m.players.forEach(addRemote); }
     else if(m.t==='join'){ addRemote(m.p); logEvent('👋 '+(m.p.name||'لاعب')+' انضم للغرفة'); }
     else if(m.t==='leave'){ removeRemote(m.id); logEvent('🚪 لاعب غادر الغرفة'); }
     else if(m.t==='full') netState='full';

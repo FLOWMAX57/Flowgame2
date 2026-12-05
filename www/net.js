@@ -14,6 +14,10 @@ export async function ensurePerms() {
   const P = plugin(); if (!P) return false;
   const r = await P.requestPermissions(); return !!(r && r.granted);
 }
+export async function wifiOn() {
+  try { const r = await plugin().wifiState(); return !!r.enabled; } catch { return true; }
+}
+export async function openWifi() { try { await plugin().openWifi(); } catch {} }
 // بحث عن غرف قريبة. يرجع دالة إيقاف.
 export async function discover(onFound, onLost) {
   const P = plugin(); if (!P) throw new Error('الإضافة LocalNet غير موجودة');
@@ -35,7 +39,7 @@ export class RelayCore {
     if (m.t === 'join') {
       const tok = String(m.token || Math.random());
       let p = this.players.get(tok);
-      if (p) { clearTimeout(p.timer); if (p.key && p.key !== key) this.conns.delete(p.key); p.key = key; }
+      if (p) { clearTimeout(p.timer); if (p.key && p.key !== key) this.conns.delete(p.key); p.key = key; p.name = String(m.name || p.name).slice(0, 12); p.char = m.char === 'flow' ? 'flow' : 'rmox'; }
       else {
         if (this.players.size >= this.max) { this.sendFn(key, { t: 'full' }); return; }
         p = { id: this.next++, name: String(m.name || 'Survivor').slice(0, 12), char: m.char === 'flow' ? 'flow' : 'rmox', key, state: null };
@@ -108,6 +112,7 @@ class NearbyClientTransport {
     }));
     this.subs.push(await P.addListener('peerConnected', e => { if (e.endpointId === id) { this.up = true; this.onopen && this.onopen(); } }));
     this.subs.push(await P.addListener('peerDisconnected', e => { if (e.endpointId === id) { this.up = false; this.onclose && this.onclose(); } }));
+    this.subs.push(await P.addListener('peerFailed', e => { if (e.endpointId === id) this.onclose && this.onclose(); }));
     try { await P.connect({ endpointId: id, name: this.cfg.name }); } catch { this.onclose && this.onclose(); }
   }
   send(o) { if (this.up) { const P = plugin(); P && P.send({ endpointId: this.cfg.endpointId, data: JSON.stringify(o) }).catch(() => {}); } }
@@ -116,7 +121,7 @@ class NearbyClientTransport {
 
 class NearbyHostTransport {
   constructor(cfg) {
-    this.cfg = cfg; this.started = false;
+    this.cfg = cfg; this.started = false; this.subs = [];
     this.core = new RelayCore((key, o) => {
       if (key === 'local') queueMicrotask(() => this.onmessage && this.onmessage(o));
       else { const P = plugin(); P && P.send({ endpointId: key, data: JSON.stringify(o) }).catch(() => {}); }
@@ -127,14 +132,14 @@ class NearbyHostTransport {
     const P = plugin(); if (!P) { this.onclose && this.onclose('NO_PLUGIN'); return; }
     if (!(await ensurePerms())) { this.onclose && this.onclose('PERM_DENIED'); return; }
     this.started = true;
-    await P.addListener('message', e => { let m; try { m = JSON.parse(e.data); } catch { return; } this.core.handle(e.endpointId, m); });
-    await P.addListener('peerDisconnected', e => this.core.closed(e.endpointId));
+    this.subs.push(await P.addListener('message', e => { let m; try { m = JSON.parse(e.data); } catch { return; } this.core.handle(e.endpointId, m); }));
+    this.subs.push(await P.addListener('peerDisconnected', e => this.core.closed(e.endpointId)));
     try { await P.startHost({ name: this.cfg.name }); }
     catch (e) { this.started = false; this.onclose && this.onclose('HOST_FAIL:' + e); return; }
     this.onopen && this.onopen();
   }
   send(o) { this.core.handle('local', o); }
-  close() { const P = plugin(); P && P.stop().catch(() => {}); }
+  close() { this.subs.forEach(s => s && s.remove && s.remove()); this.subs = []; this.started = false; const P = plugin(); P && P.stop().catch(() => {}); }
 }
 
 export function makeTransport(cfg) {
