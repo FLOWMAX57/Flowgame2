@@ -20,47 +20,238 @@ function emblem(THREE, text, crown) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+// أبعاد المفاصل (بوحدات المجسم)
+const THIGH = .45, SHIN = .45, UPPER = .3, FORE = .3, HIPY = .95, TORSOY = 1.05;
+
 export function buildCharacter(THREE, cfg) {
   let seed = 4242; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const root = new THREE.Group(); root.rotation.order = 'YXZ';
-  const M = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-  const add = (geo, mat, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
-  const skin = M(cfg.skin, .55), jacket = M(cfg.jacket, .85), pants = M(cfg.pants, .9);
-  const legs = [];
+  const M = (c, r = .8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const add = (geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = shadow; parent.add(o); return o; };
+  const box = (w, h, d, mat, p, x, y, z, sh = false) => add(new THREE.BoxGeometry(w, h, d), mat, p, x, y, z, sh);
+  const ball = (r, mat, p, x, y, z, sh = false) => add(new THREE.SphereGeometry(r, 10, 8), mat, p, x, y, z, sh);
+  const tube = (r1, r2, h, mat, p, x, y, z, sh = true) => add(new THREE.CylinderGeometry(r1, r2, h, 12), mat, p, x, y, z, sh);
+  const group = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
+
+  const skin = M(cfg.skin, .55), jacket = M(cfg.jacket, .82), pants = M(cfg.pants, .9), dark = M(0x151515, .6);
+  const trim = M(new THREE.Color(cfg.jacket).offsetHSL(0, 0, .09).getHex(), .75);
+  const shoeA = M(cfg.shoeA, .45), shoeB = M(cfg.shoeB, .5), sole = M(0xd8d4cc, .8), metal = M(0xb8bcc2, .3, .9);
+  const lip = M(new THREE.Color(cfg.skin).offsetHSL(-.02, .05, -.09).getHex(), .5), hair = M(0x0b0b10, 1), eyeW = M(0xf1ede6, .35), iris = M(0x2a160c, .25);
+
+  /* ---------- الأرجل: ورك ← ركبة ← قدم ---------- */
+  const legs = [], knees = [], feet = [];
   for (const s of [-1, 1]) {
-    const leg = new THREE.Group(); leg.position.set(s * .14, .95, 0); root.add(leg);
-    add(new THREE.CapsuleGeometry(.11, .65, 4, 8), pants, leg, 0, -.42, 0);
-    add(new THREE.BoxGeometry(.22, .14, .36), M(cfg.shoeA, .5), leg, 0, -.9, .06);
-    add(new THREE.BoxGeometry(.23, .06, .2), M(cfg.shoeB, .5), leg, 0, -.86, .14);
-    add(new THREE.BoxGeometry(.2, .24, .14), pants, leg, s * .1, -.45, .04);
-    legs.push(leg);
+    const hip = group(root, s * .13, HIPY, 0);
+    ball(.115, pants, hip, 0, 0, 0);
+    tube(.115, .088, THIGH, pants, hip, 0, -THIGH / 2, 0);
+    box(.07, .17, .13, pants, hip, s * .105, -.26, 0);
+    box(.075, .03, .14, trim, hip, s * .107, -.17, 0);
+    const knee = group(hip, 0, -THIGH, 0);
+    ball(.09, pants, knee, 0, 0, 0);
+    box(.13, .1, .04, trim, knee, 0, -.01, .08);
+    tube(.088, .068, SHIN - .04, pants, knee, 0, -(SHIN - .04) / 2, 0);
+    tube(.082, .082, .07, pants, knee, 0, -.35, 0, false);
+    const foot = group(knee, 0, -SHIN, 0);
+    box(.17, .12, .2, shoeA, foot, 0, .015, .01, true);
+    box(.175, .085, .16, shoeA, foot, 0, -.005, .15, true);
+    box(.19, .04, .36, sole, foot, 0, -.065, .07);
+    box(.182, .035, .17, shoeB, foot, 0, -.025, .03);
+    for (let i = 0; i < 3; i++) box(.09, .012, .022, sole, foot, 0, .078 - i * .018, .07 + i * .035);
+    legs.push(hip); knees.push(knee); feet.push(foot);
   }
-  const torso = new THREE.Group(); torso.position.y = 1.05; root.add(torso);
-  add(new THREE.BoxGeometry(.5, .62, .28), jacket, torso, 0, .33, 0);
-  add(new THREE.PlaneGeometry(.2, .5), M(cfg.tee, .9), torso, 0, .33, .145);
-  add(new THREE.PlaneGeometry(.2, .2), new THREE.MeshBasicMaterial({ map: emblem(THREE, cfg.text, cfg.crown), transparent: true }), torso, 0, .38, .15);
-  add(new THREE.BoxGeometry(.54, .08, .3), M(0x1a1a1a, .5), torso, 0, 0, 0);
-  add(new THREE.CylinderGeometry(.06, .07, .1, 8), skin, torso, 0, .7, 0);
-  const head = add(new THREE.SphereGeometry(.15, 16, 14), skin, torso, 0, .88, 0); head.scale.set(.9, 1.1, 1);
-  const hair = M(0x0b0b10, 1);
-  for (let i = 0; i < 22; i++) { const a = rnd() * 6.283, e = rnd() * 1.1; add(new THREE.SphereGeometry(.07, 6, 6), hair, torso, Math.cos(a) * Math.sin(e) * .13, .95 + Math.cos(e) * .12, Math.sin(a) * Math.sin(e) * .13); }
+
+  /* ---------- الحوض والجذع ---------- */
+  const pelvis = group(root, 0, HIPY, 0);
+  tube(.215, .19, .17, pants, pelvis, 0, .04, 0).scale.z = .68;
+  const torso = group(root, 0, TORSOY, 0);
+  tube(.27, .205, .56, jacket, torso, 0, .31, 0).scale.z = .58;
+  const chest = ball(.27, jacket, torso, 0, .55, 0, true); chest.scale.set(1, .42, .58);
+  tube(.222, .222, .07, dark, torso, 0, .02, 0, false).scale.z = .66;
+  box(.075, .055, .02, metal, torso, 0, .02, .148);
+  for (const x of [-.14, .14]) { box(.075, .09, .05, dark, torso, x, .015, .13); }
+  add(new THREE.PlaneGeometry(.17, .47), M(cfg.tee, .9), torso, 0, .34, .163, false);
+  add(new THREE.PlaneGeometry(.17, .17), new THREE.MeshBasicMaterial({ map: emblem(THREE, cfg.text, cfg.crown), transparent: true }), torso, 0, .39, .167, false);
+  for (const s of [-1, 1]) {
+    box(.016, .47, .012, metal, torso, s * .092, .34, .165);                 // السحّاب
+    box(.095, .012, .012, trim, torso, s * .16, .23, .138).rotation.z = s * .25; // الجيوب
+    const lapel = box(.055, .17, .025, trim, torso, s * .095, .54, .158); lapel.rotation.z = -s * .45;
+  }
+
+  /* ---------- الرقبة والرأس ---------- */
+  tube(.062, .072, .12, skin, torso, 0, .7, 0);
+  const head = group(torso, 0, .87, 0);
+  ball(.15, skin, head, 0, 0, 0, true).scale.set(.9, 1.08, .97);
+  ball(.095, skin, head, 0, -.07, .035).scale.set(1, .75, .95);                // الفك
+  for (const s of [-1, 1]) {
+    ball(.025, eyeW, head, s * .05, .018, .127).scale.set(1.15, .65, .55);
+    ball(.011, iris, head, s * .05, .018, .142);
+    const brow = box(.058, .013, .018, hair, head, s * .052, .056, .136); brow.rotation.z = -s * .12;
+    ball(.034, skin, head, s * .137, -.005, 0).scale.set(.45, 1, .75);        // الأذن
+  }
+  const nose = ball(.024, skin, head, 0, -.022, .145); nose.scale.set(.95, 1.25, .9);
+  box(.062, .014, .014, lip, head, 0, -.07, .128);
+  ball(.153, hair, head, 0, .038, -.022).scale.set(.94, 1.0, .96);
+  for (let i = 0; i < 34; i++) {
+    const a = rnd() * 6.283, e = rnd() * 1.15, x = Math.cos(a) * Math.sin(e) * .128, z = Math.sin(a) * Math.sin(e) * .128;
+    if (z > .085 && e > .65) continue;                                         // نخلي الوش مكشوف
+    ball(.042 + rnd() * .016, hair, head, x, .075 + Math.cos(e) * .105, z - .012);
+  }
   if (cfg.scarf) {
     const st = ctexSmall(THREE, 64, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#111'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2 === 0) x.fillRect(i * 8, j * 8, 8, 8); });
     const sm = new THREE.MeshStandardMaterial({ map: st, roughness: 1 });
-    add(new THREE.TorusGeometry(.14, .06, 8, 16), sm, torso, 0, .68, .02).rotation.x = Math.PI / 2; add(new THREE.BoxGeometry(.2, .2, .06), sm, torso, 0, .55, .15);
+    add(new THREE.TorusGeometry(.105, .05, 8, 16), sm, torso, 0, .68, .015).rotation.x = Math.PI / 2;
+    const tail = add(new THREE.ConeGeometry(.12, .2, 4), sm, torso, 0, .56, .155); tail.rotation.set(Math.PI, Math.PI / 4, 0); tail.scale.z = .3;
+  } else {
+    add(new THREE.TorusGeometry(.095, .022, 6, 18), trim, torso, 0, .66, .005, false).rotation.x = Math.PI / 2;
+    add(new THREE.TorusGeometry(.1, .007, 5, 20), M(0xd9b45a, .3, .9), torso, 0, .62, .075, false).rotation.x = 1.1;  // سلسلة
   }
-  const arms = [];
+
+  /* ---------- الأيدي: كتف ← كوع ← رسغ ← أصابع ---------- */
+  const arms = [], elbows = [], hands = [];
   for (const s of [-1, 1]) {
-    const arm = new THREE.Group(); arm.position.set(s * .34, .6, 0); torso.add(arm);
-    add(new THREE.CapsuleGeometry(.075, .42, 4, 8), jacket, arm, 0, -.25, 0);
-    add(new THREE.SphereGeometry(.075, 8, 8), M(0x111111, .6), arm, 0, -.55, 0);
-    add(new THREE.BoxGeometry(.1, .04, .1), M(0x222222, .3), arm, 0, -.45, 0);
-    arms.push(arm);
+    const arm = group(torso, s * .31, .54, 0);
+    ball(.088, jacket, arm, 0, -.005, 0, true);
+    tube(.083, .066, UPPER, jacket, arm, 0, -UPPER / 2, 0);
+    box(.012, .13, .09, shoeB, arm, s * .075, -.13, 0);
+    const elbow = group(arm, 0, -UPPER, 0);
+    ball(.068, jacket, elbow, 0, 0, 0);
+    tube(.066, .048, .22, jacket, elbow, 0, -.11, 0);
+    tube(.054, .054, .035, trim, elbow, 0, -.22, 0, false);
+    tube(.038, .035, .05, skin, elbow, 0, -.25, 0, false);
+    if (s > 0) { tube(.044, .044, .028, dark, elbow, 0, -.245, 0, false); box(.015, .045, .045, metal, elbow, .045, -.245, 0); }
+    const hand = group(elbow, 0, -FORE, 0);
+    const glove = M(0x17171a, .7);
+    box(.062, .075, .085, glove, hand, 0, .005, 0, true);
+    for (let i = 0; i < 4; i++) {                                              // أصابع بعقلتين
+      const z = -.031 + i * .021;
+      box(.022, .042, .018, skin, hand, -s * .004, -.052, z);
+      const tip = box(.02, .034, .017, skin, hand, -s * .018, -.077, z); tip.rotation.z = -s * .75;
+    }
+    const thumb = box(.022, .055, .022, skin, hand, -s * .037, -.015, .045); thumb.rotation.set(-.5, 0, -s * .45);
+    arms.push(arm); elbows.push(elbow); hands.push(hand);
   }
+
   if (cfg.backpack) {
-    add(new THREE.BoxGeometry(.4, .5, .2), M(0x3a3a34, .95), torso, 0, .3, -.24);
-    add(new THREE.PlaneGeometry(.22, .22), new THREE.MeshBasicMaterial({ map: emblem(THREE, cfg.text, cfg.crown), transparent: true }), torso, 0, .32, -.345).rotation.y = Math.PI;
-  } else add(new THREE.BoxGeometry(.5, .05, .3), M(0x111111, .7), torso, 0, .52, -.02);
-  root.userData = { legs, arms, torso }; root.scale.setScalar(1.05);
+    const bag = M(0x3a3a34, .95), bag2 = M(0x2c2c27, .95);
+    box(.36, .44, .17, bag, torso, 0, .33, -.235, true);
+    box(.28, .17, .06, bag2, torso, 0, .22, -.34);
+    tube(.065, .065, .38, bag2, torso, 0, .6, -.23).rotation.z = Math.PI / 2;
+    for (const s of [-1, 1]) { box(.045, .46, .016, bag2, torso, s * .165, .4, .15); box(.045, .016, .34, bag2, torso, s * .165, .635, -.01); }
+    add(new THREE.PlaneGeometry(.17, .17), new THREE.MeshBasicMaterial({ map: emblem(THREE, cfg.text, cfg.crown), transparent: true }), torso, 0, .25, -.372, false).rotation.y = Math.PI;
+  } else {
+    box(.34, .03, .012, shoeA, torso, 0, .5, -.158);
+    add(new THREE.PlaneGeometry(.26, .26), new THREE.MeshBasicMaterial({ map: emblem(THREE, cfg.text, cfg.crown), transparent: true }), torso, 0, .33, -.17, false).rotation.y = Math.PI;
+  }
+  root.userData = { THREE, legs, knees, feet, arms, elbows, hands, torso, pelvis, head }; root.scale.setScalar(1.05);
   return root;
+}
+
+/* ---------- السلاح (فوهته على +z والمقبض عند الأصل) ---------- */
+export function buildWeapon(THREE, key) {
+  const g = new THREE.Group();
+  const a = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: .5, metalness: .6 });
+  const b = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: .4, metalness: .85 });
+  const w = new THREE.MeshStandardMaterial({ color: 0x5a3d26, roughness: .8 });
+  const box = (sx, sy, sz, x, y, z, m = a, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); };
+  if (key === 'knife') { box(.035, .04, .12, 0, 0, 0, w); box(.08, .02, .025, 0, 0, .07, b); box(.012, .05, .24, 0, .005, .2, new THREE.MeshStandardMaterial({ color: 0xc4c9cf, roughness: .25, metalness: .95 })); }
+  else if (key === 'rifle') { box(.065, .1, .42, 0, .075, .12); box(.035, .035, .3, 0, .09, .47, b); box(.075, .08, .2, 0, .06, .35, w); box(.05, .12, .06, 0, -.01, 0, a, .3); box(.045, .17, .08, 0, -.05, .16, b, -.25); box(.06, .11, .22, 0, .05, -.19, w); box(.03, .04, .12, 0, .15, .12, b); }
+  else if (key === 'sniper') { box(.06, .085, .5, 0, .07, .14); box(.028, .028, .55, 0, .085, .66, b); box(.05, .12, .06, 0, -.01, 0, a, .3); box(.065, .12, .27, 0, .045, -.23, w); box(.065, .065, .28, 0, .17, .12, b); box(.085, .085, .04, 0, .17, .28); box(.07, .06, .22, 0, .045, .42, w); }
+  else { box(.055, .07, .23, 0, .075, .07); box(.048, .035, .2, 0, .025, .06, b); box(.045, .13, .065, 0, -.025, -.005, a, .28); box(.02, .018, .02, 0, .12, .17, b); }
+  return g;
+}
+export function setWeapon(ch, key) {
+  const u = ch.userData, T = u.THREE;
+  if (u.gun) { u.gun.parent.remove(u.gun); u.gun.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  u.gun = buildWeapon(T, key); u.held = key; u.armed = true; u.torso.add(u.gun);
+}
+
+/* ---------- الحركة ---------- */
+// حساب الكتف والكوع عشان اليد توصل لنقطة محددة (IK بمفصلين)
+function reach(u, i, target, poleX) {
+  const T = u.THREE, arm = u.arms[i], elbow = u.elbows[i];
+  const k = u.ik || (u.ik = { d: new T.Vector3(), p: new T.Vector3(), e: new T.Vector3(), f: new T.Vector3(), down: new T.Vector3(0, -1, 0), q: new T.Quaternion() });
+  k.d.copy(target).sub(arm.position);
+  const len = Math.min(UPPER + FORE - .002, Math.max(.08, k.d.length())); k.d.normalize();
+  const along = (UPPER * UPPER - FORE * FORE + len * len) / (2 * len), off = Math.sqrt(Math.max(0, UPPER * UPPER - along * along));
+  k.p.set(poleX, -1, -.35); k.p.addScaledVector(k.d, -k.p.dot(k.d)).normalize();      // الكوع لتحت ولبرة
+  k.e.copy(k.d).multiplyScalar(along).addScaledVector(k.p, off);                       // موضع الكوع
+  k.f.copy(k.d).multiplyScalar(len).sub(k.e).normalize();
+  k.e.normalize();
+  arm.quaternion.setFromUnitVectors(k.down, k.e);
+  k.q.setFromUnitVectors(k.down, k.f);
+  elbow.quaternion.copy(arm.quaternion).invert().multiply(k.q);
+}
+// مواضع اليدين لكل سلاح: [يمين, شمال] في إحداثيات الجذع (اليمين = x سالب)
+const HOLD = {
+  pistol: [[-.09, .41, .43], [-.035, .37, .42]],
+  rifle: [[-.17, .27, .2], [-.04, .31, .46]],
+  sniper: [[-.17, .27, .2], [-.04, .31, .46]],
+  knife: [[-.3, .2, .3], [.22, .26, .3]]
+};
+export function animateCharacter(ch, walkT, amp) {
+  const u = ch.userData, T = u.THREE, now = performance.now();
+  const dt = Math.min(.1, (now - (u.last || now)) / 1000); u.last = now;
+  const ease = (k, v, sp = 10) => { u[k] = (u[k] || 0) + (v - (u[k] || 0)) * Math.min(1, dt * sp); return u[k]; };
+  const move = Math.min(1, amp / .6), run = ease('run', amp > .75 && !u.zombie ? 1 : 0, 7);
+  const cr = ease('cr', u.crouch ? 1 : 0), air = ease('air', u.inAir ? 1 : 0, 14), br = Math.sin(now / 650);
+
+  // الأرجل: الركبة بتنثني وقت ما الرجل ماشة لقدّام
+  let low = 0;
+  for (let i = 0; i < 2; i++) {
+    const p = walkT + i * Math.PI;
+    let hip = Math.sin(p) * amp * (1 + run * .15), knee = Math.max(0, -Math.cos(p)) * amp * (1.35 + run * .75) + .05 + .1 * move;
+    hip -= .05 * move + cr * .85 + air * (i ? .15 : .75); knee += cr * 1.55 + air * (i ? .65 : 1.25);
+    u.legs[i].rotation.x = hip; u.knees[i].rotation.x = knee;
+    if (u.feet) u.feet[i].rotation.x = Math.max(-.7, Math.min(.5, -(hip + knee) * .8));
+    low = Math.max(low, THIGH * Math.cos(hip) + SHIN * Math.cos(hip + knee));
+  }
+  // الجسم ينزل ويطلع حسب الرجل المرتكزة (القدم تفضل في الأرض)
+  const drop = (THIGH + SHIN - low) * (1 - air);
+  for (const l of u.legs) l.position.y = HIPY - drop;
+  if (u.pelvis) u.pelvis.position.y = HIPY - drop;
+  u.torso.position.y = TORSOY - drop;
+  u.torso.rotation.x = .04 * move + .17 * run + .3 * cr + (u.zombie ? .22 : 0);
+  u.torso.rotation.y = Math.sin(walkT) * amp * (u.armed ? .07 : .14);
+  u.torso.rotation.z = u.zombie ? Math.sin(walkT * .5) * .09 : Math.cos(walkT) * amp * .035;
+  if (u.head) { u.head.rotation.x = -u.torso.rotation.x * .75; u.head.rotation.y = -u.torso.rotation.y; }
+
+  if (u.zombie) {
+    for (let i = 0; i < 2; i++) { u.arms[i].rotation.set(-1.3 + Math.sin(walkT * .7 + i * 2) * .2, 0, (i ? .08 : -.08)); u.elbows[i].rotation.set(-.35 - Math.max(0, Math.sin(walkT * .9 + i * 3)) * .4, 0, 0); }
+    return;
+  }
+  if (!u.armed) {
+    for (let i = 0; i < 2; i++) {
+      const sw = -Math.sin(walkT + i * Math.PI) * amp;
+      u.arms[i].rotation.set(sw * (.75 + run * .35), 0, (i ? .1 : -.1));
+      u.elbows[i].rotation.set(-(.18 + run * 1.1 + Math.max(0, -sw) * .6), 0, 0);
+    }
+    return;
+  }
+  // مسلّح: اليدين الاتنين ماسكين السلاح
+  const key = u.held || 'pistol', H = HOLD[key] || HOLD.pistol;
+  const R = u.hr || (u.hr = new T.Vector3()), L = u.hl || (u.hl = new T.Vector3());
+  R.fromArray(H[0]); L.fromArray(H[1]);
+  const aim = ease('aimK', u.aim ? 1 : 0), carry = run * (1 - aim), kick = u.kick || 0; u.kick = Math.max(0, kick - dt * 7);
+  const bob = Math.sin(walkT * 2) * .018 * move + br * .006;
+  R.y += bob + aim * .09; L.y += bob + aim * .09; R.z -= kick * .07; L.z -= kick * .07; R.y += kick * .025;
+  let pitch = -kick * .22, yaw = 0;
+  if (key === 'knife') {
+    const sw = u.swing || 0; u.swing = Math.max(0, sw - dt * 3.2);
+    const a = Math.sin((1 - sw) * Math.PI) * (sw > 0 ? 1 : 0);
+    R.x += a * .22; R.y += a * .22; R.z += a * .2; yaw = a * .5; pitch = -a * .3;
+    R.z += Math.sin(walkT) * amp * .14; L.z -= Math.sin(walkT) * amp * .14;
+  } else {
+    // وضعية الجري: السلاح منزّل ومايل قدّام الصدر
+    R.x += carry * -.03; R.y -= carry * .07; R.z -= carry * .02;
+    L.x += carry * .04; L.y += carry * .03; L.z -= carry * .1;
+    pitch += carry * (key === 'pistol' ? .6 : -.28); yaw += carry * (key === 'pistol' ? 0 : .55);
+    const rl = ease('rl', u.reloading ? 1 : 0, 9);
+    if (rl > .01) {                                   // التعمير: الشمال تنزل للحزام وترجع بالخزنة
+      const c = .5 - .5 * Math.cos(now / 130);
+      L.x += (R.x + .06 + c * .1 - L.x) * rl; L.y += (R.y - .08 - c * .2 - L.y) * rl; L.z += (R.z + .08 - c * .08 - L.z) * rl;
+      pitch -= rl * .35;
+    }
+  }
+  reach(u, 0, R, -.9); reach(u, 1, L, .9);
+  if (u.gun) { u.gun.position.copy(R); u.gun.rotation.set(pitch, yaw, 0, 'YXZ'); }
 }
