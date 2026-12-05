@@ -96,7 +96,9 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .panel{position:absolute;right:12px;top:calc(62px + env(safe-area-inset-top));bottom:12px;width:min(340px,40vw);padding:12px;overflow-y:auto;touch-action:pan-y;display:none}
 .panel.on{display:block;animation:fi .3s}
 @keyframes fi{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
-.panel h3{margin:0 0 8px;font-size:14px;letter-spacing:2px;color:#ff5a5a}
+.panel h3{margin:0 0 8px;font-size:14px;letter-spacing:2px;color:#ff5a5a;display:flex;align-items:center;justify-content:space-between}
+.pclose{width:26px;height:26px;flex:none;border-radius:50%;background:#ffffff14;border:1px solid #ffffff2a;color:#fff;font-size:13px;line-height:1;letter-spacing:0}
+.pclose:hover{background:#ff3b3b55}
 .panel h4{margin:12px 0 6px;font-size:12px;color:#9aa3b5;letter-spacing:1px}
 .lc{display:flex;flex-direction:column;gap:8px}
 .cc{padding:10px;border:1.5px solid #ffffff1c;border-radius:12px;background:#ffffff0a;cursor:pointer;transition:.2s}
@@ -188,17 +190,17 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   </div>
 
   <div class="panel glass" id="pg-chars">
-    <h3>CHARACTERS · الشخصيات</h3>
+    <h3>CHARACTERS · الشخصيات<button class="pclose">✕</button></h3>
     <div class="lc" id="cards"></div>
     <button class="pbtn" id="chooseBtn">اختيار</button>
     <div class="sub" style="margin-top:8px">اسحب الشخصية في الوسط لتدويرها</div>
   </div>
   <div class="panel glass" id="pg-vault">
-    <h3>VAULT · الخزنة</h3>
+    <h3>VAULT · الخزنة<button class="pclose">✕</button></h3>
     <div id="vaultBody"></div>
   </div>
   <div class="panel glass" id="pg-mp">
-    <h3>MULTIPLAYER · لعب جماعي</h3>
+    <h3>MULTIPLAYER · لعب جماعي<button class="pclose">✕</button></h3>
     <button class="pbtn" id="solo">لعب فردي</button>
     <button class="pbtn alt" id="host">إنشاء غرفة</button>
     <label>الانضمام لغرفة (عنوان المضيف)</label>
@@ -215,7 +217,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     </div>
   </div>
   <div class="panel glass" id="pg-acc">
-    <h3>ACCOUNT · حسابي</h3>
+    <h3>ACCOUNT · حسابي<button class="pclose">✕</button></h3>
     <div id="accOut">
       <button class="pbtn hidden" id="accGoogle" style="background:#fff;color:#222;border-color:#ddd">الدخول بي Google</button>
       <label>الإيميل</label><input id="accEmail" type="email" autocomplete="username" maxlength="80">
@@ -232,12 +234,12 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <div class="sub" id="accMsg" style="margin-top:8px"></div>
   </div>
   <div class="panel glass" id="pg-events">
-    <h3>EVENTS · الأحداث</h3>
+    <h3>EVENTS · الأحداث<button class="pclose">✕</button></h3>
     <div class="lc" id="eventsList"></div>
     <button class="pbtn alt sm" id="eventsClear" style="margin-top:10px">مسح الكل</button>
   </div>
   <div class="panel glass" id="pg-admin">
-    <h3>ADMIN · إدارة</h3>
+    <h3>ADMIN · إدارة<button class="pclose">✕</button></h3>
     <div class="lc sub" style="text-align:right;line-height:1.9">
       <div>👤 الاسم: <b id="adName">-</b></div>
       <div>⭐ المستوى: <b id="adLvl">-</b></div>
@@ -252,7 +254,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <button class="pbtn alt sm" id="adReset" style="margin-top:14px">إعادة ضبط تقدمي</button>
   </div>
   <div class="panel glass" id="pg-set">
-    <h3>SETTINGS · الإعدادات</h3>
+    <h3>SETTINGS · الإعدادات<button class="pclose">✕</button></h3>
     <label>جودة الرسوم (تُطبّق عند الدخول للعبة)</label>
     <div class="seg" id="sQ"><button data-v="0">منخفضة</button><button data-v="1">متوسطة</button><button data-v="2">عالية</button></div>
     <label>صوت الموسيقى</label><input type="range" id="sMus" min="0" max="100">
@@ -606,12 +608,14 @@ function go(p){
   for(const k of ['chars','vault','mp','acc','events','admin','set']) $('pg-'+k).classList.toggle('on',k===p);
   if(p!=='set') $('pg-guide').classList.remove('on');
   $('hero').style.display=(p==='home')?'':'none';
+  document.querySelector('.qcards').style.display=(p==='home')?'':'none';
   if(lobby)lobby.setMode(MODE[p]);
   if(p==='chars')renderCards(); if(p==='vault')renderVault();
   if(p==='events')renderEvents(); if(p==='admin')renderAdmin();
   refreshTop();
 }
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+document.querySelectorAll('.pclose').forEach(b=>b.onclick=()=>go('home'));
 $('bSet').onclick=()=>go(page==='set'?'home':'set');
 $('toChars').onclick=()=>go('chars');
 $('bSnd').onclick=()=>{ SET.mute=SET.mute?0:1; saveSet(); Music.setMuted(!!SET.mute); Music.start(); refreshTop(); };
