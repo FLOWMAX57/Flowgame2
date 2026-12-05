@@ -1277,7 +1277,7 @@ function runGame(THREE){
     const ORDER=['pistol','rifle','sniper','knife'];
     const st={hp:100,armor:0,down:false,downT:0,owned:{pistol:true,knife:true},
       ammo:{pistol:{mag:12,res:36},rifle:{mag:0,res:0},sniper:{mag:0,res:0}},cur:'pistol',kills:0,
-      aim:false,crouch:false,fireBtn:false,trigger:false,reload:0,cool:0,actHeld:false,reviveT:0,holdT:0,moving:false,hm:0,hurt:0};
+      aim:false,face:0,crouch:false,fireBtn:false,trigger:false,reload:0,cool:0,actHeld:false,reviveT:0,holdT:0,moving:false,hm:0,hurt:0};
     const msn={i:0,p:0};
     try{
       const s=JSON.parse(localStorage.ls_save||'null');
@@ -1445,6 +1445,7 @@ function runGame(THREE){
       if(a.mag<=0){ sfx('empty'); st.cool=.3; if(a.res>0)startReload(); return; }
       a.mag--; st.cool=w.rate;
       camera.getWorldDirection(D);
+      st.face=.7; player.rotation.y=Math.atan2(D.x,D.z);   // اللاعب يلف جهة التصويب وقت الإطلاق
       const sp=w.spread*(st.aim?.35:1)*(st.crouch?.7:1)*(st.moving?1.7:1);
       D.x+=(Math.random()-.5)*sp*2; D.y+=(Math.random()-.5)*sp*2; D.z+=(Math.random()-.5)*sp*2; D.normalize();
       HEAD.set(player.position.x,player.position.y+1.5,player.position.z);
@@ -1457,7 +1458,9 @@ function runGame(THREE){
         t=raySphere(O,D,px,.6*s,pz,.38*s); if(t!==null&&t<bestT){bestT=t;bestE=e;head=false;}
       });
       const end=O.clone().addScaledVector(D,bestT);
-      const muzzle=new THREE.Vector3(player.position.x+Math.sin(player.rotation.y)*.7,player.position.y+1.35,player.position.z+Math.cos(player.rotation.y)*.7);
+      // الرصاصة تطلع من فوهة السلاح الفي اليد
+      const gun=player.userData.gun; gun.updateWorldMatrix(true,false);
+      const muzzle=gun.localToWorld(new THREE.Vector3(0,.09,{rifle:.63,sniper:.94}[st.cur]||.2));
       player.userData.kick=1; tracer(muzzle,end); sfx(w.snd,1,st.cur);
       flash.position.copy(muzzle); flash.intensity=18; flashT=.05;
       if(bestE){
@@ -1481,7 +1484,7 @@ function runGame(THREE){
       st.cur=ORDER[n]; st.reload=0; st.aim=false; setHeld(player,st.cur); sfx('empty');
     }
     function tryFire(dt){
-      st.cool-=dt;
+      st.cool-=dt; st.face=Math.max(0,st.face-dt);
       if(st.reload>0){ st.reload-=dt; if(st.reload<=0)finishReload(); st.trigger=false; return; }
       const w=WEAPONS[st.cur], want=(st.down||drv)?false:(w.auto?(st.fireBtn||keys.KeyF):(st.trigger||false));
       st.trigger=false;
@@ -1675,7 +1678,7 @@ function runGame(THREE){
 
     return {
       update, ram, enemies, isHost, damage, revived, onEnemies, hitEnemy, advance, alertAt, tracer, sfx, notice, reward, save,
-      speedMul:()=>(st.crouch?.55:1)*(st.aim?.65:1), isDown:()=>st.down, isAim:()=>st.aim,
+      speedMul:()=>(st.crouch?.55:1)*(st.aim?.65:1), isDown:()=>st.down, isAim:()=>st.aim, faceAim:()=>!st.down&&!drv&&(st.aim||st.face>0),
       fov:()=>st.aim?(WEAPONS[st.cur].zoom||42):58,
       netState:()=>({hp:Math.round(st.hp),d:st.down?1:0,wp:st.cur}),
       onFx(m){
@@ -1791,6 +1794,7 @@ function runGame(THREE){
       player.rotation.y+=d*Math.min(1,dt*12);
       walkT+=dt*(sprint?12:8)*mag; moveAmp=(sprint?.9:.6)*Math.min(1,mag*1.5);
     }
+    if(G.faceAim()){ let d=camYaw+Math.PI-player.rotation.y; d=Math.atan2(Math.sin(d),Math.cos(d)); player.rotation.y+=d*Math.min(1,dt*20); }
     if(drv){ jumpReq=false; vy=0; }
     else {
       pushOut(player.position,.4,player.position.y);
@@ -1829,9 +1833,11 @@ function runGame(THREE){
     const pp=player.position, indoor=!drv&&houses.some(b=>pp.x>b.x1&&pp.x<b.x2&&pp.z>b.z1&&pp.z<b.z2);
     const dist=drv?(drv.r>1.2?12:9):G.isAim()?(indoor?2.2:3.4):indoor?3.2:5.2;
     camera.fov+=(G.fov()-camera.fov)*Math.min(1,dt*10); camera.updateProjectionMatrix();
-    // عند التصويب: إزاحة الكاميرا لجهة الكتف عشان جسم اللاعب ما يحجب نقطة التصويب
-    aimOff+=((G.isAim()?.6:0)-aimOff)*Math.min(1,dt*8);
+    // كاميرا الكتف: إزاحة لليمين عشان دايرة التصويب ما تقع على جسم اللاعب
     const crx=Math.cos(camYaw), crz=-Math.sin(camYaw);
+    let shoulder=drv?0:G.isAim()?.8:1;
+    if(shoulder){ rayH.set(pp.x,pp.y+1.6,pp.z); rayD.set(crx,0,crz); const side=rayBoxes(camBlocks,rayH,rayD,shoulder+.2,0); shoulder=Math.max(0,Math.min(shoulder,side-.2)); }
+    aimOff+=(shoulder-aimOff)*Math.min(1,dt*8);
     camTarget.set(player.position.x+Math.sin(camYaw)*Math.cos(camPitch)*dist+crx*aimOff, player.position.y+1.7+Math.sin(camPitch)*dist, player.position.z+Math.cos(camYaw)*Math.cos(camPitch)*dist+crz*aimOff);
     camera.position.lerp(camTarget,Math.min(1,dt*12));
     camera.position.y=Math.max(.4,camera.position.y);
@@ -1841,7 +1847,7 @@ function runGame(THREE){
       if(t<len)camera.position.copy(rayH).addScaledVector(rayD,Math.max(.15,t-.2));
       player.visible=camera.position.distanceTo(rayH)>.9;
     }
-    camera.lookAt(player.position.x+crx*aimOff*1.6,player.position.y+1.45,player.position.z+crz*aimOff*1.6);
+    camera.lookAt(player.position.x+crx*aimOff,player.position.y+1.6,player.position.z+crz*aimOff);
 
     // ---- وقت اليوم: تلقائي (دورة كاملة ≈ 8 دقائق) أو نهار/ليل ثابت مع انتقال سلس ----
     const goal=FIXED_T[SET.time];
