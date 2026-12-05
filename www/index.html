@@ -43,6 +43,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #hud.driving :is(#bFire,#bAim,#bReload,#bCrouch,#bJump,#bRun,#bSwap,#crosshair,#ammo){display:none}
 #bSwap{right:20px;top:14px;width:76px;height:44px;border-radius:12px;font-size:13px}
 #bExit{left:14px;top:14px;width:40px;height:40px;border-radius:12px;font-size:11px;background:#00000066;border:1px solid #ffffff33}
+#radar{position:absolute;right:14px;top:64px;width:120px;height:120px;border-radius:50%;background:#00000066;border:2px solid #ffffff33;pointer-events:none}
 #exitConfirm{position:absolute;inset:0;background:#000000cc;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;pointer-events:auto}
 #exitConfirm button{font-size:15px;padding:10px 26px}
 #crosshair{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #ffffffaa;border-radius:50%;pointer-events:none}
@@ -280,6 +281,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div class="btn" id="bCrouch">انحناء</div>
   <div class="btn" id="bSwap">مسدس</div>
   <div class="btn" id="bExit">خروج</div>
+  <canvas id="radar" width="120" height="120"></canvas>
   <div id="exitConfirm"><div>الخروج إلى القائمة الرئيسية؟ بياناتك محفوظة.</div><div class="row"><button id="exitYes">خروج</button><button id="exitNo" class="alt">إلغاء</button></div></div>
   <div class="btn" id="bAct">تفاعل</div>
   <div class="btn" id="bCar">ركوب</div>
@@ -656,7 +658,7 @@ function runGame(THREE){
   document.body.prepend(renderer.domElement);
 
   const scene=new THREE.Scene();
-  scene.fog=new THREE.Fog(0xbcd2e6,35,280);
+  scene.fog=new THREE.Fog(0xbcd2e6,35,340);
   const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,0.1,600);
 
   /* ---------- أدوات الخامات ---------- */
@@ -933,6 +935,15 @@ function runGame(THREE){
   house({x:-62,z:-6,w:11,d:9,h:4.6,wall:0x7f8a86,roof:0x4a5f6a,bricks:true});
   house({x:62,z:8,w:10,d:8,h:4.2,wall:0xb9a48a,roof:0x85503a,rot:Math.PI});
   house({x:-70,z:40,w:9,d:8,h:4.2,wall:0xa9b0a0,roof:0x5e4632});
+  // حي خارجي أبعد — عشان الخريطة تحس أوسع وفيها شي تكتشفه
+  house({x:-130,z:-100,w:12,d:9,h:7.2,wall:0x9a8a6c,roof:0x5a3a2a,bricks:true});
+  house({x:120,z:-120,w:10,d:9,h:4.4,wall:0x8a9488,roof:0x4a5a52,lit:true});
+  house({x:140,z:95,w:13,d:10,h:7.6,wall:0xb08a5a,roof:0x6a3a2a,bricks:true,lit:true});
+  house({x:-150,z:70,w:9,d:8,h:4.2,wall:0xa0a89a,roof:0x5a4a3a});
+  house({x:-110,z:165,w:11,d:9,h:4.6,wall:0x8c7a60,roof:0x4a3a2e,bricks:true,lit:true});
+  house({x:160,z:-20,w:10,d:8,h:4.2,wall:0xb4a48a,roof:0x6a4a3a,rot:Math.PI});
+  house({x:60,z:-190,w:12,d:9,h:7.4,wall:0x9a9a8a,roof:0x5a3a3a,bricks:true});
+  house({x:-80,z:-210,w:9,d:8,h:4.2,wall:0xaaa090,roof:0x5e4232,lit:true});
 
   // أسوار وسقالات وصناديق لقاعدة الناجين
   const crateMat=new THREE.MeshStandardMaterial({map:ctex(128,(g,s)=>{g.fillStyle='#9a7b52';g.fillRect(0,0,s,s);for(let y=0;y<s;y+=32){g.fillStyle='rgba(0,0,0,.3)';g.fillRect(0,y,s,3);}g.strokeStyle='#5d4529';g.lineWidth=8;g.strokeRect(4,4,s-8,s-8);speckle(g,s,600,['#000','#fff'],.15,2);}),roughness:.9});
@@ -942,6 +953,12 @@ function runGame(THREE){
   }
   const barrelMat=new THREE.MeshStandardMaterial({color:0x2d5f7a,roughness:.5,metalness:.6});
   for(let i=0;i<5;i++){const b=cs(new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.95,14),barrelMat));b.position.set(-24+i*.8,.48,-18.5);scene.add(b);}
+  // مستودع إمدادات في الحي البعيد
+  for(let i=0;i<6;i++){
+    const cr=cs(new THREE.Mesh(new THREE.BoxGeometry(1.2,1.2,1.2),crateMat));
+    cr.position.set(118+i*1.3,.6+(i%2===0?1.2:0),-118+(i%3)*.4); cr.rotation.y=rnd()*.5; scene.add(cr); if(i%2!==0)addCollider(cr);
+  }
+  for(let i=0;i<4;i++){const b=cs(new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.95,14),barrelMat));b.position.set(130+i*.8,.48,-113);scene.add(b);}
 
   /* ---------- السيارات ---------- */
   progress(68,'تجهيز السيارات…');
@@ -1043,13 +1060,18 @@ function runGame(THREE){
   car('pickup',{x:-24,z:-9,rot:1.2,color:0x8a2b25,rust:true});
   car('sedan',{x:3.2,z:70,rot:-.1,color:0x9aa07a,rust:true});
   car('suv',{x:40,z:-2.5,rot:1.6,color:0x1f2a38});
+  car('pickup',{x:-125,z:-92,rot:.5,color:0x4a5d3a,rust:true});
+  car('sedan',{x:130,z:105,rot:2.1,color:0x6a6e75,rust:true});
+  car('suv',{x:-140,z:78,rot:1.0,color:0x3a3f52});
+  car('pickup',{x:55,z:-185,rot:.8,color:0x8a2b25});
+  const housesCenters=houses.map(c=>({x:(c.x1+c.x2)/2,z:(c.z1+c.z2)/2}));
 
   /* ---------- أشجار وصخور (Instancing) ---------- */
   progress(80,'زراعة الغابة…');
   {
-    const N=320, pts=[];
+    const N=420, pts=[];
     while(pts.length<N){
-      const x=(rnd()-.5)*560, z=(rnd()-.5)*560;
+      const x=(rnd()-.5)*680, z=(rnd()-.5)*680;
       if(Math.abs(x)<9||Math.abs(z)<9||Math.hypot(x,z)<16) continue;
       if(colliders.some(c=>x>c.x1-5&&x<c.x2+5&&z>c.z1-5&&z<c.z2+5)) continue;
       pts.push([x,z,.8+rnd()*1.1,rnd()*6.28]);
@@ -1335,7 +1357,7 @@ function runGame(THREE){
       if(enemies.size<want&&spawnT<=0){
         spawnT=1.2; const b=T[(Math.random()*T.length)|0], a=Math.random()*6.283, d=45+Math.random()*40;
         const x=b.x+Math.cos(a)*d, z=b.z+Math.sin(a)*d;
-        if(Math.abs(x)<280&&Math.abs(z)<280&&!blocked(x,z)){ const r=Math.random(); spawnEnemy('e'+(++eid),r<.12?'brute':r<.4?'runner':'walker',x,z); }
+        if(Math.abs(x)<330&&Math.abs(z)<330&&!blocked(x,z)){ const r=Math.random(); spawnEnemy('e'+(++eid),r<.12?'brute':r<.4?'runner':'walker',x,z); }
       }
       for(const e of enemies.values()){
         let best=null,bd=1e9; for(const p of T){ const d=Math.hypot(p.x-e.x,p.z-e.z); if(d<bd){bd=d;best=p;} }
@@ -1510,7 +1532,7 @@ function runGame(THREE){
       const INT=['أصلح جهازاً في %s','فعّل مولّد الكهرباء في %s','افتح صندوق إمدادات في %s','أرسل إشارة استغاثة من %s'];
       const SURV=['اصمد في %s حتى وصول الدعم','احمِ %s من الموجة القادمة'];
       let mid=1;
-      function pt(){ for(let tries=0;tries<30;tries++){ const x=(rnd()-.5)*520, z=(rnd()-.5)*520; if(!blocked(x,z)&&Math.hypot(x,z)>10) return [Math.round(x),Math.round(z)]; } return [0,0]; }
+      function pt(){ for(let tries=0;tries<30;tries++){ const x=(rnd()-.5)*640, z=(rnd()-.5)*640; if(!blocked(x,z)&&Math.hypot(x,z)>10) return [Math.round(x),Math.round(z)]; } return [0,0]; }
       function gen(n,main){
         for(let i=0;i<n;i++){
           const [x,z]=pt(), area=AREA[(rnd()*AREA.length)|0][0], r=rnd();
@@ -1638,7 +1660,7 @@ function runGame(THREE){
     onMsnChange(); notice('ابدأ: اتبع الشعاع البرتقالي');
 
     return {
-      update, ram, enemies, isHost, damage, revived, onEnemies, hitEnemy, advance, alertAt, tracer, sfx, notice, reward, save,
+      update, ram, enemies, beacon, isHost, damage, revived, onEnemies, hitEnemy, advance, alertAt, tracer, sfx, notice, reward, save,
       speedMul:()=>(st.crouch?.55:1)*(st.aim?.65:1), isDown:()=>st.down, isAim:()=>st.aim,
       fov:()=>st.aim?(WEAPONS[st.cur].zoom||42):58,
       netState:()=>({hp:Math.round(st.hp),d:st.down?1:0,wp:st.cur}),
@@ -1711,7 +1733,7 @@ function runGame(THREE){
     for(let i=0;i<n;i++){
       const p=v.g.position, r=v.g.rotation.y;
       const nr=r-steer*1.8*h*Math.max(-1,Math.min(1,v.speed/6));
-      const nx=Math.max(-290,Math.min(290,p.x+Math.sin(nr)*v.speed*h)), nz=Math.max(-290,Math.min(290,p.z+Math.cos(nr)*v.speed*h));
+      const nx=Math.max(-330,Math.min(330,p.x+Math.sin(nr)*v.speed*h)), nz=Math.max(-330,Math.min(330,p.z+Math.cos(nr)*v.speed*h));
       const after=carPen(v,nx,nz,nr);
       if(after>0&&after>carPen(v,p.x,p.z,r)+1e-4){ v.speed*=-.25; break; }
       p.x=nx; p.z=nz; v.g.rotation.y=nr;
@@ -1732,6 +1754,24 @@ function runGame(THREE){
   addEventListener('keydown',e=>{ if(e.code==='KeyG'&&!e.repeat)toggleCar(); });
   let carLbl='';
   const rayD=new THREE.Vector3(), rayH=new THREE.Vector3();
+  const radarCv=document.getElementById('radar'), radarCx=radarCv&&radarCv.getContext?radarCv.getContext('2d'):null, RR=95, RPX=58;
+  function drawRadar(){
+    if(!radarCx)return; const ctx=radarCx, px=player.position.x, pz=player.position.z, k=RPX/RR;
+    ctx.clearRect(0,0,120,120);
+    ctx.fillStyle='#ffffff8c';
+    for(const h of housesCenters){ const dx=h.x-px, dz=h.z-pz; if(Math.hypot(dx,dz)>RR)continue; ctx.fillRect(60+dx*k-2,60+dz*k-2,4,4); }
+    ctx.fillStyle='#ff3b3b';
+    G.enemies.forEach(e=>{ const dx=e.x-px, dz=e.z-pz; if(Math.hypot(dx,dz)>RR)return; ctx.beginPath(); ctx.arc(60+dx*k,60+dz*k,3,0,7); ctx.fill(); });
+    ctx.fillStyle='#3da8ff';
+    remotes.forEach(r=>{ if(r.down)return; const dx=r.ch.position.x-px, dz=r.ch.position.z-pz; if(Math.hypot(dx,dz)>RR)return; ctx.beginPath(); ctx.arc(60+dx*k,60+dz*k,3,0,7); ctx.fill(); });
+    if(G.beacon&&G.beacon.visible){
+      const dx=G.beacon.position.x-px, dz=G.beacon.position.z-pz, d=Math.max(Math.hypot(dx,dz),1), c=Math.min(1,RR/d);
+      ctx.fillStyle='#ffb020'; ctx.beginPath(); ctx.arc(60+dx*c*k,60+dz*c*k,4,0,7); ctx.fill();
+    }
+    ctx.save(); ctx.translate(60,60); ctx.rotate(camYaw);
+    ctx.fillStyle='#3ddc84'; ctx.beginPath(); ctx.moveTo(0,-7); ctx.lineTo(5,6); ctx.lineTo(-5,6); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
   function loop(now){
     requestAnimationFrame(loop);
     const dt=Math.min(.05,(now-last)/1000); last=now;
@@ -1812,6 +1852,7 @@ function runGame(THREE){
     torch.target.position.set(player.position.x+Math.sin(player.rotation.y)*10,.5,player.position.z+Math.cos(player.rotation.y)*10);
 
     renderer.render(scene,camera);
+    drawRadar();
     fpsAcc+=dt;fpsN++; if(fpsAcc>.5){
       fps=Math.round(fpsN/fpsAcc); fpsAcc=0;fpsN=0;
       const st={solo:'',connecting:' | جاري الاتصال…',online:' | أونلاين محلي ✓',reconnecting:' | إعادة الاتصال…',error:' | خطأ اتصال',full:' | الغرفة ممتلئة'}[netState];
