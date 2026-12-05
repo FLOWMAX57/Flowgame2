@@ -53,5 +53,8 @@ if (!g.includes('play-services-nearby'))
   g = g.replace(/dependencies\s*\{/, "dependencies {\n    implementation 'com.google.android.gms:play-services-nearby:19.1.0'");
 if (!g.includes('play-services-auth'))
   g = g.replace(/dependencies\s*\{/, "dependencies {\n    implementation 'com.google.android.gms:play-services-auth:20.7.0'");
+// توقيع بمفتاح ثابت: المسار صريح لأن مكان debug.keystore الافتراضي بيختلف حسب الجهاز
+if (!g.includes('DEBUG_KEYSTORE_PATH'))
+  g += "\nif (System.getenv('DEBUG_KEYSTORE_PATH')) {\n    android.signingConfigs.debug.storeFile = file(System.getenv('DEBUG_KEYSTORE_PATH'))\n}\n";
 fs.writeFileSync(gp, g);
 console.log('android project patched');
