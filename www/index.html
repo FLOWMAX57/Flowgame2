@@ -83,6 +83,11 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .nav button:hover{color:#fff;background:#ffffff12}
 .nav button.on{color:#fff;background:linear-gradient(90deg,#b3121a,#6d0b10);border-color:#ff4a4a66;box-shadow:0 0 14px #c8161d66}
 .panel{position:absolute;right:12px;top:calc(62px + env(safe-area-inset-top));bottom:12px;width:min(340px,40vw);padding:12px;overflow-y:auto;touch-action:pan-y;display:none}
+.filebtn{text-align:center;box-sizing:border-box;cursor:pointer;margin-top:6px}
+.adrow{display:flex;gap:6px;align-items:center;margin:5px 0;font-size:12px}
+.adrow span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.adrow .pbtn{width:auto;margin:0;padding:6px 10px;font-size:11px}
+#news{position:absolute;left:56%;transform:translateX(-50%);bottom:10px;max-width:36vw;padding:7px 14px;font-size:12px;text-align:center;color:#ffd24a;direction:rtl}
 .panel.on{display:block;animation:fi .3s}
 @keyframes fi{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
 .panel h3{margin:0 0 8px;font-size:14px;letter-spacing:2px;color:#ff5a5a}
@@ -222,8 +227,24 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       <h4>اللاعبون المتصلين بغرفتك</h4>
       <div id="adminPlayers" class="lc"></div>
     </div>
+    <div class="sub" id="adMsg" style="position:sticky;top:0;background:#12151cee;padding:6px;border-radius:8px;margin-top:10px">أي تغيير هنا بيظهر لكل اللاعبين</div>
+    <h4>🖼 خلفية اللوبي</h4>
+    <label class="pbtn alt sm filebtn">اختيار صورة من الجهاز<input type="file" id="adBg" accept="image/*" hidden></label>
+    <button class="pbtn alt sm" id="adBgOff">رجوع للخلفية الأصلية</button>
+    <h4>🎵 أغاني اللعبة</h4>
+    <div id="adSongs" class="lc"></div>
+    <label class="pbtn alt sm filebtn">إضافة أغنية (أقصى 4MB)<input type="file" id="adSong" accept="audio/*" hidden></label>
+    <h4>🔫 أصوات الأسلحة (أقصى 400KB)</h4>
+    <div id="adSounds"></div>
+    <h4>📢 إعلان في اللوبي</h4>
+    <input type="text" id="adNews" maxlength="140" placeholder="اكتب الإعلان (فارغ = بدون)">
+    <h4>🎉 أحداث</h4>
+    <label>مضاعفة العملات</label><div class="seg" id="adCoinX" dir="ltr"><button data-v="1">×1</button><button data-v="2">×2</button><button data-v="3">×3</button></div>
+    <label>عدد المصابين</label><div class="seg" id="adZomX"><button data-v="0.5">قليل</button><button data-v="1">عادي</button><button data-v="2">كتير</button></div>
+    <button class="pbtn" id="adSave">نشر الإعلان والأحداث</button>
     <button class="pbtn alt sm" id="adReset" style="margin-top:14px">إعادة ضبط تقدمي</button>
   </div>
+  <div id="news" class="glass hidden"></div>
   <div class="panel glass" id="pg-set">
     <h3>SETTINGS · الإعدادات</h3>
     <label>جودة الرسوم (تُطبّق عند الدخول للعبة)</label>
@@ -294,6 +315,7 @@ import {loadModel} from './gltf.js';
 import {Music} from './music.js';
 import {createLobby} from './lobby.js';
 import * as Cloud from './cloud.js';
+import * as Media from './media.js';
 const $ = id => document.getElementById(id);
 let selected = localStorage.getItem('ls_char'); if(!CHARS[selected]) selected='rmox';
 /* ---- إعدادات + بيانات اللاعب ---- */
@@ -301,7 +323,7 @@ const SET=(()=>{ const d={q:1,music:.5,sfx:1,sens:1,mute:0}; try{ return Object.
 const saveSet=()=>{ try{ localStorage.ls_set=JSON.stringify(SET); }catch{} };
 const readSave=()=>{ try{ return JSON.parse(localStorage.ls_save||'null')||{}; }catch{ return {}; } };
 const getCoins=()=>+localStorage.ls_coins||0;
-const addCoins=n=>{ try{ localStorage.ls_coins=getCoins()+n; }catch{} };
+const addCoins=n=>{ try{ localStorage.ls_coins=getCoins()+(n>0?Math.round(n*Media.config.coinX):n); }catch{} };
 const getLevel=()=>{ const s=readSave(); return 1+Math.floor(((s.kills||0)*10+(s.msn||0)*100)/200); };
 /* ---- سجل الأحداث ---- */
 const readEvents=()=>{ try{ return JSON.parse(localStorage.ls_events||'[]'); }catch{ return []; } };
@@ -326,6 +348,7 @@ function renderEvents(){
 $('eventsClear').onclick=()=>{ localStorage.ls_events='[]'; renderEvents(); };
 /* ---- ملف الإدارة ---- */
 function renderAdmin(){
+  renderAdminMedia();
   const s=readSave();
   $('adName').textContent=localStorage.getItem('ls_name')||'لاعب';
   $('adLvl').textContent=getLevel(); $('adCoins').textContent=getCoins();
@@ -343,6 +366,36 @@ $('adReset').onclick=()=>{
   try{ localStorage.removeItem('ls_save'); localStorage.removeItem('ls_coins'); }catch{}
   logEvent('تمت إعادة ضبط التقدم من ملف الإدارة'); refreshTop(); renderAdmin();
 };
+/* ---- أدوات الإدارة: خلفية، أغاني، أصوات، إعلان ---- */
+let adBusy=false, adPick={coinX:null,zombieX:null}, adDraft=false;
+const adMsg=t=>{ $('adMsg').textContent=t; };
+const step=(i,n)=>adMsg('جاري الرفع… '+i+' / '+n);
+async function adRun(job){
+  if(adBusy)return; adBusy=true; adMsg('لحظة…');
+  try{ await job(); adMsg('✔ تم النشر لكل اللاعبين'); applyMedia(); }catch(e){ adMsg(Media.errText(e)); }
+  adBusy=false; renderAdminMedia();
+}
+const adFile=(input,job)=>{ input.onchange=()=>{ const f=input.files[0]; input.value=''; if(f)adRun(()=>job(f)); }; };
+function adRow(box,text,buttons){ const d=document.createElement('div'); d.className='adrow'; const s=document.createElement('span'); s.textContent=text; d.appendChild(s); buttons.forEach(b=>d.appendChild(b)); box.appendChild(d); }
+function adBtn(t,fn){ const b=document.createElement('button'); b.className='pbtn alt sm'; b.textContent=t; b.onclick=fn; return b; }
+function renderAdminMedia(){
+  const c=Media.config, songs=$('adSongs'); songs.innerHTML='';
+  if(!c.music.length)songs.innerHTML='<div class="empty">ما في أغاني — شغّالة الموسيقى الأصلية</div>';
+  c.music.forEach(m=>adRow(songs,'♪ '+m.name,[adBtn('مسح',()=>{ if(confirm('تمسح الأغنية؟'))adRun(()=>Media.removeSong(m.id)); })]));
+  const box=$('adSounds'); box.innerHTML='';
+  for(const [k,n] of Media.SOUNDS){
+    const l=document.createElement('label'); l.className='pbtn alt sm'; l.textContent='رفع'; const i=document.createElement('input'); i.type='file'; i.accept='audio/*'; i.hidden=true; l.appendChild(i); adFile(i,f=>Media.setSound(k,f,step));
+    const btns=[l]; if(c.sounds[k])btns.push(adBtn('الأصلي',()=>adRun(()=>Media.setSound(k,null))));
+    adRow(box,n+(c.sounds[k]?': '+c.sounds[k].name:': الأصلي'),btns);
+  }
+  if(!adDraft)$('adNews').value=c.news;     // ما نمسح الإعلان وهو لسه بيتكتب
+  for(const [id,key] of [['adCoinX','coinX'],['adZomX','zombieX']]) document.querySelectorAll('#'+id+' button').forEach(b=>{ b.classList.toggle('on',+b.dataset.v===(adPick[key]??c[key])); b.onclick=()=>{ adPick[key]=+b.dataset.v; renderAdminMedia(); }; });
+}
+adFile($('adBg'),f=>Media.setBackground(f,step));
+adFile($('adSong'),f=>Media.addSong(f,step));
+$('adBgOff').onclick=()=>adRun(()=>Media.setBackground(null));
+$('adSave').onclick=()=>adRun(async()=>{ await Media.setOptions({news:$('adNews').value.trim(),coinX:adPick.coinX??Media.config.coinX,zombieX:adPick.zombieX??Media.config.zombieX}); adPick={coinX:null,zombieX:null}; adDraft=false; });
+$('adNews').oninput=()=>{ adDraft=true; };
 const TIPS=['اسحب على الشاشة لتدوير الكاميرا','اجمع الذخيرة من الصناديق وسط المدينة','ساعد زميلك الساقط: اقترب واضغط تفاعل','الليل أخطر — راقب الصحة والدروع','أتمّ المهام لتكسب العملات'];
 function progress(p,t){ $('lbar').style.width=p+'%'; $('lpct').textContent=Math.round(p)+'%'; $('ltip').textContent=TIPS[(Math.random()*TIPS.length)|0]; if(t)$('ltxt').textContent=t; }
 
@@ -404,7 +457,7 @@ $('retry').onclick=()=>start();
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','cloud.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js'];
+const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js'];
 // GitHub Pages/raw ما بيرجعوا ترويسة CORS، فما نقدر نقرأ محتواهم من جوا تطبيق مثبّت.
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
@@ -461,6 +514,7 @@ async function _loadThree(){
 async function start(){
   if(lobby){ try{lobby.dispose();}catch{} lobby=null; }
   try{Music.stop();}catch{}
+  Media.Songs.scale=.45; Media.Songs.apply();
   $('lobbyCv').classList.add('hidden'); $('rot').classList.add('hidden');
   $('menu').classList.add('hidden'); $('loading').classList.remove('hidden');
   $('err').textContent=''; $('retry').classList.add('hidden');
@@ -576,26 +630,44 @@ function go(p){
   $('hero').style.display=(p==='home')?'':'none';
   if(lobby)lobby.setMode(MODE[p]);
   if(p==='chars')renderCards(); if(p==='vault')renderVault();
-  if(p==='events')renderEvents(); if(p==='admin')renderAdmin();
+  if(p==='events')renderEvents(); if(p==='admin'){ renderAdmin(); pullMedia(); }
+  $('news').classList.toggle('hidden',!Media.config.news||p!=='home');
   refreshTop();
 }
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
 $('bSet').onclick=()=>go(page==='set'?'home':'set');
 $('toChars').onclick=()=>go('chars');
-$('bSnd').onclick=()=>{ SET.mute=SET.mute?0:1; saveSet(); Music.setMuted(!!SET.mute); Music.start(); refreshTop(); };
+$('bSnd').onclick=()=>{ SET.mute=SET.mute?0:1; saveSet(); Music.setMuted(!!SET.mute); Media.Songs.muted=!!SET.mute; Media.Songs.apply(); bgMusic(); refreshTop(); };
+/* موسيقى الخلفية: أغاني الإدارة لو موجودة، وإلا الموسيقى المولّدة في اللوبي */
+let musicOk=false, bgShown=null;
+function bgMusic(){
+  if(!musicOk)return;
+  if(Media.Songs.has()){ Music.stop(); const cur=Media.config.music.some(m=>m.id===Media.Songs.id); if(!cur)Media.Songs.stop(); Media.Songs.play(); }
+  else { Media.Songs.stop(); if(!started&&!$('menu').classList.contains('hidden'))Music.start(); }
+}
+async function applyMedia(){
+  const c=Media.config; $('news').textContent=c.news?'📢 '+c.news:''; $('news').classList.toggle('hidden',!c.news||page!=='home');
+  bgMusic();
+  if(!lobby)return;
+  const want=c.bg?c.bg.id:null, target=lobby; if(bgShown&&bgShown.lobby===target&&bgShown.id===want)return;
+  try{ const u=c.bg?await Media.urlOf(c.bg):null; if(lobby===target){ target.setBackground(u); bgShown={lobby:target,id:want}; } }catch{}
+}
+async function pullMedia(){ try{ if(await Media.refresh()){ applyMedia(); if(page==='admin')renderAdmin(); } }catch{} }
+setInterval(()=>{ if(!document.hidden)pullMedia(); },120000); addEventListener('online',pullMedia);
 /* الإعدادات */
 function applySetUI(){
   document.querySelectorAll('#sQ button').forEach(b=>b.classList.toggle('on',+b.dataset.v===SET.q));
   $('sMus').value=SET.music*100; $('sSfx').value=SET.sfx*100; $('sSens').value=SET.sens*100;
 }
 document.querySelectorAll('#sQ button').forEach(b=>b.onclick=()=>{ SET.q=+b.dataset.v; saveSet(); applySetUI(); });
-$('sMus').oninput=e=>{ SET.music=e.target.value/100; saveSet(); Music.setVol(SET.music); };
+$('sMus').oninput=e=>{ SET.music=e.target.value/100; saveSet(); Music.setVol(SET.music); Media.Songs.vol=SET.music; Media.Songs.apply(); };
 $('sSfx').oninput=e=>{ SET.sfx=e.target.value/100; saveSet(); };
 $('sSens').oninput=e=>{ SET.sens=e.target.value/100; saveSet(); };
 $('guideBtn').onclick=()=>$('pg-guide').classList.toggle('on');
-Music.vol=SET.music; Music.muted=!!SET.mute; applySetUI();
+Music.vol=SET.music; Music.muted=!!SET.mute; Media.Songs.vol=SET.music; Media.Songs.muted=!!SET.mute; applySetUI();
 /* الموسيقى تبدأ بأول لمسة (قيد المتصفح) */
-addEventListener('pointerdown',()=>{ try{ if(!$('menu').classList.contains('hidden')) Music.start(); }catch{} },{once:true});
+addEventListener('pointerdown',()=>{ try{ musicOk=true; if(!$('menu').classList.contains('hidden')) bgMusic(); }catch{} },{once:true});
+document.addEventListener('visibilitychange',()=>{ if(document.hidden)Media.Songs.pause(); else if(musicOk)Media.Songs.play(); });
 $('pname').addEventListener('change',()=>getName());
 refreshTop(); go('home');
 /* ============ الحساب وحفظ المستوى ============ */
@@ -644,7 +716,7 @@ document.addEventListener('visibilitychange',()=>setTimeout(cloudSync,300));
   try{
     const THREE=await loadThree();
     if(started||$('menu').classList.contains('hidden')) return;
-    lobby=createLobby(THREE,$('lobbyCv'),{CHARS,buildCharacter,quality:SET.q});
+    lobby=createLobby(THREE,$('lobbyCv'),{CHARS,buildCharacter,quality:SET.q}); applyMedia(); pullMedia();
     lobby.setChar(preview); lobby.setMode(MODE[page]);
   }catch(e){
     $('menu').classList.add('nogl'); $('lobbyCv').classList.add('hidden');
@@ -1204,8 +1276,10 @@ function runGame(THREE){
     /* ---------- الصوت (يُولَّد بالكود، بدون ملفات) ---------- */
     let AC=null;
     function audio(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch{} } if(AC&&AC.state==='suspended')AC.resume(); return AC; }
-    function sfx(kind,vol=1){
-      vol*=SET.sfx; const a=audio(); if(!a||vol<.03)return; const t=a.currentTime, g=a.createGain(); g.connect(a.destination);
+    if(Object.keys(Media.config.sounds).length)setTimeout(()=>Media.preloadSounds(audio()),0);
+    function sfx(kind,vol=1,own){
+      vol*=SET.sfx; const a=audio(); if(!a||vol<.03)return;
+      if(own&&Media.playSound(own,a,vol))return; const t=a.currentTime, g=a.createGain(); g.connect(a.destination);
       const burst=(dur,lp,gain)=>{ const len=(a.sampleRate*dur)|0, buf=a.createBuffer(1,len,a.sampleRate), d=buf.getChannelData(0);
         for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
         const s=a.createBufferSource(); s.buffer=buf; const f=a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=lp; s.connect(f); f.connect(g);
@@ -1280,7 +1354,7 @@ function runGame(THREE){
 
     function hostSim(dt){
       const T=targets(); if(!T.length)return;
-      const want=Math.min(26,10+3*remotes.size+(kDay<.4?6:0));
+      const want=Math.round(Math.min(26,10+3*remotes.size+(kDay<.4?6:0))*Media.config.zombieX);
       spawnT-=dt;
       if(enemies.size<want&&spawnT<=0){
         spawnT=1.2; const b=T[(Math.random()*T.length)|0], a=Math.random()*6.283, d=45+Math.random()*40;
@@ -1346,7 +1420,7 @@ function runGame(THREE){
     function fire(){
       const w=WEAPONS[st.cur];
       if(w.melee){
-        st.cool=w.rate; player.userData.swing=1; sfx('swing'); let best=null,bd=w.range;
+        st.cool=w.rate; player.userData.swing=1; sfx('swing',1,'knife'); let best=null,bd=w.range;
         enemies.forEach(e=>{
           const dx=e.mesh.position.x-player.position.x, dz=e.mesh.position.z-player.position.z, d=Math.hypot(dx,dz);
           if(d<bd&&player.position.y<1.5){ let da=Math.atan2(dx,dz)-player.rotation.y; da=Math.atan2(Math.sin(da),Math.cos(da)); if(Math.abs(da)<1.0){best=e;bd=d;} }
@@ -1372,7 +1446,7 @@ function runGame(THREE){
       });
       const end=O.clone().addScaledVector(D,bestT);
       const muzzle=new THREE.Vector3(player.position.x+Math.sin(player.rotation.y)*.7,player.position.y+1.35,player.position.z+Math.cos(player.rotation.y)*.7);
-      player.userData.kick=1; tracer(muzzle,end); sfx(w.snd,1);
+      player.userData.kick=1; tracer(muzzle,end); sfx(w.snd,1,st.cur);
       flash.position.copy(muzzle); flash.intensity=18; flashT=.05;
       if(bestE){
         const dmg=w.dmg*(head?2:1); puff(end,'red',5); sfx('hit',.7); st.hm=1;
@@ -1384,7 +1458,7 @@ function runGame(THREE){
     }
     function startReload(){
       const w=WEAPONS[st.cur]; if(w.melee||st.reload>0)return; const a=st.ammo[st.cur];
-      if(a.mag>=w.mag||a.res<=0)return; st.reload=w.rel; sfx('reload');
+      if(a.mag>=w.mag||a.res<=0)return; st.reload=w.rel; sfx('reload',1,'reload');
     }
     function finishReload(){
       const w=WEAPONS[st.cur], a=st.ammo[st.cur], take=Math.min(w.mag-a.mag,a.res); a.mag+=take; a.res-=take;
@@ -1593,7 +1667,7 @@ function runGame(THREE){
       fov:()=>st.aim?(WEAPONS[st.cur].zoom||42):58,
       netState:()=>({hp:Math.round(st.hp),d:st.down?1:0,wp:st.cur}),
       onFx(m){
-        if(m.k==='shot'){ const a=new THREE.Vector3(...m.a), b=new THREE.Vector3(...m.b); tracer(a,b); sfx((WEAPONS[m.w]||WEAPONS.pistol).snd||'shot',Math.max(0,1-a.distanceTo(player.position)/90)); alertAt(a.x,a.z); }
+        if(m.k==='shot'){ const a=new THREE.Vector3(...m.a), b=new THREE.Vector3(...m.b); tracer(a,b); sfx((WEAPONS[m.w]||WEAPONS.pistol).snd||'shot',Math.max(0,1-a.distanceTo(player.position)/90),m.w); alertAt(a.x,a.z); }
         else if(m.k==='msg'){ notice(m.txt); reward(m.rew); addCoins(50); }
       },
       msnAct(m){ if(isHost()&&m.i===msn.i)advance(); }

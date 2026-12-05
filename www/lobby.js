@@ -20,6 +20,7 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, quality = 2 
   const rim2 = new THREE.SpotLight(0x5a8cff, 60, 30, .6, .6, 1.5); rim2.position.set(-4, 3, -4); rim2.target.position.set(0, 1, 0); scene.add(rim2, rim2.target);
   const fire = new THREE.PointLight(0xff7a2a, 8, 14, 2); fire.position.set(-5.5, .8, 2.5); scene.add(fire);
 
+  const envFrom = scene.children.length;
   /* ---------- المدينة المدمَّرة ---------- */
   const winTex = ctex(128, (g, w, h) => {
     g.fillStyle = '#0b0e14'; g.fillRect(0, 0, w, h);
@@ -62,6 +63,16 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, quality = 2 
   const road = new THREE.Mesh(new THREE.PlaneGeometry(11, 200), new THREE.MeshStandardMaterial({ map: roadTex, roughness: .3, metalness: .5 })); road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -80); scene.add(road);
   // قمر
   const moon = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xcfe0ff, fog: false, transparent: true, opacity: .85 })); moon.scale.set(14, 14, 1); moon.position.set(-60, 70, -150); scene.add(moon);
+  const env = scene.children.slice(envFrom);
+  /* خلفية من صورة (من الإدارة): تغطي الشاشة وتخفي المدينة */
+  let bgTex = null, bgWant = null;
+  const fitBg = () => { if (!bgTex) return; const ia = bgTex.image.width / bgTex.image.height, ca = (canvas.clientWidth || innerWidth) / (canvas.clientHeight || innerHeight), rx = Math.min(1, ca / ia), ry = Math.min(1, ia / ca); bgTex.repeat.set(rx, ry); bgTex.offset.set((1 - rx) / 2, (1 - ry) / 2); };
+  function setBackground(url) {
+    bgWant = url;
+    const done = t => { if (bgTex) bgTex.dispose(); bgTex = t; scene.background = t || new THREE.Color(0x05070c); env.forEach(o => o.visible = !t); fitBg(); };
+    if (!url) return done(null);
+    new THREE.TextureLoader().load(url, t => { if (bgWant !== url) return t.dispose(); t.colorSpace = THREE.SRGBColorSpace; done(t); });
+  }
   // منصة الشخصية
   const padMat = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: .4, metalness: .8 });
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, .12, 40), padMat); pad.position.y = -.06; scene.add(pad);
@@ -117,7 +128,7 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, quality = 2 
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     renderer.setSize(w, h, false); camera.aspect = w / h;
     // في الشاشات الضيقة نبعد الكاميرا لتبقى الشخصية كاملة
-    camera.fov = w / h < 1.5 ? 38 : 32; camera.updateProjectionMatrix();
+    camera.fov = w / h < 1.5 ? 38 : 32; camera.updateProjectionMatrix(); fitBg();
   }
   addEventListener('resize', resize); resize();
 
@@ -154,5 +165,5 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, quality = 2 
     geos.forEach(g => g.dispose()); [wallMat, debrisMat, carMat, padMat, gm, gm2].forEach(m => m.dispose());
     try { renderer.dispose(); renderer.forceContextLoss(); } catch {}
   }
-  return { setChar, setWeapon, setMode, resize, dispose, pause() { running = false; cancelAnimationFrame(raf); }, resume() { if (!running) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); } } };
+  return { setBackground, setChar, setWeapon, setMode, resize, dispose, pause() { running = false; cancelAnimationFrame(raf); }, resume() { if (!running) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); } } };
 }

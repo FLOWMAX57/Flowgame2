@@ -10,9 +10,22 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == 'mhmm22321@gmail.com' && request.auth.token.email_verified == true;
+    }
+    match /config/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /media/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
     match /players/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
   }
 }
 ```
+
+حساب الإدارة لازم يكون إيميله **موثّق** — الدخول بي Google بيوثّقه تلقائياً.
