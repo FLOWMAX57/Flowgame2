@@ -156,7 +156,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <button data-p="mp"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0120 0"/><path d="M5 13a10 10 0 0114 0"/><path d="M8.5 16.5a5 5 0 017 0"/><circle cx="12" cy="20" r="1"/></svg>MULTIPLAYER</button>
     <button data-p="acc"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c1-2 5-2 6 0M15 10h3M15 14h3"/></svg>ACCOUNT</button>
     <button data-p="events"><svg viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 012-2h9l5 5v11a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></svg>EVENTS</button>
-    <button data-p="admin"><svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>ADMIN</button>
+    <button data-p="admin" id="navAdmin" class="hidden"><svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>ADMIN</button>
     <button data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>SETTINGS</button>
   </div>
 
@@ -599,7 +599,13 @@ $('pname').addEventListener('change',()=>getName());
 refreshTop(); go('home');
 /* ============ الحساب وحفظ المستوى ============ */
 const accMsg=t=>{ $('accMsg').textContent=t; };
-function accUI(){ const u=Cloud.user(); $('accOut').classList.toggle('hidden',!!u); $('accOn').classList.toggle('hidden',!u); $('accWho').textContent=u?u.email:''; }
+const ADMIN_EMAILS=['mhmm22321@gmail.com'];
+function accUI(){
+  const u=Cloud.user(); $('accOut').classList.toggle('hidden',!!u); $('accOn').classList.toggle('hidden',!u); $('accWho').textContent=u?u.email:'';
+  const isAdmin=!!(u&&u.email&&ADMIN_EMAILS.includes(u.email.toLowerCase()));
+  $('navAdmin').classList.toggle('hidden',!isAdmin);
+  if(!isAdmin&&page==='admin')go('home');
+}
 const inMenu=()=>!started&&!$('menu').classList.contains('hidden');
 function cloudApplied(){
   const c=localStorage.getItem('ls_char'); if(CHARS[c]){ selected=preview=c; if(lobby)lobby.setChar(c); }
