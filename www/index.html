@@ -155,6 +155,8 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <button data-p="vault"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 016 0"/></svg>VAULT</button>
     <button data-p="mp"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0120 0"/><path d="M5 13a10 10 0 0114 0"/><path d="M8.5 16.5a5 5 0 017 0"/><circle cx="12" cy="20" r="1"/></svg>MULTIPLAYER</button>
     <button data-p="acc"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c1-2 5-2 6 0M15 10h3M15 14h3"/></svg>ACCOUNT</button>
+    <button data-p="events"><svg viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 012-2h9l5 5v11a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></svg>EVENTS</button>
+    <button data-p="admin"><svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>ADMIN</button>
     <button data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>SETTINGS</button>
   </div>
 
@@ -200,6 +202,26 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       <button class="pbtn alt sm" id="accExit">تسجيل خروج</button>
     </div>
     <div class="sub" id="accMsg" style="margin-top:8px"></div>
+  </div>
+  <div class="panel glass" id="pg-events">
+    <h3>EVENTS · الأحداث</h3>
+    <div class="lc" id="eventsList"></div>
+    <button class="pbtn alt sm" id="eventsClear" style="margin-top:10px">مسح الكل</button>
+  </div>
+  <div class="panel glass" id="pg-admin">
+    <h3>ADMIN · إدارة</h3>
+    <div class="lc sub" style="text-align:right;line-height:1.9">
+      <div>👤 الاسم: <b id="adName">-</b></div>
+      <div>⭐ المستوى: <b id="adLvl">-</b></div>
+      <div>💰 العملات: <b id="adCoins">-</b></div>
+      <div>💀 القتلى: <b id="adKills">-</b></div>
+      <div>✅ المهام المكتملة: <b id="adMsn">-</b></div>
+    </div>
+    <div id="adminRoom" class="hidden" style="margin-top:14px">
+      <h4>اللاعبون المتصلين بغرفتك</h4>
+      <div id="adminPlayers" class="lc"></div>
+    </div>
+    <button class="pbtn alt sm" id="adReset" style="margin-top:14px">إعادة ضبط تقدمي</button>
   </div>
   <div class="panel glass" id="pg-set">
     <h3>SETTINGS · الإعدادات</h3>
@@ -280,6 +302,46 @@ const readSave=()=>{ try{ return JSON.parse(localStorage.ls_save||'null')||{}; }
 const getCoins=()=>+localStorage.ls_coins||0;
 const addCoins=n=>{ try{ localStorage.ls_coins=getCoins()+n; }catch{} };
 const getLevel=()=>{ const s=readSave(); return 1+Math.floor(((s.kills||0)*10+(s.msn||0)*100)/200); };
+/* ---- سجل الأحداث ---- */
+const readEvents=()=>{ try{ return JSON.parse(localStorage.ls_events||'[]'); }catch{ return []; } };
+function logEvent(m){
+  try{
+    const list=readEvents(); list.unshift({t:Date.now(),m});
+    if(list.length>60)list.length=60;
+    localStorage.ls_events=JSON.stringify(list);
+    if(typeof page!=='undefined'&&page==='events')renderEvents();
+  }catch{}
+}
+function timeAgo(t){
+  const s=Math.max(0,Math.floor((Date.now()-t)/1000));
+  if(s<60)return 'الآن'; const m=Math.floor(s/60); if(m<60)return 'قبل '+m+' د';
+  const h=Math.floor(m/60); if(h<24)return 'قبل '+h+' س'; return 'قبل '+Math.floor(h/24)+' يوم';
+}
+function renderEvents(){
+  const list=readEvents(), w=$('eventsList'); w.innerHTML='';
+  if(!list.length){ w.innerHTML='<div class="empty">ما في أحداث لسه — العب شوية!</div>'; return; }
+  for(const e of list){ const d=document.createElement('div'); d.className='it'; d.innerHTML='<b style="font-size:13px">'+e.m+'</b><small>'+timeAgo(e.t)+'</small>'; w.appendChild(d); }
+}
+$('eventsClear').onclick=()=>{ localStorage.ls_events='[]'; renderEvents(); };
+/* ---- ملف الإدارة ---- */
+function renderAdmin(){
+  const s=readSave();
+  $('adName').textContent=localStorage.getItem('ls_name')||'لاعب';
+  $('adLvl').textContent=getLevel(); $('adCoins').textContent=getCoins();
+  $('adKills').textContent=s.kills||0; $('adMsn').textContent=s.msn||0;
+  const hosting=typeof lastRoomCfg!=='undefined'&&lastRoomCfg&&lastRoomCfg.mode!=='nearby-client'&&!$('roomWait').classList.contains('hidden');
+  $('adminRoom').classList.toggle('hidden',!hosting);
+  if(hosting){
+    const w=$('adminPlayers'); w.innerHTML='';
+    if(!roomPlayers.size){ w.innerHTML='<div class="empty">محدش انضم لسه</div>'; }
+    else roomPlayers.forEach(p=>{ const d=document.createElement('div'); d.className='it'; d.innerHTML='<b>'+(p.name||'لاعب')+'</b><small>'+(p.char==='flow'?'FLOW':'RMOX')+'</small>'; w.appendChild(d); });
+  }
+}
+$('adReset').onclick=()=>{
+  if(!confirm('تمسح كل تقدمك (المستوى والعملات والأسلحة) وتبدأ من جديد — متأكد؟'))return;
+  try{ localStorage.removeItem('ls_save'); localStorage.removeItem('ls_coins'); }catch{}
+  logEvent('تمت إعادة ضبط التقدم من ملف الإدارة'); refreshTop(); renderAdmin();
+};
 const TIPS=['اسحب على الشاشة لتدوير الكاميرا','اجمع الذخيرة من الصناديق وسط المدينة','ساعد زميلك الساقط: اقترب واضغط تفاعل','الليل أخطر — راقب الصحة والدروع','أتمّ المهام لتكسب العملات'];
 function progress(p,t){ $('lbar').style.width=p+'%'; $('lpct').textContent=Math.round(p)+'%'; $('ltip').textContent=TIPS[(Math.random()*TIPS.length)|0]; if(t)$('ltxt').textContent=t; }
 
@@ -341,36 +403,46 @@ $('retry').onclick=()=>start();
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const UPDATE_BASE='https://flowmax57.github.io/Flowgame2/';
-const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','cloud.js','gltf.js','sw.js','lib/three.module.js'];
+const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','cloud.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js'];
+// GitHub Pages/raw ما بيرجعوا ترويسة CORS، فما نقدر نقرأ محتواهم من جوا تطبيق مثبّت.
+// لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
+const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
+const CTYPE=f=>f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.js')?'text/javascript':'application/octet-stream';
+async function ghFile(f){
+  const r=await fetch(GH_API+f+'?ref=main&t='+Date.now(),{cache:'no-store'});
+  if(!r.ok) throw new Error('HTTP_'+r.status);
+  const j=await r.json();
+  if(j.encoding!=='base64'||typeof j.content!=='string') throw new Error('BAD_RESPONSE');
+  const bin=atob(j.content.replace(/\n/g,'')), bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+  return bytes;
+}
 (async()=>{
   try{ const j=await (await fetch('./version.json?'+Date.now(),{cache:'no-store'})).json(); $('ver').textContent='الإصدار '+j.v+(j.bundled?' (مدمجة)':''); }
   catch{ $('ver').textContent='الإصدار: غير معروف'; }
 })();
 $('upd').onclick=async()=>{
   if(!navigator.onLine){ $('ver').textContent='وصّل بالإنترنت أولاً للتحديث.'; return; }
-  if(Net.isNative()){
-    // جوا تطبيق الأندرويد المُركَّب: التحديث الحي عبر Service Worker مو مضمون يشتغل في كل الأجهزة.
-    // الطريقة الموثوقة الوحيدة هنا هي APK جديد — بنعمله وقت ما تحتاج تحديث حقيقي.
-    $('ver').textContent='داخل تطبيق مثبّت: التحديثات تحتاج APK جديد (اطلب تحديث اللعبة وح نجهّزه).';
-    return;
-  }
-  if(!('caches' in window) || !('serviceWorker' in navigator)){ $('ver').textContent='التحديث غير مدعوم في هذا العارض.'; return; }
+  if(!('caches' in window)){ $('ver').textContent='التحديث غير مدعوم في هذا العارض.'; return; }
   $('ver').textContent='جاري تنزيل التحديث…';
+  try{ await navigator.serviceWorker.register('./sw.js').catch(()=>{}); }catch{}
   try{
-    await navigator.serviceWorker.register('./sw.js').catch(()=>{});
     const c=await caches.open('ls-cache-v3');
-    let ok=0;
+    let ok=0, failed=[];
     for(const f of UPDATE_FILES){
-      // no-cors: يعمل حتى لو GitHub Pages ما بيرجع ترويسات CORS — النتيجة تُخزَّن وتُستخدم كملف حتى لو ما نقدر نقرأ محتواها هنا
-      try{ const res=await fetch(UPDATE_BASE+f+'?'+Date.now(),{mode:'no-cors',cache:'no-store'}); await c.put('./'+f,res); ok++; }catch{}
+      try{ const bytes=await ghFile(f); await c.put('./'+f,new Response(bytes,{headers:{'Content-Type':CTYPE(f)}})); ok++; }
+      catch{ failed.push(f); }
     }
     if(!ok) throw new Error('fail');
     const v='محدَّثة_'+new Date().toISOString().slice(0,16).replace('T','_');
     await c.put('./version.json',new Response(JSON.stringify({v,bundled:false}),{headers:{'Content-Type':'application/json'}}));
-    $('ver').textContent='تم تنزيل '+ok+'/'+UPDATE_FILES.length+' ملف — يعاد التشغيل…';
+    logEvent('⬇️ تحديث اللعبة: '+ok+'/'+UPDATE_FILES.length+' ملف');
+    $('ver').textContent=failed.length?('تم تحديث '+ok+'/'+UPDATE_FILES.length+' ملف (بعضها فشل) — يعاد التشغيل…'):'تم التحديث بالكامل — يعاد التشغيل…';
   }catch(e){
-    $('ver').textContent='تعذّر التحديث. تأكد من الإنترنت وحاول مرة أخرى.'; return;
+    $('ver').textContent=Net.isNative()
+      ?'تعذّر التحديث هنا — جرّب لما يكون نتك أقوى، أو اطلب مني أجهّز لك APK جديد.'
+      :'تعذّر التحديث. تأكد من الإنترنت وحاول مرة أخرى.';
+    return;
   }
   setTimeout(()=>location.href=location.pathname+'?u='+Date.now(),700);
 };
@@ -409,7 +481,7 @@ async function start(){
 
 /* ============ اللوبي السينمائي ============ */
 let lobby=null, page='home', preview=selected;
-const MODE={home:'home',chars:'chars',vault:'vault',mp:'home',acc:'home',set:'home'};
+const MODE={home:'home',chars:'chars',vault:'vault',mp:'home',acc:'home',events:'home',admin:'home',set:'home'};
 const SVG_SND=['<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6"/>','<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/>'];
 function refreshTop(){
   $('lvl').textContent=$('hlvl').textContent=getLevel(); $('coins').textContent=getCoins();
@@ -436,9 +508,9 @@ function connectRoom(cfg){
   const t=Net.makeTransport(cfg);
   t.onopen=()=>{ t.send({t:'join',token,name:cfg.name,char:selected}); $('roomInfo').textContent=cfg.label||'متصل'; };
   t.onmessage=m=>{
-    if(m.t==='welcome'){ roomPlayers.clear(); (m.players||[]).forEach(p=>roomPlayers.set(p.id,p)); renderRoomPlayers(); }
-    else if(m.t==='join'){ roomPlayers.set(m.p.id,m.p); renderRoomPlayers(); }
-    else if(m.t==='leave'){ roomPlayers.delete(m.id); renderRoomPlayers(); }
+    if(m.t==='welcome'){ roomPlayers.clear(); (m.players||[]).forEach(p=>roomPlayers.set(p.id,p)); renderRoomPlayers(); logEvent('🔗 دخلت غرفة لعب جماعي'); }
+    else if(m.t==='join'){ roomPlayers.set(m.p.id,m.p); renderRoomPlayers(); logEvent('👋 '+(m.p.name||'لاعب')+' انضم للغرفة'); }
+    else if(m.t==='leave'){ roomPlayers.delete(m.id); renderRoomPlayers(); logEvent('🚪 لاعب غادر الغرفة'); }
     else if(m.t==='full'){ $('roomInfo').textContent='الغرفة ممتلئة (8 لاعبين كحد أقصى).'; }
   };
   const CLOSE_MSG={PERM_DENIED:'لازم توافق على صلاحيات "الأجهزة القريبة" وتشغّل البلوتوث والواي فاي والموقع من إعدادات الهاتف، ثم أعد المحاولة.',NO_PLUGIN:'الاتصال القريب غير متاح هنا — جرّب من تطبيق الأندرويد.'};
@@ -498,11 +570,12 @@ function go(p){
   if(page==='vault'&&p!=='vault'){ vsel=null; if(lobby){ lobby.setWeapon(null); lobby.setChar(selected); } preview=selected; }
   page=p;
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
-  for(const k of ['chars','vault','mp','acc','set']) $('pg-'+k).classList.toggle('on',k===p);
+  for(const k of ['chars','vault','mp','acc','events','admin','set']) $('pg-'+k).classList.toggle('on',k===p);
   if(p!=='set') $('pg-guide').classList.remove('on');
   $('hero').style.display=(p==='home')?'':'none';
   if(lobby)lobby.setMode(MODE[p]);
   if(p==='chars')renderCards(); if(p==='vault')renderVault();
+  if(p==='events')renderEvents(); if(p==='admin')renderAdmin();
   refreshTop();
 }
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
@@ -1071,8 +1144,8 @@ function runGame(THREE){
   function removeRemote(id){const r=remotes.get(id); if(r){scene.remove(r.ch);remotes.delete(id);}}
   function handleMsg(m){
     if(m.t==='welcome'){ myId=m.id; netState='online'; [...remotes.keys()].forEach(removeRemote); m.players.forEach(addRemote); }
-    else if(m.t==='join') addRemote(m.p);
-    else if(m.t==='leave') removeRemote(m.id);
+    else if(m.t==='join'){ addRemote(m.p); logEvent('👋 '+(m.p.name||'لاعب')+' انضم للغرفة'); }
+    else if(m.t==='leave'){ removeRemote(m.id); logEvent('🚪 لاعب غادر الغرفة'); }
     else if(m.t==='full') netState='full';
     else if(m.t==='s'){ const r=remotes.get(m.id); if(r){r.tx=m.x;r.ty=m.y;r.tz=m.z;r.tr=m.r;r.w=m.w;r.hp=m.hp;r.down=!!m.d;r.wp=m.wp;r.v=m.v;} }
     else if(m.t==='e'){ if(!G.isHost())G.onEnemies(m); }
@@ -1277,7 +1350,7 @@ function runGame(THREE){
       const e=enemies.get(id); if(!e)return;
       if(isHost()){
         e.hp-=dmg; e.alert=8;
-        if(e.hp<=0){ killEnemy(e); st.kills++; addCoins(5); msnKill(); }
+        if(e.hp<=0){ killEnemy(e); st.kills++; addCoins(5); msnKill(); logEvent('💀 قتلت عدو (+5 عملات)'); }
       }
     }
     function onEnemies(m){
@@ -1305,7 +1378,7 @@ function runGame(THREE){
     function respawn(){
       player.position.set(-28,0,-15); st.hp=60; st.down=false; notice('عدت للحياة عند القاعدة');
     }
-    function revived(){ if(!st.down)return; st.down=false; st.hp=40; notice('أنقذك زميلك'); }
+    function revived(){ if(!st.down)return; st.down=false; st.hp=40; notice('أنقذك زميلك'); logEvent('🤝 أنقذك زميلك'); }
 
     /* ---------- التصويب وإطلاق النار ---------- */
     const D=new THREE.Vector3(), O=new THREE.Vector3(), HEAD=new THREE.Vector3();
@@ -1452,6 +1525,7 @@ function runGame(THREE){
       const M=MISSIONS[msn.i]; if(!M)return; msn.i++; msn.p=0; const nm=MISSIONS[msn.i];
       const txt='✔ '+M.title+(nm?'\nالمهمة التالية: '+nm.title:'\nأتممت المهام الحالية — المزيد قريباً');
       notice(txt); reward(M.rew); addCoins(50); send({t:'fx',k:'msg',txt,rew:M.rew}); onMsnChange(); save();
+      logEvent('✅ أتممت مهمة: '+M.title+' (+50 عملة)');
     }
     function msnKill(){ const M=MISSIONS[msn.i]; if(M&&M.type==='kill'){ msn.p++; if(msn.p>=M.n)advance(); } }
     function msnUpdate(dt){
@@ -1596,6 +1670,7 @@ function runGame(THREE){
     drv=v; v.speed=0; vy=0; run=false; $('bRun').style.background='';
     player.visible=false; player.position.set(v.g.position.x,0,v.g.position.z); player.rotation.y=v.g.rotation.y;
     camYaw=v.g.rotation.y+Math.PI; $('hud').classList.add('driving'); G.notice('ركبت '+v.name+'\nالعصا لقدّام: بنزين — لورا: رجوع — يمين/شمال: الدركسون');
+    logEvent('🚗 ركبت '+v.name);
   }
   function leaveCar(force){
     const v=drv; if(!v)return;
