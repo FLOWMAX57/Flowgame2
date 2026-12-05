@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(LocalNetPlugin.class); // يجب قبل super.onCreate
+        registerPlugin(GoogleAuthPlugin.class);
         super.onCreate(savedInstanceState);
         goFullscreen();
     }

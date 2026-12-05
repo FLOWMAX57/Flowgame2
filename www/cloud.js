@@ -4,6 +4,7 @@ const KEY = 'AIzaSyDddmkQnGDjzpv4zsruUHc39SxDmZdtCqc';
 const DB = 'https://firestore.googleapis.com/v1/projects/last-signal-ba7da/databases/(default)/documents/players/';
 const ID = 'https://identitytoolkit.googleapis.com/v1/accounts:';
 const TOKEN = 'https://securetoken.googleapis.com/v1/token?key=' + KEY;
+const GOOGLE_CLIENT = '941524643146-8lpkt351rup3pdqao0op00ve1ofo9lhi.apps.googleusercontent.com';
 const ls = localStorage;
 const read = k => { try { return JSON.parse(ls.getItem(k) || 'null'); } catch { return null; } };
 
@@ -11,7 +12,8 @@ const ERR = {
   EMAIL_EXISTS: 'الإيميل ده مسجّل قبل كده — اضغط «دخول»',
   INVALID_LOGIN_CREDENTIALS: 'الإيميل أو كلمة السر غلط', INVALID_PASSWORD: 'الإيميل أو كلمة السر غلط', EMAIL_NOT_FOUND: 'الإيميل أو كلمة السر غلط',
   INVALID_EMAIL: 'اكتب إيميل صحيح', MISSING_PASSWORD: 'اكتب كلمة السر', WEAK_PASSWORD: 'كلمة السر لازم 6 حروف على الأقل',
-  OPERATION_NOT_ALLOWED: 'تسجيل الإيميل ما مفعّل في Firebase', TOO_MANY_ATTEMPTS_TRY_LATER: 'محاولات كتيرة — جرّب بعدين',
+  OPERATION_NOT_ALLOWED: 'طريقة الدخول دي ما مفعّلة في Firebase',
+  GOOGLE_12501: 'لغيت الدخول بي قوقل', GOOGLE_7: 'ما في إنترنت', GOOGLE_10: 'إعداد قوقل ناقص: تأكد من بصمة SHA-1 في Firebase', NEED_CONFIRM: 'الإيميل ده مسجّل بكلمة سر — ادخل بالإيميل', TOO_MANY_ATTEMPTS_TRY_LATER: 'محاولات كتيرة — جرّب بعدين',
   DENIED: 'قاعدة البيانات رافضة الحفظ — راجع قواعد Firestore', NO_DB: 'قاعدة Firestore لسه ما اتعملت في المشروع', OFFLINE: 'ما في إنترنت — تقدمك محفوظ في الجهاز'
 };
 export const errText = e => ERR[e && e.message] || ('حصل خطأ: ' + ((e && e.message) || 'غير معروف'));
@@ -33,6 +35,21 @@ const toAuth = (uid, email, idToken, refresh, secs) => ({ uid, email, idToken, r
 
 export async function signIn(email, password, isNew) {
   const j = await post(ID + (isNew ? 'signUp' : 'signInWithPassword') + '?key=' + KEY, { email, password, returnSecureToken: true });
+  setAuth(toAuth(j.localId, j.email, j.idToken, j.refreshToken, +j.expiresIn));
+}
+const googlePlugin = () => {
+  const c = window.Capacitor;
+  if (!c || !c.isNativePlatform || !c.isNativePlatform()) return null;
+  return (c.Plugins && c.Plugins.GoogleAuth) || (c.registerPlugin && c.registerPlugin('GoogleAuth')) || null;
+};
+export const hasGoogle = () => !!googlePlugin();     // زر قوقل يظهر داخل تطبيق الأندرويد بس
+export async function signInGoogle() {
+  const g = await googlePlugin().signIn({ clientId: GOOGLE_CLIENT });
+  const j = await post(ID + 'signInWithIdp?key=' + KEY, {
+    postBody: 'id_token=' + encodeURIComponent(g.idToken) + '&providerId=google.com',
+    requestUri: 'http://localhost', returnSecureToken: true, returnIdpCredential: true
+  });
+  if (j.needConfirmation) throw new Error('NEED_CONFIRM');
   setAuth(toAuth(j.localId, j.email, j.idToken, j.refreshToken, +j.expiresIn));
 }
 export const resetPassword = email => post(ID + 'sendOobCode?key=' + KEY, { requestType: 'PASSWORD_RESET', email });

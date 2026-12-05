@@ -190,6 +190,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div class="panel glass" id="pg-acc">
     <h3>ACCOUNT · حسابي</h3>
     <div id="accOut">
+      <button class="pbtn hidden" id="accGoogle" style="background:#fff;color:#222;border-color:#ddd">الدخول بي Google</button>
       <label>الإيميل</label><input id="accEmail" type="email" autocomplete="username" maxlength="80">
       <label>كلمة السر (6 حروف أو أكتر)</label><input id="accPass" type="password" autocomplete="current-password" maxlength="60">
       <button class="pbtn" id="accIn">دخول</button>
@@ -623,6 +624,12 @@ async function accLogin(isNew){
   try{ await Cloud.signIn(email,pass,isNew); $('accPass').value=''; accUI(); await cloudSync(); }catch(e){ accMsg(Cloud.errText(e)); }
   $('accIn').disabled=$('accNew').disabled=false;
 }
+$('accGoogle').classList.toggle('hidden',!Cloud.hasGoogle());
+$('accGoogle').onclick=async()=>{
+  $('accGoogle').disabled=true; accMsg('لحظة…');
+  try{ await Cloud.signInGoogle(); accUI(); await cloudSync(); }catch(e){ accMsg(Cloud.errText(e)); }
+  $('accGoogle').disabled=false;
+};
 $('accIn').onclick=()=>accLogin(false);
 $('accNew').onclick=()=>accLogin(true);
 $('accReset').onclick=async()=>{ const email=$('accEmail').value.trim(); if(!email){ accMsg('اكتب إيميلك فوق أول'); return; }
