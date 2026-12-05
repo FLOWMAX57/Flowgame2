@@ -73,16 +73,26 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .chip{display:flex;align-items:center;gap:6px;padding:6px 12px;font-size:13px;font-weight:700;white-space:nowrap}
 .chip b{color:#ff4a4a}
 .chip input{background:transparent;border:0;border-bottom:1px solid #ffffff44;border-radius:0;padding:2px 4px;width:96px;font-size:14px;direction:rtl;text-align:right;color:#fff}
+.idcard{display:flex;align-items:center;gap:10px;padding:7px 14px 7px 8px}
+.avatar{width:46px;height:46px;border-radius:50%;flex:none;background:linear-gradient(135deg,#e0262e,#6d0b10);border:2px solid #ffcf4a;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 0 12px #00000088}
+.idcol{display:flex;flex-direction:column;gap:3px}
+.idcol .xpbar{width:112px;height:5px;border-radius:4px;background:#ffffff22;overflow:hidden}
+.idcol .xpbar i{display:block;height:100%;background:linear-gradient(90deg,#ffcf4a,#ff8a1c);width:0%}
 .dot{width:8px;height:8px;border-radius:50%;background:#3ddc84;box-shadow:0 0 8px #3ddc84}
 .dot.off{background:#e8a33a;box-shadow:0 0 8px #e8a33a}
 .ib{width:40px;height:40px;padding:0!important;display:flex;align-items:center;justify-content:center;background:rgba(14,16,22,.58)!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:12px!important}
 .ib svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ib:active,.nav button:active,.pbtn:active{transform:scale(.95)}
-.nav{position:absolute;left:12px;top:calc(62px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;padding:6px}
-.nav button{display:flex;align-items:center;gap:8px;background:transparent;border:1px solid transparent;border-radius:10px;padding:8px 12px;font-size:12px;letter-spacing:1px;color:#b9bfcc;text-align:left;direction:ltr;transition:.2s}
-.nav button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.nav button:hover{color:#fff;background:#ffffff12}
-.nav button.on{color:#fff;background:linear-gradient(90deg,#b3121a,#6d0b10);border-color:#ff4a4a66;box-shadow:0 0 14px #c8161d66}
+.nav{position:absolute;left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;padding:8px 6px}
+.nav button{display:flex;flex-direction:column;align-items:center;gap:3px;background:#ffffff0a;border:1px solid #ffffff14;border-radius:12px;padding:8px 6px;font-size:9px;letter-spacing:.5px;color:#b9bfcc;text-align:center;direction:ltr;transition:.2s;width:56px}
+.nav button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.nav button:hover{color:#fff;background:#ffffff1c}
+.nav button.on{color:#fff;background:linear-gradient(180deg,#d8222a,#8d0f15);border-color:#ff6a6a88;box-shadow:0 0 14px #c8161d66}
+.qcards{position:absolute;right:12px;top:calc(62px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;width:min(190px,30vw)}
+.qcard{padding:10px 12px;text-align:right;cursor:pointer;transition:.2s}
+.qcard:hover{background:#ffffff14}
+.qcard .t{font-size:12px;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.qcard .d{font-size:11px;color:#9aa1b2;margin-top:3px}
 .panel{position:absolute;right:12px;top:calc(62px + env(safe-area-inset-top));bottom:12px;width:min(340px,40vw);padding:12px;overflow-y:auto;touch-action:pan-y;display:none}
 .panel.on{display:block;animation:fi .3s}
 @keyframes fi{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
@@ -121,7 +131,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .hinfo .l{font-size:12px;color:#c7cdda;margin-top:2px}
 .hinfo .l b{color:#ff4a4a}
 .hinfo button{margin-top:8px;font-size:12px;padding:6px 12px;background:#ffffff14;border:1px solid #ffffff22;border-radius:10px}
-#play{width:min(300px,34vw);padding:16px 10px;font-size:26px;font-weight:900;letter-spacing:8px;background:linear-gradient(180deg,#e0262e,#8a0e14);border:1px solid #ff7a7a88;border-radius:14px;box-shadow:0 0 28px #d0141c88,inset 0 1px 0 #ffffff44;transition:.2s;animation:pl 2.4s infinite}
+#play{width:min(300px,34vw);padding:16px 10px;font-size:19px;font-weight:900;letter-spacing:1px;background:linear-gradient(180deg,#e0262e,#8a0e14);border:1px solid #ff7a7a88;border-radius:14px;box-shadow:0 0 28px #d0141c88,inset 0 1px 0 #ffffff44;transition:.2s;animation:pl 2.4s infinite}
 @keyframes pl{50%{box-shadow:0 0 44px #ff2a33cc,inset 0 1px 0 #ffffff44}}
 #rot{position:fixed;inset:0;z-index:30;background:#05060a;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:18px;font-weight:700;text-align:center}
 #rot i{font-size:56px;animation:rt 2s infinite;font-style:normal}
@@ -141,7 +151,13 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div class="vig"></div>
   <div class="tb">
     <div class="grp">
-      <div class="glass chip"><span>👤</span><input id="pname" placeholder="اسمك" maxlength="12"><span>LV <b id="lvl">1</b></span></div>
+      <div class="glass idcard">
+        <div class="avatar">👤</div>
+        <div class="idcol">
+          <span class="chip" style="padding:0;background:none"><input id="pname" placeholder="اسمك" maxlength="12" style="width:84px"><span style="color:#ffcf4a">LV <b id="lvl">1</b></span></span>
+          <div class="xpbar"><i id="xpbar"></i></div>
+        </div>
+      </div>
       <div class="glass chip"><span style="color:#ffcf4a">⬤</span><b id="coins" style="color:#ffcf4a">0</b></div>
     </div>
     <div class="grp">
@@ -150,15 +166,25 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       <button class="ib" id="bSet" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
     </div>
   </div>
+  <div class="qcards">
+    <div class="glass qcard" id="qcMp">
+      <div class="t">🎮 لعب جماعي <span id="qcMpState" style="color:#3ddc84;font-size:10px"></span></div>
+      <div class="d">أنشئ غرفة أو انضم لأصحابك أوف لاين</div>
+    </div>
+    <div class="glass qcard" id="qcEv">
+      <div class="t">📜 آخر حدث <span style="color:#9aa1b2">›</span></div>
+      <div class="d" id="qcEvTxt">ما في أحداث لسه</div>
+    </div>
+  </div>
   <div class="nav glass" id="nav">
     <button data-p="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>HOME</button>
-    <button data-p="chars"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>CHARACTERS</button>
+    <button data-p="chars"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>CHARS</button>
     <button data-p="vault"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 016 0"/></svg>VAULT</button>
-    <button data-p="mp"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0120 0"/><path d="M5 13a10 10 0 0114 0"/><path d="M8.5 16.5a5 5 0 017 0"/><circle cx="12" cy="20" r="1"/></svg>MULTIPLAYER</button>
-    <button data-p="acc"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c1-2 5-2 6 0M15 10h3M15 14h3"/></svg>ACCOUNT</button>
+    <button data-p="mp"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0120 0"/><path d="M5 13a10 10 0 0114 0"/><path d="M8.5 16.5a5 5 0 017 0"/><circle cx="12" cy="20" r="1"/></svg>SQUAD</button>
+    <button data-p="acc"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c1-2 5-2 6 0M15 10h3M15 14h3"/></svg>ACC</button>
     <button data-p="events"><svg viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 012-2h9l5 5v11a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></svg>EVENTS</button>
     <button data-p="admin" id="navAdmin" class="hidden"><svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>ADMIN</button>
-    <button data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>SETTINGS</button>
+    <button data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>SET</button>
   </div>
 
   <div class="panel glass" id="pg-chars">
@@ -253,8 +279,8 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   </div>
 
   <div class="hero" id="hero">
-    <div class="glass hinfo"><div class="n" id="hname">RMOX</div><div class="l" id="hrole"></div><div class="l">LV <b id="hlvl">1</b></div><button id="toChars">تبديل الشخصية</button></div>
-    <button id="play">PLAY</button>
+    <div class="glass hinfo"><div class="n" id="hname">RMOX</div><div class="l" id="hrole"></div><div class="l">📍 قاعدة الناجين — LV <b id="hlvl">1</b></div><button id="toChars">تبديل الشخصية</button></div>
+    <button id="play">▶ ابدأ اللعب</button>
   </div>
 </div>
 <div id="rot"><i>📱</i>دوّر الهاتف أفقياً للعب</div>
@@ -490,7 +516,11 @@ function refreshTop(){
   $('lvl').textContent=$('hlvl').textContent=getLevel(); $('coins').textContent=getCoins();
   const c=CHARS[selected]; $('hname').textContent=c.name; $('hrole').textContent=c.ar+' — '+c.role;
   $('bSnd').firstElementChild.innerHTML=SVG_SND[SET.mute?1:0];
+  const s=readSave(); $('xpbar').style.width=((((s.kills||0)*10+(s.msn||0)*100)%200)/200*100)+'%';
+  const ev=readEvents(); $('qcEvTxt').textContent=ev.length?ev[0].m:'ما في أحداث لسه';
+  $('qcMpState').textContent=(typeof lastRoomCfg!=='undefined'&&lastRoomCfg&&!$('roomWait').classList.contains('hidden'))?'● متصل':'';
 }
+$('qcMp').onclick=()=>go('mp'); $('qcEv').onclick=()=>go('events');
 function conn(){
   const on=navigator.onLine!==false, nat=Net.isNative();
   $('cdot').className='dot'+(on||nat?'':' off');
@@ -524,12 +554,12 @@ function connectRoom(cfg){
   };
   $('roomInfo').textContent='جاري الاتصال…';
   t.start();
-  $('roomWait').classList.remove('hidden'); renderRoomPlayers();
+  $('roomWait').classList.remove('hidden'); renderRoomPlayers(); refreshTop();
 }
 $('goPlay').onclick=()=>{ $('play').click(); };
 $('leaveRoom').onclick=()=>{
   try{ if(net&&net._tr&&net._tr.close) net._tr.close(); }catch{}
-  net=null; roomPlayers.clear(); $('roomWait').classList.add('hidden'); $('roomInfo').textContent='';
+  net=null; roomPlayers.clear(); $('roomWait').classList.add('hidden'); $('roomInfo').textContent=''; refreshTop();
 };
 function renderCards(){
   const box=$('cards'); box.innerHTML='';
