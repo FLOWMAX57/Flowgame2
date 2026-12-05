@@ -289,7 +289,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 
 <script type="module">
 import * as Net from './net.js';
-import {CHARS,buildCharacter} from './chars.js';
+import {CHARS,buildCharacter,animateCharacter,setWeapon} from './chars.js';
 import {loadModel} from './gltf.js';
 import {Music} from './music.js';
 import {createLobby} from './lobby.js';
@@ -1082,61 +1082,8 @@ function runGame(THREE){
 
   /* ---------- الشخصية ---------- */
   progress(90,'تجهيز الشخصيات…');
-  function emblem(text,crown){
-    const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d');
-    x.fillStyle=crown; x.beginPath();
-    x.moveTo(78,120);x.lineTo(90,70);x.lineTo(112,100);x.lineTo(128,60);x.lineTo(144,100);x.lineTo(166,70);x.lineTo(178,120);x.closePath();x.fill();
-    x.fillStyle='#fff'; x.font='italic 900 56px Impact,Arial'; x.textAlign='center'; x.fillText(text,128,185);
-    const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
-  }
-  function scarfTex(){return ctex(64,(x)=>{x.fillStyle='#fff';x.fillRect(0,0,64,64);x.fillStyle='#111';for(let i=0;i<8;i++)for(let j=0;j<8;j++)if((i+j)%2===0)x.fillRect(i*8,j*8,8,8);});}
-  function makeCharacter(cfg){
-    const root=new THREE.Group(); root.rotation.order='YXZ';
-    const M=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
-    const add=(geo,mat,parent,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;};
-    const skin=M(cfg.skin,.55), jacket=M(cfg.jacket,.85), pants=M(cfg.pants,.9);
-    const legs=[];
-    for(const s of[-1,1]){
-      const leg=new THREE.Group(); leg.position.set(s*.14,.95,0); root.add(leg);
-      add(new THREE.CapsuleGeometry(.11,.65,4,8),pants,leg,0,-.42,0);
-      add(new THREE.BoxGeometry(.22,.14,.36),M(cfg.shoeA,.5),leg,0,-.9,.06);
-      add(new THREE.BoxGeometry(.23,.06,.2),M(cfg.shoeB,.5),leg,0,-.86,.14);
-      add(new THREE.BoxGeometry(.2,.24,.14),pants,leg,s*.1,-.45,.04);
-      legs.push(leg);
-    }
-    const torso=new THREE.Group(); torso.position.y=1.05; root.add(torso);
-    add(new THREE.BoxGeometry(.5,.62,.28),jacket,torso,0,.33,0);
-    add(new THREE.PlaneGeometry(.2,.5),M(cfg.tee,.9),torso,0,.33,.145);
-    add(new THREE.PlaneGeometry(.2,.2),new THREE.MeshBasicMaterial({map:emblem(cfg.text,cfg.crown),transparent:true}),torso,0,.38,.15);
-    add(new THREE.BoxGeometry(.54,.08,.3),M(0x1a1a1a,.5),torso,0,0,0);
-    add(new THREE.CylinderGeometry(.06,.07,.1,8),skin,torso,0,.7,0);
-    const head=add(new THREE.SphereGeometry(.15,16,14),skin,torso,0,.88,0); head.scale.set(.9,1.1,1);
-    const hair=M(0x0b0b10,1);
-    for(let i=0;i<22;i++){const a=rnd()*6.283,e=rnd()*1.1;add(new THREE.SphereGeometry(.07,6,6),hair,torso,Math.cos(a)*Math.sin(e)*.13,.95+Math.cos(e)*.12,Math.sin(a)*Math.sin(e)*.13);}
-    if(cfg.scarf){const sm=new THREE.MeshStandardMaterial({map:scarfTex(),roughness:1});
-      add(new THREE.TorusGeometry(.14,.06,8,16),sm,torso,0,.68,.02).rotation.x=Math.PI/2; add(new THREE.BoxGeometry(.2,.2,.06),sm,torso,0,.55,.15);}
-    const arms=[];
-    for(const s of[-1,1]){
-      const arm=new THREE.Group(); arm.position.set(s*.34,.6,0); torso.add(arm);
-      add(new THREE.CapsuleGeometry(.075,.42,4,8),jacket,arm,0,-.25,0);
-      add(new THREE.SphereGeometry(.075,8,8),M(0x111111,.6),arm,0,-.55,0);
-      add(new THREE.BoxGeometry(.1,.04,.1),M(0x222222,.3),arm,0,-.45,0);
-      arms.push(arm);
-    }
-    if(cfg.backpack){
-      add(new THREE.BoxGeometry(.4,.5,.2),M(0x3a3a34,.95),torso,0,.3,-.24);
-      add(new THREE.PlaneGeometry(.22,.22),new THREE.MeshBasicMaterial({map:emblem(cfg.text,cfg.crown),transparent:true}),torso,0,.32,-.345).rotation.y=Math.PI;
-    } else add(new THREE.BoxGeometry(.5,.05,.3),M(0x111111,.7),torso,0,.52,-.02);
-    root.userData={legs,arms}; root.scale.setScalar(1.05);
-    return root;
-  }
-  function animate(ch,walkT,amp){
-    const {legs,arms}=ch.userData, sw=Math.sin(walkT)*amp;
-    legs[0].rotation.x=sw; legs[1].rotation.x=-sw;
-    if(ch.userData.zombie){ arms[0].rotation.x=arms[1].rotation.x=-1.3+Math.sin(walkT*.7)*.12; }
-    else if(ch.userData.armed){ arms[1].rotation.x=-1.3; arms[0].rotation.x=-1.1; }
-    else { arms[0].rotation.x=-sw*.8; arms[1].rotation.x=sw*.8; }
-  }
+  const makeCharacter=cfg=>buildCharacter(THREE,cfg);
+  const animate=animateCharacter;
   function label(text){
     const c=document.createElement('canvas'); c.width=256; c.height=64; const x=c.getContext('2d');
     x.font='bold 30px system-ui,Tahoma'; x.textAlign='center'; x.lineWidth=6; x.strokeStyle='#000'; x.strokeText(text,128,42); x.fillStyle='#fff'; x.fillText(text,128,42);
@@ -1290,33 +1237,29 @@ function runGame(THREE){
     const flash=new THREE.PointLight(0xffd9a0,0,14,2); scene.add(flash); let flashT=0;
 
     /* ---------- السلاح في اليد ---------- */
-    const gunMat=new THREE.MeshStandardMaterial({color:0x1d2024,roughness:.5,metalness:.6});
-    const knifeMat=new THREE.MeshStandardMaterial({color:0xb9bec4,roughness:.3,metalness:.9});
-    function setHeld(ch,key){
-      const arm=ch.userData.arms[1]; if(ch.userData.gun){ arm.remove(ch.userData.gun); }
-      const w=WEAPONS[key]||WEAPONS.pistol, w1=key==='knife'?.03:.07;
-      const g=new THREE.Mesh(new THREE.BoxGeometry(w1,w.len,key==='knife'?.05:.09),key==='knife'?knifeMat:gunMat);
-      g.position.set(0,-.5-w.len/2+.08,0); g.castShadow=true; arm.add(g); ch.userData.gun=g; ch.userData.armed=true;
-    }
+    const setHeld=(ch,key)=>setWeapon(ch,WEAPONS[key]?key:'pistol');
     setHeld(player,st.cur);
 
     /* ---------- الأعداء ---------- */
     const ETYPE={walker:{hp:60,sp:2.0,dmg:8,s:1},runner:{hp:40,sp:4.6,dmg:6,s:.95},brute:{hp:220,sp:1.7,dmg:20,s:1.35}};
     const CODE={w:'walker',r:'runner',b:'brute'}, RCODE={walker:'w',runner:'r',brute:'b'};
-    const zg={body:new THREE.BoxGeometry(.5,.62,.28),head:new THREE.SphereGeometry(.15,10,8),limb:new THREE.CapsuleGeometry(.08,.5,3,6),leg:new THREE.CapsuleGeometry(.11,.65,3,6)};
+    const zg={body:new THREE.BoxGeometry(.5,.62,.28),head:new THREE.SphereGeometry(.15,10,8),upper:new THREE.CapsuleGeometry(.08,.22,3,6),fore:new THREE.CapsuleGeometry(.065,.24,3,6),thigh:new THREE.CapsuleGeometry(.11,.28,3,6),shin:new THREE.CapsuleGeometry(.09,.3,3,6),foot:new THREE.BoxGeometry(.18,.1,.3),eye:new THREE.SphereGeometry(.022,6,4)};
+    const zeye=new THREE.MeshBasicMaterial({color:0xd8e04a});
     const zm={};
     function zmat(type){ if(!zm[type]){ const c={walker:[0x7a8a64,0x4a4538],runner:[0x8c7b62,0x3b3b42],brute:[0x6c7a58,0x2e2927]}[type];
       zm[type]={skin:new THREE.MeshStandardMaterial({color:c[0],roughness:.9}),cloth:new THREE.MeshStandardMaterial({color:c[1],roughness:1}),blood:new THREE.MeshStandardMaterial({color:0x5a0e0e,roughness:.8})}; } return zm[type]; }
     function makeZombie(type){
       const m=zmat(type), s=ETYPE[type].s, root=new THREE.Group(); root.rotation.order='YXZ';
       const add=(g,mat,p,x,y,z)=>{ const o=new THREE.Mesh(g,mat); o.position.set(x,y,z); o.castShadow=true; p.add(o); return o; };
-      const legs=[]; for(const sd of[-1,1]){ const l=new THREE.Group(); l.position.set(sd*.14,.95,0); root.add(l); add(zg.leg,m.cloth,l,0,-.42,0); legs.push(l); }
-      const torso=new THREE.Group(); torso.position.y=1.05; root.add(torso);
+      const joint=(p,x,y,z)=>{ const j=new THREE.Group(); j.position.set(x,y,z); p.add(j); return j; };
+      const legs=[],knees=[],feet=[]; for(const sd of[-1,1]){ const l=joint(root,sd*.14,.95,0); add(zg.thigh,m.cloth,l,0,-.22,0); const k=joint(l,0,-.45,0); add(zg.shin,m.cloth,k,0,-.21,0); const f=joint(k,0,-.45,0); add(zg.foot,m.cloth,f,0,-.035,.06); legs.push(l); knees.push(k); feet.push(f); }
+      const torso=joint(root,0,1.05,0);
       add(zg.body,m.cloth,torso,0,.33,0);
       add(zg.body,m.blood,torso,.1,.25,.1).scale.set(.35,.3,.3);
       add(zg.head,m.skin,torso,0,.88,.03).scale.set(.9,1.1,1);
-      const arms=[]; for(const sd of[-1,1]){ const a=new THREE.Group(); a.position.set(sd*.34,.6,0); torso.add(a); add(zg.limb,m.skin,a,0,-.25,0); arms.push(a); }
-      root.userData={legs,arms,zombie:true}; root.scale.setScalar(1.05*s); return root;
+      for(const sd of[-1,1])add(zg.eye,zeye,torso,sd*.05,.9,.17).castShadow=false;
+      const arms=[],elbows=[]; for(const sd of[-1,1]){ const a=joint(torso,sd*.33,.56,0); add(zg.upper,m.cloth,a,0,-.15,0); const e=joint(a,0,-.3,0); add(zg.fore,m.skin,e,0,-.17,0); arms.push(a); elbows.push(e); }
+      root.userData={legs,knees,feet,arms,elbows,torso,zombie:true}; root.scale.setScalar(1.05*s); return root;
     }
     const enemies=new Map(); let eid=0, spawnT=2;
     function spawnEnemy(id,type,x,z,hp){
@@ -1403,7 +1346,7 @@ function runGame(THREE){
     function fire(){
       const w=WEAPONS[st.cur];
       if(w.melee){
-        st.cool=w.rate; sfx('swing'); let best=null,bd=w.range;
+        st.cool=w.rate; player.userData.swing=1; sfx('swing'); let best=null,bd=w.range;
         enemies.forEach(e=>{
           const dx=e.mesh.position.x-player.position.x, dz=e.mesh.position.z-player.position.z, d=Math.hypot(dx,dz);
           if(d<bd&&player.position.y<1.5){ let da=Math.atan2(dx,dz)-player.rotation.y; da=Math.atan2(Math.sin(da),Math.cos(da)); if(Math.abs(da)<1.0){best=e;bd=d;} }
@@ -1429,7 +1372,7 @@ function runGame(THREE){
       });
       const end=O.clone().addScaledVector(D,bestT);
       const muzzle=new THREE.Vector3(player.position.x+Math.sin(player.rotation.y)*.7,player.position.y+1.35,player.position.z+Math.cos(player.rotation.y)*.7);
-      tracer(muzzle,end); sfx(w.snd,1);
+      player.userData.kick=1; tracer(muzzle,end); sfx(w.snd,1);
       flash.position.copy(muzzle); flash.intensity=18; flashT=.05;
       if(bestE){
         const dmg=w.dmg*(head?2:1); puff(end,'red',5); sfx('hit',.7); st.hm=1;
@@ -1608,7 +1551,7 @@ function runGame(THREE){
       tryFire(dt); interactUpdate(dt);
       if(st.down){ st.downT+=dt; if(st.downT>=(remotes.size?30:5))respawn(); }
       player.rotation.x+=((st.down?-1.45:0)-player.rotation.x)*Math.min(1,dt*8);
-      const ty=(st.crouch?.82:1)*1.05; player.scale.y+=(ty-player.scale.y)*Math.min(1,dt*10);
+      player.userData.crouch=st.crouch&&!st.down; player.userData.aim=st.aim; player.userData.reloading=st.reload>0;
       const host=isHost();
       if(host){ hostSim(dt); msnUpdate(dt); hostT+=dt; if(hostT>=.1){ hostT=0; if(net)hostBroadcast(); } }
       enemies.forEach(e=>{
@@ -1766,6 +1709,7 @@ function runGame(THREE){
       if(grounded){ p.y=gy; vy=0; if(jumpReq&&!G.isDown())vy=6; }
       jumpReq=false;
       if(vy!==0||p.y>gy){ vy-=18*dt; p.y+=vy*dt; gy=groundAt(p.x,p.z,Math.max(p.y,p.y-vy*dt)); if(p.y<=gy&&vy<0){p.y=gy;vy=0;} }
+      player.userData.inAir=p.y-gy>.12;
       animate(player,walkT,moveAmp);
     }
     {
