@@ -99,7 +99,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .ib{width:40px;height:40px;padding:0!important;display:flex;align-items:center;justify-content:center;background:rgba(14,16,22,.58)!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:12px!important}
 .ib svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ib:active,.nav button:active,.pbtn:active{transform:scale(.95)}
-.nav{position:absolute;left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;padding:8px 6px}
+.nav{position:absolute;left:12px;top:calc(72px + env(safe-area-inset-top));display:grid;grid-template-columns:repeat(2,56px);gap:6px;padding:6px}
 .nav button{display:flex;flex-direction:column;align-items:center;gap:3px;background:#ffffff0a;border:1px solid #ffffff14;border-radius:12px;padding:8px 6px;font-size:9px;letter-spacing:.5px;color:#b9bfcc;text-align:center;direction:ltr;transition:.2s;width:56px}
 .nav button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .nav button:hover{color:#fff;background:#ffffff1c}
@@ -160,7 +160,8 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #rot i{font-size:56px;animation:rt 2s infinite;font-style:normal}
 @keyframes rt{50%{transform:rotate(-90deg)}}
 @media (orientation:portrait){#rot{display:flex}#rot.hidden{display:none}}
-@media (max-height:420px){.nav button{padding:6px 10px}.nav{gap:2px;top:calc(56px + env(safe-area-inset-top))}.panel{top:calc(56px + env(safe-area-inset-top))}#play{padding:11px 8px;font-size:21px}.hinfo .n{font-size:19px}}
+@media (max-height:420px){.nav button{padding:4px 2px;font-size:8.5px;gap:2px}.nav button svg{width:17px;height:17px}.nav{gap:4px;padding:5px;top:calc(72px + env(safe-area-inset-top))}.panel{top:calc(56px + env(safe-area-inset-top))}#play{padding:11px 8px;font-size:21px}.hinfo .n{font-size:19px}}
+@media (max-height:360px){.nav{gap:3px;padding:4px}.nav button{padding:2px;font-size:7.5px;gap:1px}.nav button svg{width:14px;height:14px}}
 #loading{background:radial-gradient(ellipse at 50% 30%,#2a0d10 0%,#05060a 75%)}
 #loading h2{margin:0;font-size:clamp(22px,4vw,38px);letter-spacing:6px}#loading h2 span{color:#e02b2b}
 #lpct{font-size:13px;color:#9aa3b5;direction:ltr}
