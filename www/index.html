@@ -188,6 +188,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <button data-p="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>HOME</button>
     <button data-p="chars"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>CHARS</button>
     <button data-p="vault"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 016 0"/></svg>VAULT</button>
+    <button data-p="shop"><svg viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9h16v10a1 1 0 01-1 1H5a1 1 0 01-1-1z"/><path d="M9 13a3 3 0 006 0"/></svg>SHOP</button>
     <button data-p="mp"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0120 0"/><path d="M5 13a10 10 0 0114 0"/><path d="M8.5 16.5a5 5 0 017 0"/><circle cx="12" cy="20" r="1"/></svg>SQUAD</button>
     <button data-p="acc"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c1-2 5-2 6 0M15 10h3M15 14h3"/></svg>ACC</button>
     <button data-p="events"><svg viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 012-2h9l5 5v11a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></svg>EVENTS</button>
@@ -204,6 +205,11 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div class="panel glass" id="pg-vault">
     <h3>VAULT · الخزنة<button class="pclose">✕</button></h3>
     <div id="vaultBody"></div>
+  </div>
+  <div class="panel glass" id="pg-shop">
+    <h3>SHOP · المتجر<button class="pclose">✕</button></h3>
+    <div class="sub" id="shopMsg">قطع خاصة ينشرها المطوّر بين فترة وأخرى</div>
+    <div id="shopBody" class="lc"></div>
   </div>
   <div class="panel glass" id="pg-mp">
     <h3>MULTIPLAYER · لعب جماعي<button class="pclose">✕</button></h3>
@@ -239,6 +245,13 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       <button class="pbtn alt sm" id="accExit">تسجيل خروج</button>
     </div>
     <div class="sub" id="accMsg" style="margin-top:8px"></div>
+    <div style="margin-top:14px;border-top:1px solid #ffffff14;padding-top:10px">
+      <div class="sub">رقم معرّفك (ID) — أعطيه للإدارة لو محتاج شحن عملات</div>
+      <div class="row" style="margin-top:6px;align-items:center">
+        <b id="myId" style="font-size:18px;letter-spacing:2px;direction:ltr">...</b>
+        <button class="pbtn alt sm" id="myIdCopy" style="margin-right:auto">نسخ</button>
+      </div>
+    </div>
   </div>
   <div class="panel glass" id="pg-events">
     <h3>EVENTS · الأحداث<button class="pclose">✕</button></h3>
@@ -273,6 +286,21 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <label>مضاعفة العملات</label><div class="seg" id="adCoinX" dir="ltr"><button data-v="1">×1</button><button data-v="2">×2</button><button data-v="3">×3</button></div>
     <label>عدد المصابين</label><div class="seg" id="adZomX"><button data-v="0.5">قليل</button><button data-v="1">عادي</button><button data-v="2">كتير</button></div>
     <button class="pbtn" id="adSave">نشر الإعلان والأحداث</button>
+    <h4>💳 شحن عملات للاعب</h4>
+    <label>رقم معرّف اللاعب (ID)</label><input type="text" id="adChPid" inputmode="numeric" maxlength="6" placeholder="مثال: 482913" style="direction:ltr;text-align:left">
+    <label>عدد العملات</label><input type="number" id="adChAmt" min="1" max="100000" value="100">
+    <button class="pbtn" id="adCharge">شحن</button>
+    <div class="sub" id="adChMsg" style="margin-top:6px"></div>
+    <h4>🛒 المتجر — إضافة قطعة جديدة</h4>
+    <label>الاسم</label><input type="text" id="shAddName" maxlength="24" placeholder="مثال: جاكيت ذهبي">
+    <label>النوع</label>
+    <div class="seg" id="shAddType"><button data-v="jacket">جاكيت</button><button data-v="pants">بنطلون</button><button data-v="shoe">حذاء</button><button data-v="cap">كاب</button><button data-v="mask">كمامة</button><button data-v="shades">نظارة</button></div>
+    <label id="shAddColorLbl">اللون</label><input type="color" id="shAddColor" value="#b3121a">
+    <label>السعر (عملات)</label><input type="number" id="shAddCost" min="0" max="5000" value="150">
+    <button class="pbtn alt sm" id="shAddBtn">حفظ كمسودة (ما بتظهر للاعبين إلا بعد النشر)</button>
+    <div class="sub" id="shAddMsg" style="margin-top:6px"></div>
+    <h4>📦 عناصر المتجر (مسودات + منشورة)</h4>
+    <div id="adShopList" class="lc"></div>
     <button class="pbtn alt sm" id="adReset" style="margin-top:14px">إعادة ضبط تقدمي</button>
   </div>
   <div id="news" class="glass hidden"></div>
@@ -352,6 +380,7 @@ import {Music} from './music.js';
 import {createLobby} from './lobby.js';
 import * as Cloud from './cloud.js';
 import * as Media from './media.js';
+import * as Shop from './shop.js';
 const $ = id => document.getElementById(id);
 let selected = localStorage.getItem('ls_char'); if(!CHARS[selected]) selected='rmox';
 /* ---- إعدادات + بيانات اللاعب ---- */
@@ -376,20 +405,20 @@ const ACCS=[
   {id:'mask',n:'كمامة',cost:110,slot:'mask',o:{mask:true}},
   {id:'shades',n:'نظارة شمس',cost:130,slot:'shades',o:{shades:true}},
 ];
-const COS_ALL=[...CLOTHES,...ACCS];
+const cosAll=()=>[...CLOTHES,...ACCS,...Shop.items];
 const readCosOwned=()=>{ try{ return JSON.parse(localStorage.ls_cos_owned||'{}'); }catch{ return {}; } };
 const readEquip=()=>{ try{ return JSON.parse(localStorage.ls_outfit||'{}'); }catch{ return {}; } };
 function saveCosOwned(o){ try{ localStorage.ls_cos_owned=JSON.stringify(o); }catch{} }
 function saveEquip(o){ try{ localStorage.ls_outfit=JSON.stringify(o); }catch{} }
 function equipItem(id){
-  const it=COS_ALL.find(x=>x.id===id); if(!it)return;
+  const it=cosAll().find(x=>x.id===id); if(!it)return;
   const eq=readEquip();
   if(eq[it.slot]===id) delete eq[it.slot]; else eq[it.slot]=id;
   saveEquip(eq);
 }
 function buildOutfitObj(){
   const eq=readEquip(), out={};
-  for(const slot in eq){ const it=COS_ALL.find(x=>x.id===eq[slot]); if(it) Object.assign(out,it.o); }
+  for(const slot in eq){ const it=cosAll().find(x=>x.id===eq[slot]); if(it) Object.assign(out,it.o); }
   return out;
 }
 /* ---- سجل الأحداث ---- */
@@ -416,6 +445,7 @@ $('eventsClear').onclick=()=>{ localStorage.ls_events='[]'; renderEvents(); };
 /* ---- ملف الإدارة ---- */
 function renderAdmin(){
   renderAdminMedia();
+  renderAdminShop();
   const s=readSave();
   $('adName').textContent=localStorage.getItem('ls_name')||'لاعب';
   $('adLvl').textContent=getLevel(); $('adCoins').textContent=getCoins();
@@ -463,6 +493,82 @@ adFile($('adSong'),f=>Media.addSong(f,step));
 $('adBgOff').onclick=()=>adRun(()=>Media.setBackground(null));
 $('adSave').onclick=()=>adRun(async()=>{ await Media.setOptions({news:$('adNews').value.trim(),coinX:adPick.coinX??Media.config.coinX,zombieX:adPick.zombieX??Media.config.zombieX}); adPick={coinX:null,zombieX:null}; adDraft=false; });
 $('adNews').oninput=()=>{ adDraft=true; };
+/* ---- شحن عملات + متجر (إدارة) ---- */
+let shType='jacket';
+function shColorUI(){ const hide=['cap','mask','shades'].includes(shType); $('shAddColorLbl').style.display=hide?'none':''; $('shAddColor').style.display=hide?'none':''; }
+document.querySelectorAll('#shAddType button').forEach(b=>{ b.classList.toggle('on',b.dataset.v===shType); b.onclick=()=>{ shType=b.dataset.v; document.querySelectorAll('#shAddType button').forEach(x=>x.classList.toggle('on',x.dataset.v===shType)); shColorUI(); }; });
+shColorUI();
+function shOutfitFor(type,color){
+  if(type==='jacket')return {jacket:color}; if(type==='pants')return {pants:color};
+  if(type==='shoe')return {shoeA:color,shoeB:'#232323'};
+  if(type==='cap')return {cap:true}; if(type==='mask')return {mask:true}; if(type==='shades')return {shades:true};
+  return {};
+}
+$('adCharge').onclick=async()=>{
+  const pid=$('adChPid').value.trim(), amt=Math.round(+$('adChAmt').value||0);
+  if(!/^\d{6}$/.test(pid)){ $('adChMsg').textContent='اكتب رقم معرف لاعب صحيح (6 أرقام)'; return; }
+  if(amt<=0){ $('adChMsg').textContent='اكتب عدد عملات صحيح'; return; }
+  $('adChMsg').textContent='جاري الشحن…';
+  try{ await Cloud.chargeCoins(pid,amt); $('adChMsg').textContent='✔ اتشحن '+amt+' عملة للاعب '+pid+' — بتوصله أول ما يفتح اللعبة وهو متصل بالنت'; logEvent('💳 شحنت '+amt+' عملة للاعب #'+pid); }
+  catch(e){ $('adChMsg').textContent=Shop.errText(e); }
+};
+$('shAddBtn').onclick=async()=>{
+  const n=$('shAddName').value.trim(), cost=Math.max(0,Math.round(+$('shAddCost').value||0));
+  if(!n){ $('shAddMsg').textContent='اكتب اسم للقطعة'; return; }
+  const it={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),n,cost,slot:shType,o:shOutfitFor(shType,$('shAddColor').value),published:false};
+  $('shAddMsg').textContent='جاري الحفظ…';
+  try{ await Shop.addItem(it); $('shAddName').value=''; $('shAddMsg').textContent='✔ محفوظة كمسودة — ما بتظهر للاعبين. اضغط «نشر» من القائمة تحت لما تخلص'; renderAdminShop(); }
+  catch(e){ $('shAddMsg').textContent=Shop.errText(e); }
+};
+async function renderAdminShop(){
+  const box=$('adShopList'); box.innerHTML='جاري التحميل…';
+  try{ await Shop.refresh(); }catch(e){ box.innerHTML='<div class="empty">'+Shop.errText(e)+'</div>'; return; }
+  box.innerHTML='';
+  if(!Shop.items.length){ box.innerHTML='<div class="empty">ما في قطع لسه</div>'; return; }
+  Shop.items.forEach(it=>{
+    const btns=[adBtn(it.published?'إخفاء':'نشر',()=>adShopAction(()=>Shop.setPublished(it.id,!it.published))),adBtn('حذف',()=>{ if(confirm('تمسح '+it.n+'؟'))adShopAction(()=>Shop.removeItem(it.id)); })];
+    adRow(box,(it.published?'🟢 منشورة — ':'⚪ مسودة — ')+it.n+' ('+it.cost+' عملة)',btns);
+  });
+}
+async function adShopAction(job){ try{ await job(); renderAdminShop(); }catch(e){ $('adShopList').innerHTML='<div class="empty">'+Shop.errText(e)+'</div>'; } }
+async function renderShop(){
+  const box=$('shopBody'); box.innerHTML='جاري التحميل…';
+  try{ await Shop.refresh(); }catch(e){ box.innerHTML='<div class="empty">'+Shop.errText(e)+'</div>'; return; }
+  const list=Shop.published();
+  if(!list.length){ box.innerHTML='<div class="empty">ما في عروض حالياً — تابع بعدين</div>'; return; }
+  const gr=document.createElement('div'); gr.className='grid';
+  const owned=readCosOwned(), eq=readEquip();
+  list.forEach(it=>{
+    const has=!!owned[it.id], on=eq[it.slot]===it.id;
+    const d=document.createElement('div'); d.className='it'+(has?'':' lock')+(on?' on':'');
+    d.innerHTML=it.n+(has?('<small>'+(on?'مرتدي الآن':'مملوك — اضغط للارتداء')+'</small>'):('<small>🔒 '+it.cost+' عملة</small>'));
+    d.onclick=()=>{
+      if(!has){
+        if(getCoins()<it.cost){ logEvent('❌ عملاتك ما كافية لشراء: '+it.n); return; }
+        addCoins(-it.cost); const o=readCosOwned(); o[it.id]=1; saveCosOwned(o);
+        logEvent('🛍️ اشتريت من المتجر: '+it.n); refreshTop();
+      }
+      equipItem(it.id);
+      if(lobby)lobby.setOutfit(buildOutfitObj());
+      applyOutfit(player,buildOutfitObj());
+      renderShop();
+    };
+    gr.appendChild(d);
+  });
+  box.innerHTML=''; box.appendChild(gr);
+}
+async function renderMyId(){
+  $('myId').textContent='…جاري الجلب';
+  const id=await Cloud.myId();
+  $('myId').textContent=id||'يحتاج إنترنت أول مرة';
+}
+$('myIdCopy').onclick=async()=>{
+  const v=$('myId').textContent;
+  if(!/^\d{6}$/.test(v)){ renderMyId(); return; }
+  try{ await navigator.clipboard.writeText(v); $('myIdCopy').textContent='✔ اتنسخ'; }catch{ $('myIdCopy').textContent='انسخه يدوياً: '+v; }
+  setTimeout(()=>{ $('myIdCopy').textContent='نسخ'; },1600);
+};
+Cloud.claimWallet(addCoins,n=>{ logEvent('💰 الإدارة شحنت لك '+n+' عملة'); refreshTop(); });
 const TIPS=['اسحب على الشاشة لتدوير الكاميرا','اجمع الذخيرة من الصناديق وسط المدينة','ساعد زميلك الساقط: اقترب واضغط تفاعل','الليل أخطر — راقب الصحة والدروع','أتمّ المهام لتكسب العملات'];
 function progress(p,t){ $('lbar').style.width=p+'%'; $('lpct').textContent=Math.round(p)+'%'; $('ltip').textContent=TIPS[(Math.random()*TIPS.length)|0]; if(t)$('ltxt').textContent=t; }
 
@@ -613,7 +719,7 @@ async function start(){
 
 /* ============ اللوبي السينمائي ============ */
 let lobby=null, page='home', preview=selected;
-const MODE={home:'home',chars:'chars',vault:'vault',mp:'home',acc:'home',events:'home',admin:'home',set:'home'};
+const MODE={home:'home',chars:'chars',vault:'vault',mp:'home',acc:'home',events:'home',admin:'home',set:'home',shop:'home'};
 const SVG_SND=['<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6"/>','<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/>'];
 function refreshTop(){
   $('lvl').textContent=$('hlvl').textContent=getLevel(); $('coins').textContent=getCoins();
@@ -742,12 +848,14 @@ function go(p){
   if(page==='vault'&&p!=='vault'){ vsel=null; if(lobby){ lobby.setWeapon(null); lobby.setChar(selected); } preview=selected; }
   page=p;
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
-  for(const k of ['chars','vault','mp','acc','events','admin','set']) $('pg-'+k).classList.toggle('on',k===p);
+  for(const k of ['chars','vault','shop','mp','acc','events','admin','set']) $('pg-'+k).classList.toggle('on',k===p);
   if(p!=='set') $('pg-guide').classList.remove('on');
   $('hero').style.display=(p==='home')?'':'none';
   document.querySelector('.qcards').style.display=(p==='home')?'':'none';
   if(lobby)lobby.setMode(MODE[p]);
   if(p==='chars')renderCards(); if(p==='vault')renderVault();
+  if(p==='shop')renderShop();
+  if(p==='acc')renderMyId();
   if(p==='events')renderEvents(); if(p==='admin'){ renderAdmin(); pullMedia(); }
   $('news').classList.toggle('hidden',!Media.config.news||p!=='home');
   refreshTop();

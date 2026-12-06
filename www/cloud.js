@@ -128,3 +128,72 @@ async function doSync(canApply, onApply) {
   await doc(a, d);
   mark(d, d.t); return 'up';
 }
+
+/* ---------- معرّف اللاعب (ID) — يشتغل حتى من غير حساب (دخول مجهول صامت) ---------- */
+const DOCS = 'https://firestore.googleapis.com/v1/projects/last-signal-ba7da/databases/(default)/documents/';
+const anon = () => read('ls_anon_auth');
+const setAnonAuth = a => a ? ls.setItem('ls_anon_auth', JSON.stringify(a)) : ls.removeItem('ls_anon_auth');
+async function freshAnon() {
+  let a = anon();
+  if (a && Date.now() < a.exp) return a;
+  if (a && a.refresh) {
+    try {
+      const j = await post(TOKEN, { grant_type: 'refresh_token', refresh_token: a.refresh });
+      a = toAuth(a.uid, '', j.id_token, j.refresh_token, +j.expires_in); setAnonAuth(a); return a;
+    } catch {}
+  }
+  const j = await post(ID + 'signUp?key=' + KEY, { returnSecureToken: true });
+  a = toAuth(j.localId, '', j.idToken, j.refreshToken, +j.expiresIn); setAnonAuth(a); return a;
+}
+// identity(): حساب حقيقي لو مسجّل دخول، وإلا هوية مجهولة صامتة خاصة بالجهاز
+export async function identity() {
+  const u = await freshAuth(); if (u) return { uid: u.uid, token: u.idToken };
+  const a = await freshAnon(); return { uid: a.uid, token: a.idToken };
+}
+const pidMap = () => { try { return JSON.parse(ls.getItem('ls_pid_map') || '{}'); } catch { return {}; } };
+async function ensurePid() {
+  const { uid, token } = await identity();
+  const map = pidMap(); if (map[uid]) return map[uid];
+  for (let i = 0; i < 5; i++) {
+    const pid = String(100000 + Math.floor(Math.random() * 900000));
+    let r;
+    try { r = await fetch(DOCS + 'playerIds?documentId=' + pid, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ fields: { uid: { stringValue: uid } } }) }); }
+    catch { throw new Error('OFFLINE'); }
+    if (r.ok) { map[uid] = pid; ls.setItem('ls_pid_map', JSON.stringify(map)); return pid; }
+  }
+  throw new Error('PID_FAIL');
+}
+export async function myId() { try { return await ensurePid(); } catch { return null; } }
+
+/* ---------- شحن عملات من الإدارة (بحث برقم اللاعب) ---------- */
+export async function chargeCoins(pid, amount) {
+  const t = await authToken(); if (!t) throw new Error('LOGIN');
+  const r1 = await fetch(DOCS + 'playerIds/' + pid, { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store' });
+  if (r1.status === 404) throw new Error('NO_ID');
+  if (!r1.ok) throw new Error('HTTP_' + r1.status);
+  const j1 = await r1.json(); const uid = j1.fields && j1.fields.uid && j1.fields.uid.stringValue;
+  if (!uid) throw new Error('NO_ID');
+  let cur = 0;
+  const r2 = await fetch(DOCS + 'wallets/' + uid, { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store' });
+  if (r2.ok) { const j2 = await r2.json(); cur = (j2.fields && j2.fields.pending && +j2.fields.pending.integerValue) || 0; }
+  else if (r2.status !== 404) throw new Error('HTTP_' + r2.status);
+  const next = cur + amount;
+  const r3 = await fetch(DOCS + 'wallets/' + uid, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ fields: { pending: { integerValue: String(next) } } }) });
+  if (!r3.ok) throw new Error('HTTP_' + r3.status);
+  return next;
+}
+
+/* ---------- فحص محفظتي: لو الإدارة شحنت عملات، تنضاف محلياً ---------- */
+export async function claimWallet(addCoinsFn, onLog) {
+  try {
+    const { uid, token } = await identity();
+    const r = await fetch(DOCS + 'wallets/' + uid, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    const pending = (j.fields && j.fields.pending && +j.fields.pending.integerValue) || 0;
+    if (pending > 0) {
+      addCoinsFn(pending); onLog && onLog(pending);
+      await fetch(DOCS + 'wallets/' + uid, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ fields: { pending: { integerValue: '0' } } }) });
+    }
+  } catch {}
+}

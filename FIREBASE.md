@@ -24,8 +24,23 @@ service cloud.firestore {
     match /players/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+    match /playerIds/{pid} {
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /wallets/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+    }
+    match /shop/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
   }
 }
 ```
+
+**قواعد جديدة (معرّف اللاعب + شحن العملات + المتجر)**: لازم تنشر القواعد الكاملة اللي فوق دي مرة واحدة في Firestore → Rules → Publish، وإلا ميزات "شحن عملات" و"المتجر" في لوحة الإدارة بترفض العمليات برسالة "مرفوض".
 
 حساب الإدارة لازم يكون إيميله **موثّق** — الدخول بي Google بيوثّقه تلقائياً.
