@@ -5,7 +5,7 @@ const BASE = 'https://firestore.googleapis.com/v1/projects/last-signal-ba7da/dat
 const CHUNK = 700000;
 export const LIMITS = { bg: 600 * 1024, music: 4 * 1024 * 1024, sound: 400 * 1024, songs: 8 };
 export const SOUNDS = [['pistol', 'مسدس'], ['rifle', 'بندقية'], ['sniper', 'قناصة'], ['knife', 'سكين'], ['reload', 'تعبئة']];
-const clean = c => ({ bg: (c && c.bg) || null, music: (c && c.music) || [], sounds: (c && c.sounds) || {}, news: (c && c.news) || '', coinX: Math.min(3, Math.max(1, +(c && c.coinX) || 1)), zombieX: Math.min(2, Math.max(.5, +(c && c.zombieX) || 1)) });
+const clean = c => ({ bg: (c && c.bg) || null, splash: (c && c.splash) || null, music: (c && c.music) || [], sounds: (c && c.sounds) || {}, news: (c && c.news) || '', coinX: Math.min(3, Math.max(1, +(c && c.coinX) || 1)), zombieX: Math.min(2, Math.max(.5, +(c && c.zombieX) || 1)) });
 export let config = (() => { try { return clean(JSON.parse(localStorage.ls_media || 'null')); } catch { return clean(null); } })();
 const keep = c => { config = c; try { localStorage.ls_media = JSON.stringify(c); } catch {} };
 
@@ -80,6 +80,7 @@ async function checkAudio(file, max) {
   try { await a.decodeAudioData(await file.arrayBuffer()); } catch { throw new Error('BAD_FILE'); } finally { a.close(); }
 }
 export async function setBackground(file, onStep) { const item = file ? await upload(await shrinkImage(file), file.name, onStep) : null; await drop(await publish(c => { const o = c.bg; c.bg = item; return o; })); }
+export async function setSplash(file, onStep) { const item = file ? await upload(await shrinkImage(file), file.name, onStep) : null; await drop(await publish(c => { const o = c.splash; c.splash = item; return o; })); }
 export async function addSong(file, onStep) {
   await refresh(); if (config.music.length >= LIMITS.songs) throw new Error('FULL');
   await checkAudio(file, LIMITS.music); const item = await upload(file, file.name.replace(/\.[^.]+$/, ''), onStep); await publish(c => { c.music.push(item); });
