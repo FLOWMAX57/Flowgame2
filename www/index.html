@@ -38,43 +38,44 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .bar i{display:block;height:100%;width:0;background:#e02b2b;transition:width .2s}
 #err{color:#ff8080;text-align:center;max-width:80vw;font-size:14px}
 #hud{position:fixed;inset:0;z-index:5;pointer-events:none}
-#stick{position:absolute;left:5vw;bottom:8vh;width:130px;height:130px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff44;pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:28px;bottom:18px;width:124px;height:124px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff44;pointer-events:auto;touch-action:none}
 #knob{position:absolute;left:35px;top:35px;width:60px;height:60px;border-radius:50%;background:#ffffff55}
 .btn{position:absolute;width:70px;height:70px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff55;font-size:14px;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none}
-#bFire{right:20px;bottom:120px;width:86px;height:86px;background:#e02b2b66;font-size:15px}
-#bJump{right:20px;bottom:20px}
-#bRun{right:100px;bottom:12px;width:58px;height:58px;font-size:12px}
-#bCrouch{right:168px;bottom:12px;width:58px;height:58px;font-size:12px}
-#bAim{right:115px;bottom:105px;width:62px;height:62px;font-size:13px}
-#bAct{right:115px;bottom:180px;width:62px;height:62px;font-size:13px}
-#bReload{right:20px;bottom:222px;width:58px;height:58px;font-size:12px}
-#bCar{right:190px;bottom:112px;display:none;background:#2c8a4a99;font-weight:700}
+#bFire{right:24px;bottom:60px;width:90px;height:90px;background:#e02b2b66;font-size:15px}
+#bJump{right:22px;bottom:162px;width:62px;height:62px;font-size:13px}
+#bRun{right:196px;bottom:92px;width:52px;height:52px;font-size:12px}
+#bCrouch{right:30px;bottom:6px;width:50px;height:50px;font-size:11px}
+#bAim{right:126px;bottom:92px;width:58px;height:58px;font-size:13px}
+#bAct{right:168px;bottom:160px;width:58px;height:58px;font-size:13px}
+#bReload{right:98px;bottom:160px;width:54px;height:54px;font-size:12px}
+#bCar{right:240px;bottom:130px;display:none;background:#2c8a4a99;font-weight:700}
 #bBrake{right:20px;bottom:40px;width:90px;height:90px;display:none;background:#e0902b88;font-weight:700}
 #hud.driving #bBrake{display:flex}
 #hud.driving #bCar{right:130px;bottom:50px}
 #hud.driving :is(#bFire,#bAim,#bReload,#bCrouch,#bJump,#bRun,#bSwap,#crosshair,#ammo){display:none}
-#bSwap{right:20px;top:14px;width:76px;height:44px;border-radius:12px;font-size:13px}
-#bExit{left:14px;top:14px;width:40px;height:40px;border-radius:12px;font-size:11px;background:#00000066;border:1px solid #ffffff33}
-#radar{position:absolute;right:14px;top:64px;width:120px;height:120px;border-radius:50%;background:#00000066;border:2px solid #ffffff33;pointer-events:none}
-#bTime{right:106px;top:14px;width:84px;height:44px;border-radius:12px;font-size:12px;background:#00000066;border:1px solid #ffffff33}
+#bSwap{right:14px;top:10px;width:76px;height:40px;border-radius:12px;font-size:13px}
+#bExit{left:12px;top:8px;width:38px;height:38px;border-radius:12px;font-size:11px;background:#00000066;border:1px solid #ffffff33}
+#radar{position:absolute;left:12px;top:84px;right:auto;bottom:auto;width:98px;height:98px;border-radius:50%;background:#00000066;border:2px solid #ffffff33;pointer-events:none}
+#bTime{left:96px;top:8px;width:78px;height:38px;border-radius:12px;font-size:11px;background:#00000066;border:1px solid #ffffff33}
 #exitConfirm{position:absolute;inset:0;background:#000000cc;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;pointer-events:auto}
 #exitConfirm button{font-size:15px;padding:10px 26px}
 #crosshair{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #ffffffaa;border-radius:50%;pointer-events:none}
 #crosshair.aim{width:8px;height:8px;margin:-4px 0 0 -4px;background:#ff3030aa}
 #hm{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;opacity:0;pointer-events:none;color:#fff;font-size:28px;text-align:center;line-height:30px}
-#bars{position:absolute;left:12px;top:48px;width:150px}
+#bars{position:absolute;left:12px;top:52px;width:162px}
 .bar2{height:10px;background:#00000066;border-radius:5px;overflow:hidden;margin-bottom:4px}
 .bar2 i{display:block;height:100%;width:100%;background:#d83a3a}
 .bar2.ar i{background:#3a82d8;width:0}
 #ammo{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font-size:18px;font-weight:700;text-shadow:0 1px 4px #000;direction:rtl;white-space:nowrap}
-#mission{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:min(380px,72vw);text-align:center;text-shadow:0 1px 3px #000;background:linear-gradient(180deg,#141822ee,#0d0f16ee);padding:8px 14px 10px;border-radius:14px;border:1px solid #ffffff22;box-shadow:0 6px 18px #00000055}
-#mission .mTop{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:13px;letter-spacing:.3px}
-#mission .mDesc{margin-top:3px;color:#d7dbe6;font-size:11.5px;line-height:1.5}
-#mission .mProg{margin-top:6px;height:5px;border-radius:4px;background:#ffffff22;overflow:hidden}
+#mission:empty{display:none}
+#mission{position:absolute;top:84px;left:120px;width:196px;text-align:right;text-shadow:0 1px 3px #000;background:linear-gradient(180deg,#141822bb,#0d0f16bb);padding:6px 10px 7px;border-radius:10px;border:1px solid #ffffff22;box-shadow:0 6px 18px #00000055}
+#mission .mTop{display:flex;align-items:center;justify-content:flex-start;gap:5px;font-weight:800;font-size:11.5px;letter-spacing:.3px}
+#mission .mDesc{margin-top:2px;color:#d7dbe6;font-size:10.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#mission .mProg{margin-top:4px;height:5px;border-radius:4px;background:#ffffff22;overflow:hidden}
 #mission .mProg i{display:block;height:100%;background:linear-gradient(90deg,#3ddc84,#2ab86b)}
-#mission .mRow{margin-top:4px;font-size:11px;color:#ffb020;font-weight:700}
+#mission .mRow{margin-top:3px;display:flex;justify-content:space-between;font-size:10.5px;color:#ffb020;font-weight:700}
 /* ---- تعديل أماكن أزرار التحكم ---- */
-#bEditHud{left:62px;top:14px;width:40px;height:40px;border-radius:12px;font-size:16px;background:#00000066;border:1px solid #ffffff33}
+#bEditHud{left:54px;top:8px;width:38px;height:38px;border-radius:12px;font-size:16px;background:#00000066;border:1px solid #ffffff33}
 #hud.editing .btn,#hud.editing #stick,#hud.editing #radar,#hud.editing #mission,#hud.editing #ammo{outline:2px dashed #3ddc84cc;outline-offset:2px;z-index:6}
 #hud.editing #bCar,#hud.editing #bBrake{display:flex!important;opacity:.9}
 #hud.editing #bEditHud{outline:none;background:#3ddc84;color:#06240f}
@@ -83,11 +84,11 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #hudEditBar button.primary{background:#2c8a4a}
 #hudSizeBar{position:fixed;z-index:51;display:none;gap:6px;background:#000000cc;padding:6px;border-radius:12px;pointer-events:auto}
 #hudSizeBar button{width:36px;height:36px;border-radius:8px;background:#ffffff18;border:1px solid #ffffff33;color:#fff;font-size:17px;font-weight:700}
-#msg{position:absolute;top:30%;left:50%;transform:translateX(-50%);text-align:center;font-size:18px;font-weight:700;white-space:pre-line;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .4s;max-width:80vw}
+#msg{position:absolute;top:13%;left:50%;transform:translateX(-50%);text-align:center;font-size:18px;font-weight:700;white-space:pre-line;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .4s;max-width:80vw}
 #prompt{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);background:#000000aa;padding:6px 14px;border-radius:8px;display:none;font-size:15px}
 #hurt{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 40%,#c00 100%);opacity:0;pointer-events:none}
 #down{position:absolute;inset:0;background:#200000aa;display:none;align-items:center;justify-content:center;font-size:20px;font-weight:700;text-align:center;pointer-events:none}
-#info{position:absolute;top:8px;left:10px;font-size:12px;color:#e6ebf7;direction:ltr;line-height:1.5;text-shadow:0 1px 3px #000}
+#info{position:absolute;top:4px;left:50%;transform:translateX(-50%);opacity:.7;font-size:10px;color:#e6ebf7;direction:ltr;line-height:1.5;text-shadow:0 1px 3px #000}
 
 /* ===== اللوبي السينمائي ===== */
 #lobbyCv{position:fixed;inset:0;width:100%;height:100%;z-index:9;touch-action:none;background:radial-gradient(ellipse at 50% 40%,#2a0d10 0%,#07080c 70%)}
@@ -622,7 +623,7 @@ function progress(p,t){ $('lbar').style.width=p+'%'; $('lpct').textContent=Math.
 /* ============ تعديل أماكن/حجم أزرار التحكم (داخل اللعبة) ============ */
 const HUD_IDS=['stick','bJump','bRun','bFire','bAim','bReload','bCrouch','bSwap','bExit','radar','bTime','bAct','bCar','bBrake','ammo','mission'];
 const HUD_SEL=HUD_IDS.map(id=>'#'+id).join(',');
-const readHud=()=>{ try{ return JSON.parse(localStorage.ls_hud||'{}'); }catch{ return {}; } };
+const readHud=()=>{ try{ if(localStorage.ls_hud_v!=='2'){ localStorage.removeItem('ls_hud'); localStorage.ls_hud_v='2'; } return JSON.parse(localStorage.ls_hud||'{}'); }catch{ return {}; } };
 let HUD=readHud();
 const saveHud=()=>{ try{ localStorage.ls_hud=JSON.stringify(HUD); }catch{} };
 function applyHudLayout(){
