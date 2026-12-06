@@ -346,7 +346,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 
 <script type="module">
 import * as Net from './net.js';
-import {CHARS,buildCharacter,animateCharacter,setWeapon} from './chars.js';
+import {CHARS,buildCharacter,animateCharacter,setWeapon,applyOutfit} from './chars.js';
 import {loadModel} from './gltf.js';
 import {Music} from './music.js';
 import {createLobby} from './lobby.js';
@@ -361,6 +361,37 @@ const readSave=()=>{ try{ return JSON.parse(localStorage.ls_save||'null')||{}; }
 const getCoins=()=>+localStorage.ls_coins||0;
 const addCoins=n=>{ try{ localStorage.ls_coins=getCoins()+(n>0?Math.round(n*Media.config.coinX):n); }catch{} };
 const getLevel=()=>{ const s=readSave(); return 1+Math.floor(((s.kills||0)*10+(s.msn||0)*100)/200); };
+/* ---- ملابس وإكسسوارات ---- */
+const CLOTHES=[
+  {id:'jkt_blk',n:'جاكيت أسود',cost:0,slot:'jacket',o:{jacket:'#1b1d20'}},
+  {id:'jkt_grn',n:'جاكيت زيتي',cost:80,slot:'jacket',o:{jacket:'#3c4a2e'}},
+  {id:'jkt_red',n:'جاكيت أحمر',cost:120,slot:'jacket',o:{jacket:'#7a1f1f'}},
+  {id:'jkt_san',n:'جاكيت رملي',cost:150,slot:'jacket',o:{jacket:'#8a7250'}},
+  {id:'pnt_grey',n:'بنطلون رمادي',cost:0,slot:'pants',o:{pants:'#55585c'}},
+  {id:'pnt_blu',n:'بنطلون كحلي',cost:90,slot:'pants',o:{pants:'#28314a'}},
+  {id:'sho_wht',n:'حذاء أبيض',cost:70,slot:'shoe',o:{shoeA:'#d8d8d8',shoeB:'#2a2a2a'}},
+];
+const ACCS=[
+  {id:'cap',n:'كاب',cost:100,slot:'cap',o:{cap:true}},
+  {id:'mask',n:'كمامة',cost:110,slot:'mask',o:{mask:true}},
+  {id:'shades',n:'نظارة شمس',cost:130,slot:'shades',o:{shades:true}},
+];
+const COS_ALL=[...CLOTHES,...ACCS];
+const readCosOwned=()=>{ try{ return JSON.parse(localStorage.ls_cos_owned||'{}'); }catch{ return {}; } };
+const readEquip=()=>{ try{ return JSON.parse(localStorage.ls_outfit||'{}'); }catch{ return {}; } };
+function saveCosOwned(o){ try{ localStorage.ls_cos_owned=JSON.stringify(o); }catch{} }
+function saveEquip(o){ try{ localStorage.ls_outfit=JSON.stringify(o); }catch{} }
+function equipItem(id){
+  const it=COS_ALL.find(x=>x.id===id); if(!it)return;
+  const eq=readEquip();
+  if(eq[it.slot]===id) delete eq[it.slot]; else eq[it.slot]=id;
+  saveEquip(eq);
+}
+function buildOutfitObj(){
+  const eq=readEquip(), out={};
+  for(const slot in eq){ const it=COS_ALL.find(x=>x.id===eq[slot]); if(it) Object.assign(out,it.o); }
+  return out;
+}
 /* ---- سجل الأحداث ---- */
 const readEvents=()=>{ try{ return JSON.parse(localStorage.ls_events||'[]'); }catch{ return []; } };
 function logEvent(m){
@@ -670,8 +701,8 @@ $('chooseBtn').onclick=()=>{ selected=preview; localStorage.setItem('ls_char',se
 const VAULT=[
   {sec:'الأسلحة',items:()=>{ const o=readSave().owned||{}; return [['pistol','مسدس',1],['rifle','بندقية',0],['sniper','قناصة',0],['knife','سكين',1]].map(([id,n,d])=>({id,n,own:!!(d||o[id]),kind:'weapon',hint:'اعثر عليه في العالم'})); }},
   {sec:'الأزياء (Outfits)',items:()=>Object.keys(CHARS).map(k=>({id:k,n:CHARS[k].name+' — الأساسي',own:true,kind:'outfit'}))},
-  {sec:'الملابس',items:()=>[]},
-  {sec:'الإكسسوارات',items:()=>[]}
+  {sec:'الملابس',items:()=>{ const o=readCosOwned(), eq=readEquip(); return CLOTHES.map(c=>({id:c.id,n:c.n,own:c.cost===0||!!o[c.id],kind:'cloth',cost:c.cost,on:eq[c.slot]===c.id,hint:c.cost+' عملة'})); }},
+  {sec:'الإكسسوارات',items:()=>{ const o=readCosOwned(), eq=readEquip(); return ACCS.map(a=>({id:a.id,n:a.n,own:!!o[a.id],kind:'acc',cost:a.cost,on:eq[a.slot]===a.id,hint:a.cost+' عملة'})); }}
 ];
 let vsel=null;
 function renderVault(){
@@ -682,6 +713,22 @@ function renderVault(){
     if(!items.length){ const e=document.createElement('div'); e.className='empty'; e.textContent='لا توجد عناصر بعد — تُضاف مع التحديثات'; body.appendChild(e); continue; }
     const gr=document.createElement('div'); gr.className='grid';
     for(const it of items){
+      if(it.kind==='cloth'||it.kind==='acc'){
+        const d=document.createElement('div'); d.className='it'+(it.own?'':' lock')+(it.on?' on':'');
+        d.innerHTML=it.n+(it.own?('<small>'+(it.on?'مرتدي الآن':'مملوك — اضغط للارتداء')+'</small>'):('<small>🔒 '+it.hint+'</small>'));
+        d.onclick=()=>{
+          if(!it.own){
+            if(getCoins()<it.cost){ logEvent('❌ عملاتك ما كافية لشراء: '+it.n); renderVault(); return; }
+            addCoins(-it.cost); const o=readCosOwned(); o[it.id]=1; saveCosOwned(o);
+            logEvent('🛍️ اشتريت: '+it.n); refreshTop();
+          }
+          equipItem(it.id);
+          if(lobby) lobby.setOutfit(buildOutfitObj());
+          applyOutfit(player,buildOutfitObj());
+          renderVault();
+        };
+        gr.appendChild(d); continue;
+      }
       const d=document.createElement('div'); d.className='it'+(it.own?'':' lock')+(vsel===it.kind+it.id?' on':'');
       d.innerHTML=it.n+(it.own?'<small>مملوك</small>':'<small>🔒 '+it.hint+'</small>');
       if(it.own) d.onclick=()=>{ vsel=it.kind+it.id; if(lobby){ if(it.kind==='weapon')lobby.setWeapon(it.id); else{ lobby.setWeapon(null); lobby.setChar(it.id); preview=it.id; } } renderVault(); };
@@ -795,7 +842,7 @@ document.addEventListener('visibilitychange',()=>setTimeout(cloudSync,300));
   try{
     const THREE=await loadThree();
     if(started||$('menu').classList.contains('hidden')) return;
-    lobby=createLobby(THREE,$('lobbyCv'),{CHARS,buildCharacter,quality:SET.q}); applyMedia(); pullMedia();
+    lobby=createLobby(THREE,$('lobbyCv'),{CHARS,buildCharacter,applyOutfit,quality:SET.q}); lobby.setOutfit(buildOutfitObj()); applyMedia(); pullMedia();
     lobby.setChar(preview); lobby.setMode(MODE[page]);
   }catch(e){
     $('menu').classList.add('nogl'); $('lobbyCv').classList.add('hidden');
@@ -1263,6 +1310,7 @@ function runGame(THREE){
   }
 
   const player=makeCharacter(CHARS[selected]); player.position.set(0,0,8); scene.add(player);
+  applyOutfit(player,buildOutfitObj());
 
   /* ---------- الشبكة (واي فاي محلي عبر WebSocket) ---------- */
   const remotes=new Map(); let tr=null, netState=net?'connecting':'solo', retry=0, myId=null, lastSend=0;

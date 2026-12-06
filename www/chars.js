@@ -142,8 +142,30 @@ export function buildCharacter(THREE, cfg) {
     box(.34, .03, .012, shoeA, torso, 0, .5, -.158);
     add(new THREE.PlaneGeometry(.26, .26), new THREE.MeshBasicMaterial({ map: emblem(THREE, cfg.text, cfg.crown), transparent: true }), torso, 0, .33, -.17, false).rotation.y = Math.PI;
   }
-  root.userData = { THREE, legs, knees, feet, arms, elbows, hands, torso, pelvis, head }; root.scale.setScalar(1.05);
+  /* ---------- إكسسوارات قابلة للتبديل: كاب، كمامة، نظارة (مخفية افتراضياً) ---------- */
+  const acc = {};
+  const capMat = M(0x202225, .8);
+  acc.cap = group(head, 0, 0, 0);
+  add(new THREE.SphereGeometry(.158, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2.1), capMat, acc.cap, 0, .05, -.012);
+  box(.03, .06, .11, capMat, acc.cap, 0, .05, .155);
+  acc.mask = add(new THREE.SphereGeometry(.1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(0x1c1c1f, .9), head, 0, -.075, .085); acc.mask.rotation.x = Math.PI;
+  acc.shades = group(head, 0, .022, .128);
+  for (const s of [-1, 1]) box(.052, .028, .012, M(0x0a0a0c, .15, .4), acc.shades, s * .053, 0, 0);
+  box(.03, .01, .01, M(0x0a0a0c, .15, .4), acc.shades, 0, .006, 0);
+  acc.cap.visible = acc.mask.visible = acc.shades.visible = false;
+
+  root.userData = { THREE, legs, knees, feet, arms, elbows, hands, torso, pelvis, head, acc, mats: { jacket, pants, shoeA, shoeB } }; root.scale.setScalar(1.05);
   return root;
+}
+/* ---------- تبديل الزي/الإكسسوارات بدون إعادة بناء المجسم (ألوان + إظهار/إخفاء) ---------- */
+export function applyOutfit(ch, o = {}) {
+  const u = ch.userData; if (!u.mats) return;
+  const T = u.THREE;
+  if (o.jacket) u.mats.jacket.color.set(o.jacket);
+  if (o.pants) u.mats.pants.color.set(o.pants);
+  if (o.shoeA) u.mats.shoeA.color.set(o.shoeA);
+  if (o.shoeB) u.mats.shoeB.color.set(o.shoeB);
+  if (u.acc) { u.acc.cap.visible = !!o.cap; u.acc.mask.visible = !!o.mask; u.acc.shades.visible = !!o.shades; }
 }
 
 /* ---------- السلاح (فوهته على +z والمقبض عند الأصل) ---------- */

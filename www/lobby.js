@@ -1,5 +1,6 @@
 // مشهد اللوبي ثلاثي الأبعاد: مدينة ليلية، إضاءة سينمائية، شخصية حقيقية (Idle + تدوير بالسحب)، معاينة سلاح.
-export function createLobby(THREE, canvas, { CHARS, buildCharacter, quality = 2 }) {
+export function createLobby(THREE, canvas, { CHARS, buildCharacter, applyOutfit, quality = 2 }) {
+  let curOutfit = null;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality > 1, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, quality > 2 ? 2 : quality > 1 ? 1.5 : 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -91,6 +92,11 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, quality = 2 
     if (ch) { stage.remove(ch); }
     ch = buildCharacter(THREE, CHARS[k]); chKey = k; ch.visible = !weapon; popT = 0; stage.add(ch);
     ring.material.color.set(CHARS[k].accent || '#d62828');
+    if (curOutfit && applyOutfit) applyOutfit(ch, curOutfit);
+  }
+  function setOutfit(o) {
+    curOutfit = o || null;
+    if (ch && applyOutfit) applyOutfit(ch, curOutfit || {});
   }
   /* ---------- معاينة سلاح ---------- */
   let weapon = null;
@@ -165,5 +171,5 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, quality = 2 
     geos.forEach(g => g.dispose()); [wallMat, debrisMat, carMat, padMat, gm, gm2].forEach(m => m.dispose());
     try { renderer.dispose(); renderer.forceContextLoss(); } catch {}
   }
-  return { setBackground, setChar, setWeapon, setMode, resize, dispose, pause() { running = false; cancelAnimationFrame(raf); }, resume() { if (!running) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); } } };
+  return { setBackground, setChar, setWeapon, setOutfit, setMode, resize, dispose, pause() { running = false; cancelAnimationFrame(raf); }, resume() { if (!running) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); } } };
 }
