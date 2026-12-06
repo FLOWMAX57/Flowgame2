@@ -122,7 +122,16 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .qcard:hover{background:#ffffff14}
 .qcard .t{font-size:12px;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:6px}
 .qcard .d{font-size:10.5px;line-height:1.35;color:#9aa1b2;margin-top:2px}
-.panel{position:absolute;right:12px;top:calc(62px + env(safe-area-inset-top));bottom:12px;width:min(340px,40vw);padding:12px;overflow-y:auto;touch-action:pan-y;display:none}
+.panel{position:absolute;inset:0;z-index:30;padding:0 max(18px,env(safe-area-inset-right)) 16px max(18px,env(safe-area-inset-left));overflow-y:auto;touch-action:pan-y;display:none;border-radius:0;border:0;background:linear-gradient(135deg,#0b0d14f2,#12151ff2);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+/* الشخصيات والخزنة والمتجر: نص شاشة عشان الشخصية تفضل ظاهرة */
+#pg-chars,#pg-vault,#pg-shop{left:auto;width:min(460px,60vw);border-left:1px solid #ffffff1c}
+#pg-chars .lc,#pg-shop .lc{display:grid;grid-template-columns:repeat(2,1fr)}
+/* باقي الصفحات: ملء الشاشة بأعمدة */
+#pg-acc>.pbody,#pg-mp>.pbody,#pg-admin>.pbody,#pg-set>.pbody,#pg-guide>.pbody{column-width:250px;column-gap:18px;padding-bottom:10px}
+#pg-events .lc{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.pbody>*{break-inside:avoid}
+.pbody>label,.pbody>.sub:has(+input),.pbody>h4{break-after:avoid}
+.panel h4{break-after:avoid;border-right:3px solid #e0262e;padding-right:8px}
 .filebtn{text-align:center;box-sizing:border-box;cursor:pointer;margin-top:6px}
 .adrow{display:flex;gap:6px;align-items:center;margin:5px 0;font-size:12px}
 .adrow span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -130,8 +139,8 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #news{position:absolute;left:56%;transform:translateX(-50%);bottom:10px;max-width:36vw;padding:7px 14px;font-size:12px;text-align:center;color:#ffd24a;direction:rtl}
 .panel.on{display:block;animation:fi .3s}
 @keyframes fi{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
-.panel h3{margin:0 0 8px;font-size:14px;letter-spacing:2px;color:#ff5a5a;display:flex;align-items:center;justify-content:space-between}
-.pclose{width:26px;height:26px;flex:none;border-radius:50%;background:#ffffff14;border:1px solid #ffffff2a;color:#fff;font-size:13px;line-height:1;letter-spacing:0}
+.panel h3{position:sticky;top:0;z-index:2;margin:0 -18px 10px;padding:calc(10px + env(safe-area-inset-top)) 18px 10px;background:#0b0d14;border-bottom:1px solid #ffffff18;font-size:15px;letter-spacing:2px;color:#ff5a5a;display:flex;align-items:center;justify-content:space-between}
+.pclose{width:34px;height:34px;flex:none;border-radius:50%;background:#ffffff14;border:1px solid #ffffff2a;color:#fff;font-size:13px;line-height:1;letter-spacing:0}
 .pclose:hover{background:#ff3b3b55}
 .panel h4{margin:12px 0 6px;font-size:12px;color:#9aa3b5;letter-spacing:1px}
 .lc{display:flex;flex-direction:column;gap:8px}
@@ -173,7 +182,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #rot i{font-size:56px;animation:rt 2s infinite;font-style:normal}
 @keyframes rt{50%{transform:rotate(-90deg)}}
 @media (orientation:portrait){#rot{display:flex}#rot.hidden{display:none}}
-@media (max-height:420px){.nav button{padding:4px 2px;font-size:8.5px;gap:2px}.nav button svg{width:17px;height:17px}.nav{gap:4px;padding:5px;top:calc(72px + env(safe-area-inset-top))}.panel{top:calc(56px + env(safe-area-inset-top))}#play{padding:11px 8px;font-size:21px}.hinfo .n{font-size:19px}}
+@media (max-height:420px){.nav button{padding:4px 2px;font-size:8.5px;gap:2px}.nav button svg{width:17px;height:17px}.nav{gap:4px;padding:5px;top:calc(72px + env(safe-area-inset-top))}#play{padding:11px 8px;font-size:21px}.hinfo .n{font-size:19px}}
 @media (max-height:360px){.nav{gap:3px;padding:4px}.nav button{padding:2px;font-size:7.5px;gap:1px}.nav button svg{width:14px;height:14px}}
 #loading{background:radial-gradient(ellipse at 50% 30%,#2a0d10 0%,#05060a 75%)}
 #loading h2{margin:0;font-size:clamp(22px,4vw,38px);letter-spacing:6px}#loading h2 span{color:#e02b2b}
@@ -951,6 +960,10 @@ function go(p){
   refreshTop();
 }
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+document.querySelectorAll('#pg-acc,#pg-mp,#pg-admin,#pg-set,#pg-guide').forEach(pn=>{   // المحتوى في أعمدة، والعنوان فوق ثابت
+  const body=document.createElement('div'); body.className='pbody';
+  [...pn.children].filter(c=>c.tagName!=='H3').forEach(c=>body.appendChild(c)); pn.appendChild(body);
+});
 document.querySelectorAll('.pclose').forEach(b=>b.onclick=()=>go('home'));
 $('bSet').onclick=()=>go(page==='set'?'home':'set');
 $('toChars').onclick=()=>go('chars');
@@ -1036,7 +1049,7 @@ $('accNew').onclick=()=>accLogin(true);
 $('accReset').onclick=async()=>{ const email=$('accEmail').value.trim(); if(!email){ accMsg('اكتب إيميلك فوق أول'); return; }
   try{ await Cloud.resetPassword(email); accMsg('لو الإيميل مسجّل، حيوصلك رابط تغيير كلمة السر'); }catch(e){ accMsg(Cloud.errText(e)); } };
 $('accSync').onclick=cloudSync;
-$('accExit').onclick=()=>{ Cloud.signOut(); accUI(); accMsg('خرجت من الحساب'); };
+$('accExit').onclick=()=>{ Cloud.signOut(); accUI(); accMsg(''); go('home'); $('splash').classList.remove('hidden'); $('spMsg').textContent=''; applySplash(); };
 /* ---- شاشة الدخول: ضيف / Google / إيميل ---- */
 const splash=$('splash'), spMsg=t=>{ $('spMsg').textContent=t; };
 const closeSplash=()=>splash.classList.add('hidden');
