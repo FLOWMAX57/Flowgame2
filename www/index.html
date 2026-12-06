@@ -55,7 +55,22 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .bar2 i{display:block;height:100%;width:100%;background:#d83a3a}
 .bar2.ar i{background:#3a82d8;width:0}
 #ammo{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font-size:18px;font-weight:700;text-shadow:0 1px 4px #000;direction:rtl;white-space:nowrap}
-#mission{position:absolute;top:8px;left:50%;transform:translateX(-50%);max-width:44vw;text-align:center;font-size:13px;white-space:pre-line;text-shadow:0 1px 3px #000;background:#00000055;padding:4px 10px;border-radius:8px}
+#mission{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:min(380px,72vw);text-align:center;text-shadow:0 1px 3px #000;background:linear-gradient(180deg,#141822ee,#0d0f16ee);padding:8px 14px 10px;border-radius:14px;border:1px solid #ffffff22;box-shadow:0 6px 18px #00000055}
+#mission .mTop{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:13px;letter-spacing:.3px}
+#mission .mDesc{margin-top:3px;color:#d7dbe6;font-size:11.5px;line-height:1.5}
+#mission .mProg{margin-top:6px;height:5px;border-radius:4px;background:#ffffff22;overflow:hidden}
+#mission .mProg i{display:block;height:100%;background:linear-gradient(90deg,#3ddc84,#2ab86b)}
+#mission .mRow{margin-top:4px;font-size:11px;color:#ffb020;font-weight:700}
+/* ---- تعديل أماكن أزرار التحكم ---- */
+#bEditHud{left:62px;top:14px;width:40px;height:40px;border-radius:12px;font-size:16px;background:#00000066;border:1px solid #ffffff33}
+#hud.editing .btn,#hud.editing #stick,#hud.editing #radar,#hud.editing #mission,#hud.editing #ammo{outline:2px dashed #3ddc84cc;outline-offset:2px;z-index:6}
+#hud.editing #bCar,#hud.editing #bBrake{display:flex!important;opacity:.9}
+#hud.editing #bEditHud{outline:none;background:#3ddc84;color:#06240f}
+#hudEditBar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;gap:8px;justify-content:center;align-items:center;padding:10px;background:#000000cc;pointer-events:auto}
+#hudEditBar button{padding:8px 16px;border-radius:10px;background:#ffffff18;border:1px solid #ffffff33;color:#fff;font-size:13px}
+#hudEditBar button.primary{background:#2c8a4a}
+#hudSizeBar{position:fixed;z-index:51;display:none;gap:6px;background:#000000cc;padding:6px;border-radius:12px;pointer-events:auto}
+#hudSizeBar button{width:36px;height:36px;border-radius:8px;background:#ffffff18;border:1px solid #ffffff33;color:#fff;font-size:17px;font-weight:700}
 #msg{position:absolute;top:30%;left:50%;transform:translateX(-50%);text-align:center;font-size:18px;font-weight:700;white-space:pre-line;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .4s;max-width:80vw}
 #prompt{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);background:#000000aa;padding:6px 14px;border-radius:8px;display:none;font-size:15px}
 #hurt{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 40%,#c00 100%);opacity:0;pointer-events:none}
@@ -364,12 +379,18 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div class="btn" id="bCrouch">انحناء</div>
   <div class="btn" id="bSwap">مسدس</div>
   <div class="btn" id="bExit">خروج</div>
+  <div class="btn" id="bEditHud">✎</div>
   <canvas id="radar" width="120" height="120"></canvas>
   <div class="btn" id="bTime"></div>
   <div id="exitConfirm"><div>الخروج إلى القائمة الرئيسية؟ بياناتك محفوظة.</div><div class="row"><button id="exitYes">خروج</button><button id="exitNo" class="alt">إلغاء</button></div></div>
   <div class="btn" id="bAct">تفاعل</div>
   <div class="btn" id="bCar">ركوب</div>
   <div class="btn" id="bBrake">فرامل</div>
+  <div id="hudEditBar" class="hidden">
+    <button id="hudResetAll">استعادة الأماكن الأصلية</button>
+    <button id="hudSaveExit" class="primary">تم ✔</button>
+  </div>
+  <div id="hudSizeBar"><button id="hudSmaller">－</button><button id="hudBigger">＋</button></div>
 </div>
 
 <script type="module">
@@ -571,6 +592,48 @@ $('myIdCopy').onclick=async()=>{
 Cloud.claimWallet(addCoins,n=>{ logEvent('💰 الإدارة شحنت لك '+n+' عملة'); refreshTop(); });
 const TIPS=['اسحب على الشاشة لتدوير الكاميرا','اجمع الذخيرة من الصناديق وسط المدينة','ساعد زميلك الساقط: اقترب واضغط تفاعل','الليل أخطر — راقب الصحة والدروع','أتمّ المهام لتكسب العملات'];
 function progress(p,t){ $('lbar').style.width=p+'%'; $('lpct').textContent=Math.round(p)+'%'; $('ltip').textContent=TIPS[(Math.random()*TIPS.length)|0]; if(t)$('ltxt').textContent=t; }
+
+/* ============ تعديل أماكن/حجم أزرار التحكم (داخل اللعبة) ============ */
+const HUD_IDS=['stick','bJump','bRun','bFire','bAim','bReload','bCrouch','bSwap','bExit','radar','bTime','bAct','bCar','bBrake','ammo','mission'];
+const HUD_SEL=HUD_IDS.map(id=>'#'+id).join(',');
+const readHud=()=>{ try{ return JSON.parse(localStorage.ls_hud||'{}'); }catch{ return {}; } };
+let HUD=readHud();
+const saveHud=()=>{ try{ localStorage.ls_hud=JSON.stringify(HUD); }catch{} };
+function applyHudLayout(){
+  for(const id of HUD_IDS){
+    const el=$(id), s=HUD[id]; if(!el||!s)continue;
+    el.style.left=s.l+'px'; el.style.top=s.t+'px'; el.style.right='auto'; el.style.bottom='auto'; el.style.transform='scale('+(s.sc||1)+')';
+  }
+}
+function resetHudLayout(){
+  HUD={}; saveHud();
+  for(const id of HUD_IDS){ const el=$(id); if(!el)continue; el.style.left=el.style.top=el.style.right=el.style.bottom=el.style.transform=''; }
+}
+let hudEditing=false, hudDrag=null, hudSel=null;
+function positionSizeBar(el){ const r=el.getBoundingClientRect(), bar=$('hudSizeBar'); bar.style.left=Math.max(4,r.left+r.width/2-38)+'px'; bar.style.top=Math.max(4,r.top-46)+'px'; }
+function hudCapture(e){
+  if(!hudEditing)return; const el=e.target.closest(HUD_SEL); if(!el)return;
+  e.preventDefault(); e.stopPropagation();
+  const r=el.getBoundingClientRect();
+  if(!el.style.left||el.style.left==='auto'){ el.style.left=r.left+'px'; el.style.top=r.top+'px'; el.style.right='auto'; el.style.bottom='auto'; el.style.transform='scale('+((HUD[el.id]&&HUD[el.id].sc)||1)+')'; }
+  hudSel=el; $('hudSizeBar').style.display='flex'; positionSizeBar(el);
+  hudDrag={el,ox:e.clientX-r.left,oy:e.clientY-r.top};
+  const move=ev=>{ if(!hudDrag)return; ev.preventDefault(); hudDrag.el.style.left=(ev.clientX-hudDrag.ox)+'px'; hudDrag.el.style.top=(ev.clientY-hudDrag.oy)+'px'; positionSizeBar(hudDrag.el); };
+  const up=ev=>{
+    ev.preventDefault();
+    if(hudDrag){ HUD[hudDrag.el.id]=Object.assign(HUD[hudDrag.el.id]||{},{l:parseFloat(hudDrag.el.style.left),t:parseFloat(hudDrag.el.style.top)}); saveHud(); }
+    hudDrag=null; removeEventListener('pointermove',move,true); removeEventListener('pointerup',up,true);
+  };
+  addEventListener('pointermove',move,{capture:true,passive:false}); addEventListener('pointerup',up,{capture:true,passive:false});
+}
+addEventListener('pointerdown',hudCapture,{capture:true,passive:false});
+$('hudSmaller').onclick=()=>{ if(!hudSel)return; const s=HUD[hudSel.id]=HUD[hudSel.id]||{}; s.sc=Math.max(.6,+(s.sc||1)-.1); hudSel.style.transform='scale('+s.sc.toFixed(2)+')'; saveHud(); };
+$('hudBigger').onclick=()=>{ if(!hudSel)return; const s=HUD[hudSel.id]=HUD[hudSel.id]||{}; s.sc=Math.min(1.6,+(s.sc||1)+.1); hudSel.style.transform='scale('+s.sc.toFixed(2)+')'; saveHud(); };
+function hudEnterEdit(){ hudEditing=true; $('hud').classList.add('editing'); $('hudEditBar').classList.remove('hidden'); }
+function hudExitEdit(){ hudEditing=false; $('hud').classList.remove('editing'); $('hudEditBar').classList.add('hidden'); $('hudSizeBar').style.display='none'; hudSel=null; }
+$('bEditHud').onclick=()=>{ if(hudEditing)hudExitEdit(); else hudEnterEdit(); };
+$('hudSaveExit').onclick=hudExitEdit;
+$('hudResetAll').onclick=()=>{ if(confirm('ترجع كل أزرار التحكم لأماكنها وأحجامها الأصلية؟'))resetHudLayout(); };
 
 /* ============ القائمة + الشبكة ============ */
 let net=null;
@@ -1847,13 +1910,16 @@ function runGame(THREE){
       E('hp').style.width=Math.max(0,st.hp)+'%'; E('ar').style.width=Math.max(0,st.armor)+'%';
       const w=WEAPONS[st.cur], a=st.ammo[st.cur];
       const s=(w.melee?w.n:w.n+'  '+a.mag+' / '+a.res)+(st.reload>0?'  ↻':'');
-      const M=MISSIONS[msn.i]; let m='';
-      if(M){ m='المهمة '+(msn.i+1)+': '+M.title+'\n'+M.desc;
-        if(M.type==='kill')m+=' ('+msn.p+'/'+M.n+')'; if(M.type==='survive')m+=' ('+Math.floor(msn.p)+'/'+M.t+'ث)';
-        if(M.x!==undefined)m+='\n'+Math.round(Math.hypot(M.x-player.position.x,M.z-player.position.z))+' م'; }
-      else m='أتممت المهام الحالية — المزيد قريباً';
-      const key=s+'|'+m+'|'+st.down;
-      if(key!==lastHud){ lastHud=key; E('ammo').textContent=s; E('mission').textContent=m; E('bSwap').textContent=w.n; }
+      const M=MISSIONS[msn.i]; let m='', dist=0;
+      if(M){
+        let prog='';
+        if(M.type==='kill')prog='<div class="mProg"><i style="width:'+Math.min(100,msn.p/M.n*100)+'%"></i></div><div class="mRow">'+msn.p+' / '+M.n+' أعداء</div>';
+        else if(M.type==='survive')prog='<div class="mProg"><i style="width:'+Math.min(100,msn.p/M.t*100)+'%"></i></div><div class="mRow">'+Math.floor(msn.p)+' / '+M.t+' ث</div>';
+        if(M.x!==undefined){ dist=Math.round(Math.hypot(M.x-player.position.x,M.z-player.position.z)); prog+='<div class="mRow">📍 '+dist+' م</div>'; }
+        m='<div class="mTop"><span>🎯</span><span>المهمة '+(msn.i+1)+': '+M.title+'</span></div><div class="mDesc">'+M.desc+'</div>'+prog;
+      } else m='<div class="mTop"><span>🏁</span><span>أتممت المهام الحالية</span></div><div class="mDesc">المزيد قريباً</div>';
+      const key=s+'|'+msn.i+'|'+msn.p+'|'+dist+'|'+st.down;
+      if(key!==lastHud){ lastHud=key; E('ammo').textContent=s; E('mission').innerHTML=m; E('bSwap').textContent=w.n; }
       E('hm').style.opacity=st.hm; E('hurt').style.opacity=st.hurt*.6; E('down').style.display=st.down?'flex':'none';
       if(st.down)E('down').textContent='مصاب — انتظر زميلاً ينقذك ('+Math.max(0,Math.ceil((remotes.size?30:5)-st.downT))+')';
       E('crosshair').className=st.aim?'aim':'';
@@ -2133,7 +2199,7 @@ function runGame(THREE){
   addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
 
   progress(100,'جاهز');
-  setTimeout(()=>{ $('loading').classList.add('hidden'); $('hud').classList.remove('hidden'); requestAnimationFrame(loop); },250);
+  setTimeout(()=>{ $('loading').classList.add('hidden'); $('hud').classList.remove('hidden'); applyHudLayout(); requestAnimationFrame(loop); },250);
 }
 </script>
 </body>
