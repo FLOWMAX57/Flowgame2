@@ -136,7 +136,21 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .adrow{display:flex;gap:6px;align-items:center;margin:5px 0;font-size:12px}
 .adrow span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .adrow .pbtn{width:auto;margin:0;padding:6px 10px;font-size:11px}
-#news{position:absolute;left:56%;transform:translateX(-50%);bottom:10px;max-width:36vw;padding:7px 14px;font-size:12px;text-align:center;color:#ffd24a;direction:rtl}
+.ib{position:relative}
+.bdg{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#e0262e;color:#fff;font-size:10px;font-weight:900;line-height:17px;text-align:center;border:1px solid #0008}
+.avatar{cursor:pointer}
+#pg-profile{left:auto;width:min(460px,60vw);border-left:1px solid #ffffff1c}
+.tabs{display:flex;gap:6px;margin:4px 0 10px;position:sticky;top:56px;z-index:1}
+.tabs button{flex:1;padding:9px 4px;border-radius:12px;background:#ffffff0f;border:1px solid #ffffff22;color:#cfd5e3;font-size:12.5px;font-weight:700;font-family:inherit;position:relative}
+.tabs button.on{background:#b3141c;border-color:#ff6a6a88;color:#fff}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.mc{background:#ffffff0d;border:1px solid #ffffff1c;border-radius:12px;padding:10px 12px;text-align:right}
+.mc b{font-size:13px}.mc .t{font-size:10.5px;color:#8f97aa;margin-top:2px}.mc .x{font-size:12px;color:#d7dbe6;margin-top:4px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.mc.new{border-color:#ffcf4a88;background:#ffcf4a12}
+.mc .row{display:flex;gap:6px;margin-top:8px}.mc .row .pbtn{margin:0;flex:1}
+.od{display:inline-block;width:9px;height:9px;border-radius:50%;background:#555;margin-left:6px}.od.on{background:#33d36b;box-shadow:0 0 6px #33d36b}
+.msec{font-size:12px;color:#9aa3b5;margin:12px 0 6px;border-right:3px solid #e0262e;padding-right:8px}
+#pfBio{width:100%;box-sizing:border-box;min-height:64px;resize:none;padding:9px 12px;border-radius:12px;background:#ffffff10;border:1px solid #ffffff2a;color:#fff;font-family:inherit;font-size:14px}
 .panel.on{display:block;animation:fi .3s}
 @keyframes fi{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
 .panel h3{position:sticky;top:0;z-index:2;margin:0 -18px 10px;padding:calc(10px + env(safe-area-inset-top)) 18px 10px;background:#0b0d14;border-bottom:1px solid #ffffff18;font-size:15px;letter-spacing:2px;color:#ff5a5a;display:flex;align-items:center;justify-content:space-between}
@@ -216,6 +230,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     </div>
     <div class="grp">
       <div class="glass chip"><i class="dot" id="cdot"></i><span id="cstat">…</span></div>
+      <button class="ib" id="bMail" aria-label="البريد"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span class="bdg hidden" id="mailBdg">0</span></button>
       <button class="ib" id="bSnd" aria-label="الصوت"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6"/></svg></button>
       <button class="ib" id="bSet" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
     </div>
@@ -299,6 +314,24 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       </div>
     </div>
   </div>
+  <div class="panel glass" id="pg-profile">
+    <h3>PROFILE · الملف الشخصي<button class="pclose">✕</button></h3>
+    <label>الاسم</label><input type="text" id="pfName" maxlength="12" placeholder="اسمك">
+    <label>معرّف اللاعب (ID)</label>
+    <div style="display:flex;gap:8px;align-items:center"><b id="pfId" style="font-size:22px;letter-spacing:3px;direction:ltr">······</b><button class="pbtn alt sm" id="pfCopy" style="margin:0;width:auto">نسخ</button></div>
+    <label>شكل اللاعب</label>
+    <div class="mc" style="display:flex;justify-content:space-between;align-items:center"><span id="pfChar"></span><button class="pbtn alt sm" id="pfChars" style="margin:0;width:auto">تغيير الشخصية</button></div>
+    <label>عبارتك (بتظهر للاعبين)</label>
+    <textarea id="pfBio" maxlength="60" placeholder="اكتب عبارة قصيرة…"></textarea>
+    <div class="sub" id="pfStats" style="margin-top:8px"></div>
+    <button class="pbtn" id="pfSave" style="margin-top:10px">حفظ ونشر الملف</button>
+    <div class="sub" id="pfMsg"></div>
+  </div>
+  <div class="panel glass" id="pg-mail">
+    <h3>MAIL · البريد<button class="pclose">✕</button></h3>
+    <div class="tabs" id="mailTabs"><button data-t="inbox">📥 الوارد<span class="bdg hidden" id="inbBdg"></span></button><button data-t="friends">👥 الأصدقاء<span class="bdg hidden" id="frBdg"></span></button><button data-t="online">🌐 أونلاين</button><button data-t="find">🔎 لاعبين وغرف</button></div>
+    <div id="mailBody"></div>
+  </div>
   <div class="panel glass" id="pg-events">
     <h3>EVENTS · الأحداث<button class="pclose">✕</button></h3>
     <div class="lc" id="eventsList"></div>
@@ -329,8 +362,10 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <label class="pbtn alt sm filebtn">إضافة أغنية (أقصى 4MB)<input type="file" id="adSong" accept="audio/*" hidden></label>
     <h4>🔫 أصوات الأسلحة (أقصى 400KB)</h4>
     <div id="adSounds"></div>
-    <h4>📢 إعلان في اللوبي</h4>
-    <input type="text" id="adNews" maxlength="140" placeholder="اكتب الإعلان (فارغ = بدون)">
+    <h4>📥 رسالة في بريد اللاعبين</h4>
+    <input type="text" id="adNewsT" maxlength="60" placeholder="عنوان الرسالة">
+    <input type="text" id="adNews" maxlength="500" placeholder="نص الرسالة (فارغ = ما تنشر رسالة)">
+    <div id="adInbox" class="lc"></div>
     <h4>🎉 أحداث</h4>
     <label>مضاعفة العملات</label><div class="seg" id="adCoinX" dir="ltr"><button data-v="1">×1</button><button data-v="2">×2</button><button data-v="3">×3</button></div>
     <label>عدد المصابين</label><div class="seg" id="adZomX"><button data-v="0.5">قليل</button><button data-v="1">عادي</button><button data-v="2">كتير</button></div>
@@ -352,7 +387,6 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <div id="adShopList" class="lc"></div>
     <button class="pbtn alt sm" id="adReset" style="margin-top:14px">إعادة ضبط تقدمي</button>
   </div>
-  <div id="news" class="glass hidden"></div>
   <div class="panel glass" id="pg-set">
     <h3>SETTINGS · الإعدادات<button class="pclose">✕</button></h3>
     <label>جودة الرسوم (تُطبّق عند الدخول للعبة)</label>
@@ -434,6 +468,7 @@ import {loadModel} from './gltf.js';
 import {Music} from './music.js';
 import {createLobby} from './lobby.js';
 import * as Cloud from './cloud.js';
+import * as Social from './social.js';
 import * as Media from './media.js';
 import * as Shop from './shop.js';
 const $ = id => document.getElementById(id);
@@ -540,7 +575,8 @@ function renderAdminMedia(){
     const btns=[l]; if(c.sounds[k])btns.push(adBtn('الأصلي',()=>adRun(()=>Media.setSound(k,null))));
     adRow(box,n+(c.sounds[k]?': '+c.sounds[k].name:': الأصلي'),btns);
   }
-  if(!adDraft)$('adNews').value=c.news;     // ما نمسح الإعلان وهو لسه بيتكتب
+  { const box=$('adInbox'); box.innerHTML='';
+    c.inbox.forEach(m=>adRow(box,(m.title||'')+' — '+m.text.slice(0,40),[adBtn('حذف',()=>adRun(()=>Media.removeInbox(m.id)))])); }
   for(const [id,key] of [['adCoinX','coinX'],['adZomX','zombieX']]) document.querySelectorAll('#'+id+' button').forEach(b=>{ b.classList.toggle('on',+b.dataset.v===(adPick[key]??c[key])); b.onclick=()=>{ adPick[key]=+b.dataset.v; renderAdminMedia(); }; });
 }
 adFile($('adBg'),f=>Media.setBackground(f,step));
@@ -548,8 +584,8 @@ adFile($('adSplash'),f=>Media.setSplash(f,step));
 $('adSplashOff').onclick=()=>adRun(()=>Media.setSplash(null));
 adFile($('adSong'),f=>Media.addSong(f,step));
 $('adBgOff').onclick=()=>adRun(()=>Media.setBackground(null));
-$('adSave').onclick=()=>adRun(async()=>{ await Media.setOptions({news:$('adNews').value.trim(),coinX:adPick.coinX??Media.config.coinX,zombieX:adPick.zombieX??Media.config.zombieX}); adPick={coinX:null,zombieX:null}; adDraft=false; });
-$('adNews').oninput=()=>{ adDraft=true; };
+$('adSave').onclick=()=>adRun(async()=>{ const txt=$('adNews').value.trim(); if(txt){ await Media.postInbox($('adNewsT').value.trim(),txt); $('adNews').value=''; $('adNewsT').value=''; } await Media.setOptions({coinX:adPick.coinX??Media.config.coinX,zombieX:adPick.zombieX??Media.config.zombieX}); adPick={coinX:null,zombieX:null}; adDraft=false; });
+$('adNews').oninput=$('adNewsT').oninput=()=>{ adDraft=true; };
 /* ---- شحن عملات + متجر (إدارة) ---- */
 let shType='jacket';
 function shColorUI(){ const hide=['cap','mask','shades'].includes(shType); $('shAddColorLbl').style.display=hide?'none':''; $('shAddColor').style.display=hide?'none':''; }
@@ -739,7 +775,7 @@ $('retry').onclick=()=>start();
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js'];
+const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js'];
 // GitHub Pages/raw ما بيرجعوا ترويسة CORS، فما نقدر نقرأ محتواهم من جوا تطبيق مثبّت.
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
@@ -818,7 +854,7 @@ async function start(){
 
 /* ============ اللوبي السينمائي ============ */
 let lobby=null, page='home', preview=selected;
-const MODE={home:'home',chars:'chars',vault:'vault',mp:'home',acc:'home',events:'home',admin:'home',set:'home',shop:'home'};
+const MODE={home:'home',chars:'chars',vault:'vault',mp:'home',acc:'home',events:'home',admin:'home',set:'home',shop:'home',profile:'home',mail:'home'};
 const SVG_SND=['<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6"/>','<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/>'];
 function refreshTop(){
   $('lvl').textContent=$('hlvl').textContent=getLevel(); $('coins').textContent=getCoins();
@@ -947,18 +983,117 @@ function go(p){
   if(page==='vault'&&p!=='vault'){ vsel=null; if(lobby){ lobby.setWeapon(null); lobby.setChar(selected); } preview=selected; }
   page=p;
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
-  for(const k of ['chars','vault','shop','mp','acc','events','admin','set']) $('pg-'+k).classList.toggle('on',k===p);
+  for(const k of ['chars','vault','shop','mp','acc','events','admin','set','profile','mail']) $('pg-'+k).classList.toggle('on',k===p);
   if(p!=='set') $('pg-guide').classList.remove('on');
   $('hero').style.display=(p==='home')?'':'none';
   document.querySelector('.qcards').style.display=(p==='home')?'':'none';
   if(lobby)lobby.setMode(MODE[p]);
   if(p==='chars')renderCards(); if(p==='vault')renderVault();
   if(p==='shop')renderShop();
-  if(p==='acc')renderMyId();
+  if(p==='acc')renderMyId(); if(p==='profile')renderProfile(); if(p==='mail')renderMail();
   if(p==='events')renderEvents(); if(p==='admin'){ renderAdmin(); pullMedia(); }
-  $('news').classList.toggle('hidden',!Media.config.news||p!=='home');
   refreshTop();
 }
+
+/* ================= الملف الشخصي + البريد + الأصدقاء ================= */
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const readProf=()=>{ try{ return JSON.parse(localStorage.ls_prof||'{}'); }catch{ return {}; } };
+const charName=k=>k==='flow'?'FLOW — فلو، سريع / مراوغ':'RMOX — الناجي، مقاتل / مستكشف';
+let mailTab='inbox', frPending=0;
+const inboxSeen=()=>+localStorage.ls_inbox_seen||0;
+const unreadInbox=()=>(Media.config.inbox||[]).filter(m=>m.ts>inboxSeen()).length;
+function badge(el,n){ el.textContent=n>9?'9+':n; el.classList.toggle('hidden',!n); }
+function badges(){ badge($('inbBdg'),unreadInbox()); badge($('frBdg'),frPending); badge($('mailBdg'),unreadInbox()+frPending); }
+$('bMail').onclick=()=>go(page==='mail'?'home':'mail');
+document.querySelector('.avatar').onclick=()=>go('profile');
+
+async function renderProfile(){
+  const pr=readProf(), sv=readSave();
+  $('pfName').value=localStorage.ls_name||''; $('pfBio').value=pr.bio||''; $('pfChar').textContent=charName(selected);
+  $('pfStats').textContent='LV '+getLevel()+' • قتلى '+(sv.kills||0)+' • مهام '+(sv.msn||0);
+  $('pfMsg').textContent=''; $('pfId').textContent='…';
+  $('pfId').textContent=(await Cloud.myId())||'يحتاج إنترنت أول مرة';
+}
+$('pfChars').onclick=()=>go('chars');
+$('pfCopy').onclick=async()=>{ const v=$('pfId').textContent; if(!/^\d{6}$/.test(v))return; try{ await navigator.clipboard.writeText(v); $('pfCopy').textContent='✔'; setTimeout(()=>$('pfCopy').textContent='نسخ',1500); }catch{} };
+$('pfSave').onclick=async()=>{
+  const name=$('pfName').value.trim()||'لاعب', bio=$('pfBio').value.trim(), sv=readSave();
+  localStorage.ls_name=name; $('pname').value=name; localStorage.ls_prof=JSON.stringify({bio});
+  $('pfMsg').textContent='جاري النشر…';
+  try{ await Social.publishProfile({name,bio,char:selected,lvl:getLevel(),kills:sv.kills||0,msn:sv.msn||0}); $('pfMsg').textContent='✔ اتنشر ملفك، اللاعبين بقدروا يلقوك بالاسم أو الـ ID'; beat(); }
+  catch(e){ $('pfMsg').textContent=Social.errText(e); }
+};
+async function beat(){ if(localStorage.ls_pub!=='1'||!navigator.onLine)return; try{ await Social.beat(localStorage.ls_name); }catch{} }
+setInterval(beat,60000); setTimeout(beat,4000);
+
+function profCard(p,extra){
+  const d=document.createElement('div'); d.className='mc';
+  d.innerHTML='<b>'+esc(p.name)+'</b> <span class="t" style="display:inline">ID '+esc(p.pid||p.id)+(p.lvl?' • LV '+p.lvl:'')+'</span>'
+    +(p.bio?'<div class="x">'+esc(p.bio)+'</div>':'')+(p.kills!==undefined?'<div class="t">قتلى '+p.kills+' • مهام '+(p.msn||0)+' • '+(p.char==='flow'?'FLOW':'RMOX')+'</div>':'');
+  if(extra)d.appendChild(extra); return d;
+}
+function btnRow(...bs){ const r=document.createElement('div'); r.className='row'; bs.forEach(([t,fn,alt])=>{ const b=document.createElement('button'); b.className='pbtn sm'+(alt?' alt':''); b.textContent=t; b.onclick=fn; r.appendChild(b); }); return r; }
+const note=(box,t)=>{ box.innerHTML='<div class="sub">'+esc(t)+'</div>'; };
+document.querySelectorAll('#mailTabs button').forEach(b=>b.onclick=()=>{ mailTab=b.dataset.t; renderMail(); });
+
+async function addFriendFlow(p,btn){
+  btn.disabled=true; btn.textContent='…';
+  try{ await Social.sendRequest(p); btn.textContent='✔ اتبعت الطلب'; }catch(e){ btn.textContent=Social.errText(e); btn.disabled=false; }
+}
+async function renderMail(){
+  document.querySelectorAll('#mailTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===mailTab));
+  const box=$('mailBody'), my=mailTab; box.innerHTML='';
+  if(my==='inbox'){
+    const list=[...(Media.config.inbox||[])].sort((a,b)=>b.ts-a.ts), seen=inboxSeen();
+    if(!list.length)return note(box,'ما في رسائل جديدة. إعلانات الإدارة بتجي هنا.');
+    const g=document.createElement('div'); g.className='mgrid';
+    list.forEach(m=>{ const d=document.createElement('div'); d.className='mc'+(m.ts>seen?' new':''); d.innerHTML='<b>'+(m.ts>seen?'🆕 ':'📢 ')+esc(m.title)+'</b><div class="t">'+new Date(m.ts).toLocaleString('ar')+'</div><div class="x">'+esc(m.text)+'</div>'; g.appendChild(d); });
+    box.appendChild(g);
+    localStorage.ls_inbox_seen=String(Math.max(...list.map(m=>m.ts))); badges();
+    return;
+  }
+  if(my==='friends'){
+    note(box,'جاري التحميل…');
+    try{
+      const st=await Social.friendsState(); if(mailTab!==my)return; box.innerHTML=''; frPending=st.incoming.length; badges();
+      const sec=(t,items,mk)=>{ if(!items.length)return; const h=document.createElement('div'); h.className='msec'; h.textContent=t; box.appendChild(h); const g=document.createElement('div'); g.className='mgrid'; items.forEach(i=>g.appendChild(mk(i))); box.appendChild(g); };
+      sec('طلبات صداقة وصلتك',st.incoming,i=>profCard({name:i.name,pid:i.pid},btnRow(['قبول',async()=>{ await Social.respond(i.rid,true); renderMail(); }],['رفض',async()=>{ await Social.respond(i.rid,false); renderMail(); },1])));
+      const frs=await Promise.all(st.friends.map(async f=>({...f,prof:await Social.getProfile(f.pid).catch(()=>null),on:await Social.isOnline(f.pid).catch(()=>false)}))); if(mailTab!==my)return;
+      sec('أصدقائي',frs,f=>{ const d=profCard(f.prof?{...f.prof}:{name:f.name,pid:f.pid},btnRow(['إزالة',async()=>{ await Social.removeRequest(f.rid); renderMail(); },1])); d.querySelector('b').insertAdjacentHTML('afterbegin','<i class="od'+(f.on?' on':'')+'"></i>'); return d; });
+      sec('طلبات أرسلتها (بانتظار الرد)',st.outgoing,i=>profCard({name:i.name,pid:i.pid},btnRow(['إلغاء الطلب',async()=>{ await Social.removeRequest(i.rid); renderMail(); },1])));
+      if(!st.incoming.length&&!frs.length&&!st.outgoing.length)note(box,'ما عندك أصدقاء لسه. ابحث عن لاعبين من خانة «لاعبين وغرف» وأضفهم.');
+    }catch(e){ note(box,Social.errText(e)); }
+    return;
+  }
+  if(my==='online'){
+    note(box,'جاري البحث عن المتصلين…');
+    try{
+      const mine=await Cloud.myId(); const rows=(await Social.onlineNow()).filter(r=>r.pid!==mine).sort((a,b)=>b.ts-a.ts); if(mailTab!==my)return; box.innerHTML='';
+      const h=document.createElement('div'); h.className='msec'; h.textContent='اللاعبين المتصلين الآن ('+rows.length+') — بيظهروا لو نشروا ملفهم'; box.appendChild(h);
+      const g=document.createElement('div'); g.className='mgrid'; box.appendChild(g);
+      for(const r of rows){
+        const p=await Social.getProfile(r.pid).catch(()=>null); if(mailTab!==my)return; const full=p?{...p}:{name:r.name,pid:r.pid};
+        const row=btnRow(['إضافة صديق',()=>{},0]); const bt=row.firstChild; bt.onclick=()=>p&&addFriendFlow(p,bt); const c=profCard(full,row); c.querySelector('b').insertAdjacentHTML('afterbegin','<i class="od on"></i>'); g.appendChild(c); }
+      if(!rows.length)note(box,'ما في لاعبين متصلين هسه.');
+    }catch(e){ note(box,Social.errText(e)); }
+    return;
+  }
+  // find: بحث عن ملفات + غرف مفتوحة
+  box.innerHTML='<div style="display:flex;gap:8px"><input type="text" id="mailQ" placeholder="اسم اللاعب أو رقم الـ ID" maxlength="12" style="flex:1"><button class="pbtn sm" id="mailGo" style="margin:0;width:90px">بحث</button></div><div id="mailRes" style="margin-top:10px"></div><div class="msec">🚪 الغرف المفتوحة</div><div class="sub">الغرف القريبة منك (واي فاي / نقطة اتصال).</div><button class="pbtn alt sm" id="mailRooms">بحث عن غرف مفتوحة</button>';
+  $('mailRooms').onclick=()=>{ go('mp'); setTimeout(()=>$('scan')&&$('scan').click(),200); };
+  const go1=async()=>{
+    const q=$('mailQ').value.trim(), res=$('mailRes'); if(!q)return; note(res,'جاري البحث…');
+    try{
+      const rows=await Social.searchProfiles(q); res.innerHTML=''; if(!rows.length)return note(res,'ما لقيت لاعب بالاسم/الرقم دا (لازم يكون نشر ملفو).');
+      const g=document.createElement('div'); g.className='mgrid'; res.appendChild(g);
+      rows.forEach(p=>{ const row=btnRow(['إضافة صديق',()=>{},0]); const bt=row.firstChild; bt.onclick=()=>addFriendFlow(p,bt); g.appendChild(profCard(p,row)); });
+    }catch(e){ note(res,Social.errText(e)); }
+  };
+  $('mailGo').onclick=go1; $('mailQ').onkeydown=e=>{ if(e.key==='Enter')go1(); };
+}
+async function pollFriends(){ if(localStorage.ls_pub!=='1'||!navigator.onLine)return; try{ frPending=(await Social.friendsState()).incoming.length; badges(); }catch{} }
+setInterval(pollFriends,120000); setTimeout(pollFriends,6000);
+
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
 document.querySelectorAll('#pg-acc,#pg-mp,#pg-admin,#pg-set,#pg-guide').forEach(pn=>{   // المحتوى في أعمدة، والعنوان فوق ثابت
   const body=document.createElement('div'); body.className='pbody';
@@ -976,7 +1111,7 @@ function bgMusic(){
   else { Media.Songs.stop(); if(!started&&!$('menu').classList.contains('hidden'))Music.start(); }
 }
 async function applyMedia(){
-  const c=Media.config; $('news').textContent=c.news?'📢 '+c.news:''; $('news').classList.toggle('hidden',!c.news||page!=='home');
+  const c=Media.config; badges();
   bgMusic(); applySplash();
   if(!lobby)return;
   const want=c.bg?c.bg.id:null, target=lobby; if(bgShown&&bgShown.lobby===target&&bgShown.id===want)return;
