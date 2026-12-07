@@ -29,6 +29,22 @@ service cloud.firestore {
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
       allow update, delete: if false;
     }
+    // ---- الملفات الشخصية والأصدقاء (صاحب الـ ID بس يكتب) ----
+    function ownsPid(pid) { return request.auth != null && get(/databases/$(database)/documents/playerIds/$(pid)).data.uid == request.auth.uid; }
+    match /profiles/{pid} {
+      allow read: if true;
+      allow write: if ownsPid(pid) && request.resource.data.uid == request.auth.uid;
+    }
+    match /presence/{pid} {
+      allow read: if true;
+      allow write: if ownsPid(pid) && request.resource.data.uid == request.auth.uid;
+    }
+    match /requests/{id} {
+      allow create: if request.auth != null && request.resource.data.fromUid == request.auth.uid;
+      allow read, delete: if request.auth != null && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if request.auth != null && resource.data.toUid == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+    }
     match /wallets/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if (request.auth != null && request.auth.uid == uid) || isAdmin();
