@@ -446,6 +446,12 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 </div>
 <div id="rot"><i>📱</i>دوّر الهاتف أفقياً للعب</div>
 
+<div id="islLoad" class="screen hidden" style="z-index:90;background:radial-gradient(ellipse at 50% 30%,#0d2a33 0%,#05060a 75%)">
+  <h2>🏝 جزيرة <span>الأصدقاء</span></h2>
+  <div class="sub" id="islTxt">جاري الاتصال…</div>
+  <div class="bar"><i id="islBar"></i></div>
+</div>
+<div id="islToast" class="hidden" style="position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:95;background:#7a1a1a;color:#fff;padding:10px 18px;border-radius:12px;font-size:14px;max-width:86vw;text-align:center;box-shadow:0 4px 16px #000a"></div>
 <div id="loading" class="screen hidden">
   <h2>LAST <span>SIGNAL</span></h2>
   <div class="sub" id="ltxt">جاري التحميل…</div>
@@ -1062,17 +1068,36 @@ document.querySelectorAll('#mailTabs button').forEach(b=>b.onclick=()=>{ mailTab
 
 /* ================= جزيرة الأصدقاء ================= */
 let isl=null, islBusy=false;
+function islToast(t){ const e=$('islToast'); e.textContent=t; e.classList.remove('hidden'); clearTimeout(islToast.t); islToast.t=setTimeout(()=>e.classList.add('hidden'),5000); }
+const islStep=(pct,txt)=>{ $('islBar').style.width=pct+'%'; if(txt)$('islTxt').textContent=txt; };
+// فحص نت حقيقي (مش بس navigator.onLine): نوصّل لخوادم Google فعلاً
+async function hasNet(){
+  if(!navigator.onLine)return false;
+  const c=new AbortController(), t=setTimeout(()=>c.abort(),6000);
+  try{ await fetch('https://firestore.googleapis.com/',{mode:'no-cors',cache:'no-store',signal:c.signal}); return true; }catch{ return false; }finally{ clearTimeout(t); }
+}
 async function openIsland(room,roomName){
   if(isl||islBusy)return; islBusy=true;
+  const load=$('islLoad'); load.classList.remove('hidden'); islStep(5,'نتأكد من الإنترنت…');
+  const fail=m=>{ load.classList.add('hidden'); if(isl){ try{isl.dispose();}catch{} isl=null; } $('menu').classList.remove('hidden'); if(lobby)lobby.resume(); try{Media.Songs.scale=1; Media.Songs.apply();}catch{} islToast(m); };
   try{
-    if(!navigator.onLine)throw new Error('OFFLINE');
+    if(!await hasNet()){ fail('🌐 الجزيرة ما بتفتح من غير إنترنت — اتصل بالنت وجرب تاني'); islBusy=false; return; }
+    islStep(25,'تحميل محرك 3D…');
     const [THREE,{createIsland}]=await Promise.all([loadThree(),import('./island.js')]);
-    const pid=room||await Cloud.myId(); if(!pid)throw new Error('OFFLINE');
-    $('menu').classList.add('hidden'); if(lobby)lobby.pause(); try{Media.Songs.scale=.3; Media.Songs.apply();}catch{}
+    islStep(55,'جاري تجهيز الحساب…');
+    const myPid=await Cloud.myId(), pid=room||myPid; if(!pid)throw new Error('OFFLINE');
+    islStep(70,'بناء الجزيرة…'); await new Promise(r=>setTimeout(r,30));
     const nm=(localStorage.ls_name||$('pname').value||'لاعب').slice(0,12);
-    isl=createIsland(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,quality:SET.q,room:pid,myPid:await Cloud.myId(),roomName:roomName?('جزيرة '+roomName):'جزيرتي',ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
-    isl.onExit=closeIsland;
-  }catch(e){ alert('جزيرة الأصدقاء: '+(e&&e.message==='OFFLINE'?'تحتاج إنترنت':(e&&e.message)||'فشل')); $('menu').classList.remove('hidden'); }
+    $('menu').classList.add('hidden'); if(lobby)lobby.pause(); try{Media.Songs.scale=.3; Media.Songs.apply();}catch{}
+    isl=createIsland(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,quality:SET.q,room:pid,myPid,roomName:roomName?('جزيرة '+roomName):'جزيرتي',ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
+    isl.onExit=closeIsland; isl.onLost=m=>{ closeIsland().then(()=>islToast(m)); };
+    islStep(88,'الاتصال بالجزيرة…');
+    await isl.ready;               // لو فشل الاتصال بيرجع للوبي
+    islStep(100); load.classList.add('hidden');
+  }catch(e){
+    const m=e&&e.message, t=m==='DENIED'?'قاعدة البيانات رافضة — انشر قواعد Firestore الجديدة (FIREBASE.md)':(m==='OFFLINE'||/HTTP_|fetch|Failed/i.test(m||''))?'🌐 ما قدرنا نتصل بالإنترنت — جرب تاني':'تعذّر فتح الجزيرة: '+(m||'');
+    fail(t);
+  }
   islBusy=false;
 }
 async function closeIsland(){

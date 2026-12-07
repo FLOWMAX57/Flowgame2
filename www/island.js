@@ -128,14 +128,19 @@ export function createIsland(THREE, o) {
     const b = $('.mic'); b.classList.toggle('off', !rtc.stream || !rtc.micOn); b.textContent = rtc.stream && rtc.micOn ? '🎙' : '🔇';
   }
   let live = true;
-  (async () => {
+  const ready = (async () => {
     say('جاري الاتصال…', 0);
-    try { await rtc.join(); } catch (e) { say('تعذّر الدخول: ' + (e && e.message === 'DENIED' ? 'انشر قواعد Firestore الجديدة (FIREBASE.md)' : e && e.message === 'OFFLINE' ? 'ما في إنترنت' : (e && e.message) || ''), 0); return; }
+    await rtc.join();                                   // يرمي خطأ لو ما في نت/قواعد
     if (!live) { rtc.leave(); return; }
     micUI(); chips();
     if (rtc.micError) say(rtc.micError === 'NotAllowedError' ? '🎙 المايك ممنوع — اسمح له من إعدادات التطبيق' : '🎙 ما لقيت مايك — تقدر تسمع وتكتب إيموجي بس', 6000);
     else say('🎙 المايك شغال — اتكلم وصحابك بسمعوك', 4000);
   })();
+  ready.catch(() => {});
+  // انقطع النت وانت في الجزيرة: نرجعك للوبي
+  const lost = () => { if (live && api.onLost) { live = false; api.onLost('🌐 انقطع الإنترنت — رجعناك للوبي'); } };
+  addEventListener('offline', lost);
+  const netT = setInterval(() => { if (!navigator.onLine || rtc.fails >= 4) lost(); }, 2000);
 
   /* ---- تحكم ---- */
   const keys = {}; let jx = 0, jy = 0, yaw = me.yaw0, pitch = .38, joyId = null, lookId = null, lx = 0, ly = 0;
@@ -228,9 +233,9 @@ export function createIsland(THREE, o) {
   raf = requestAnimationFrame(frame);
 
   const api = {
-    root, rtc, onExit: null, me, others,
+    root, rtc, ready, onExit: null, onLost: null, me, others,
     async dispose() {
-      live = false; cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', kd); removeEventListener('resize', resize);
+      live = false; clearInterval(netT); removeEventListener('offline', lost); cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', kd); removeEventListener('resize', resize);
       try { await rtc.leave(); } catch {}
       try { renderer.dispose(); } catch {} root.remove();
     }
