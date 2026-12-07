@@ -42,6 +42,9 @@ export class IslandRTC {
   }
 
   async beat() {
+    try { await this.beat0(); this.fails = 0; } catch (e) { this.fails = (this.fails || 0) + 1; throw e; }
+  }
+  async beat0() {
     await call('PATCH', '/isl_peers/' + this.room + '_' + this.pid, toDoc({ room: this.room, pid: this.pid, uid: this.uid, name: this.name, char: this.char, o: JSON.stringify(this.outfit), ts: Date.now() }));
   }
 
