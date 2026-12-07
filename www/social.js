@@ -58,6 +58,11 @@ export async function onlineNow() {
   const rows = await query('presence', [['ts', 'GREATER_THAN_OR_EQUAL', Date.now() - ONLINE_MS]], 40);
   return rows.map(r => ({ ...r, pid: r.id }));
 }
+/* ---------- جزيرة الأصدقاء: كم لاعب في جزيرة فلان الآن ---------- */
+export async function islandPeers(room) {
+  const rows = await query('isl_peers', [['room', 'EQUAL', String(room)]], 12);
+  return rows.filter(r => Date.now() - r.ts < 20000);
+}
 export async function isOnline(pid) { const d = await call('GET', '/presence/' + pid); return !!d && Date.now() - +fromDoc(d).ts < ONLINE_MS; }
 
 /* ---------- الأصدقاء ---------- */
@@ -82,3 +87,5 @@ export async function respond(rid, accept) {
 }
 export const removeRequest = rid => call('DELETE', '/requests/' + rid);
 export const errText = e => ({ OFFLINE: 'ما في إنترنت أو الحساب ما اتجهز', DENIED: 'قاعدة البيانات رافضة — انشر قواعد Firestore الجديدة (FIREBASE.md)', EXISTS: 'الطلب مرسل قبل كده', SELF: 'دا رقمك إنت 🙂' }[e && e.message] || 'حصل خطأ: ' + ((e && e.message) || ''));
+
+export { call, query, toDoc, fromDoc, me };

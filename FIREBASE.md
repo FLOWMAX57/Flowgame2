@@ -45,6 +45,15 @@ service cloud.firestore {
       allow update: if request.auth != null && resource.data.toUid == request.auth.uid
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
     }
+    match /isl_peers/{id} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+    match /isl_sig/{id} {
+      allow create: if request.auth != null && request.resource.data.fromUid == request.auth.uid;
+      allow read, delete: if request.auth != null && resource.data.toUid == request.auth.uid;
+    }
     match /wallets/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if (request.auth != null && request.auth.uid == uid) || isAdmin();
