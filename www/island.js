@@ -10,31 +10,35 @@ export function createIsland(THREE, o) {
   <div class="itop"><button class="ib" data-a="exit" aria-label="خروج">✕</button><div class="ttl"></div><button class="ib mic" data-a="mic" aria-label="المايك">🎙</button></div>
   <div class="ipeers"></div><div class="imsg"></div>
   <div class="ijoy"><i></i></div>
+  <button class="isit hidden" data-a="sit">🪑 اجلس</button>
   <div class="iemo">${EMOJIS.map(e => `<button data-e="${e}">${e}</button>`).join('')}</div>`;
   document.body.appendChild(root);
-  const $ = s => root.querySelector(s), cv = $('canvas'), msg = $('.imsg');
+  const $ = s => root.querySelector(s), cv = $('canvas'), msg = $('.imsg'), seatBtn = $('.isit');
   const say = (t, ms = 4000) => { msg.textContent = t; msg.style.opacity = t ? 1 : 0; clearTimeout(say.t); if (t && ms) say.t = setTimeout(() => (msg.style.opacity = 0), ms); };
 
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: o.quality !== 'low', powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, o.quality === 'low' ? 1 : 1.75));
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .1, 200);
   scene.background = new THREE.Color(0xf2a36b); scene.fog = new THREE.Fog(0xf2a36b, 40, 110);
+  const SH = o.quality !== 'low';
+  if (SH) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
   scene.add(new THREE.HemisphereLight(0xffe3c4, 0x2f4a66, 1.05));
   const sun = new THREE.DirectionalLight(0xffc48a, 1.6); sun.position.set(-20, 18, 14); scene.add(sun);
+  if (SH) { sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -17; c.right = c.top = 17; c.near = 5; c.far = 70; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; }
   const M = (c, r = .9) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: true });
 
   /* ---- الجزيرة ---- */
   const sea = new THREE.Mesh(new THREE.CircleGeometry(160, 48), new THREE.MeshStandardMaterial({ color: 0x1c6f96, roughness: .25, metalness: .1 }));
   sea.rotation.x = -Math.PI / 2; sea.position.y = -.35; scene.add(sea);
-  const sand = new THREE.Mesh(new THREE.CylinderGeometry(R_ISLAND, R_ISLAND + 2.2, 1.2, 40), M(0xe8cf9a)); sand.position.y = -.6; scene.add(sand);
-  const grass = new THREE.Mesh(new THREE.CylinderGeometry(R_ISLAND - 3.5, R_ISLAND - 3, .25, 40), M(0x5d9a47)); grass.position.y = .02; scene.add(grass);
+  const sand = new THREE.Mesh(new THREE.CylinderGeometry(R_ISLAND, R_ISLAND + 2.2, 1.2, 40), M(0xe8cf9a)); sand.position.y = -.6; sand.receiveShadow = true; scene.add(sand);
+  const grass = new THREE.Mesh(new THREE.CylinderGeometry(R_ISLAND - 3.5, R_ISLAND - 3, .25, 40), M(0x5d9a47)); grass.position.y = .02; grass.receiveShadow = true; scene.add(grass);
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const colliders = [];
   const palm = (x, z, s = 1) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rnd() * 6;
     const t = new THREE.Mesh(new THREE.CylinderGeometry(.14 * s, .22 * s, 3.6 * s, 6), M(0x8a5a35)); t.position.y = 1.8 * s; t.rotation.z = .12; g.add(t);
     for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.ConeGeometry(.22 * s, 1.9 * s, 4), M(0x2f8a3c)); l.position.set(Math.cos(i) * .9 * s + .4, 3.6 * s, Math.sin(i) * .9 * s); l.rotation.set(Math.sin(i) * 1.2, 0, -Math.cos(i) * 1.2); g.add(l); }
-    scene.add(g); colliders.push([x, z, .5 * s]);
+    g.traverse(m => { m.castShadow = true; }); scene.add(g); colliders.push([x, z, .5 * s]);
   };
   for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + rnd() * .3, r = 11 + rnd() * 1.3; palm(Math.cos(a) * r, Math.sin(a) * r, .9 + rnd() * .5); }
   const rock = (x, z, s) => { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), M(0x7d8087)); m.position.set(x, s * .4, z); m.scale.y = .7; scene.add(m); colliders.push([x, z, s * .9]); };
@@ -45,7 +49,29 @@ export function createIsland(THREE, o) {
   const flame = new THREE.Mesh(new THREE.ConeGeometry(.35, 1.1, 6), new THREE.MeshBasicMaterial({ color: 0xff8a1f })); flame.position.y = .8; fire.add(flame);
   const flame2 = new THREE.Mesh(new THREE.ConeGeometry(.2, .7, 6), new THREE.MeshBasicMaterial({ color: 0xffe066 })); flame2.position.y = .7; fire.add(flame2);
   const fl = new THREE.PointLight(0xff9a3c, 14, 14, 1.6); fl.position.y = 1.2; fire.add(fl); colliders.push([0, 0, .9]);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, b = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, 1.7, 8), M(0x9c6a3e)); b.rotation.z = Math.PI / 2; b.rotation.y = -a; b.position.set(Math.cos(a) * 3.3, .32, Math.sin(a) * 3.3); scene.add(b); }
+  /* ---- مقاعد حقيقية: جذوع حول النار + كراسي خشب + طاولة بكراسي ---- */
+  const seats = [];   // {x,z,ry,h}  ry = اتجاه نظر الجالس
+  const toward = (x, z, tx = 0, tz = 0) => Math.atan2(tx - x, tz - z);
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * 6.283, x = Math.cos(a) * 3.3, z = Math.sin(a) * 3.3, b = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 1.5, 10), M(0x9c6a3e)); b.castShadow = b.receiveShadow = true;
+    b.rotation.z = Math.PI / 2; b.rotation.y = -a; b.position.set(x, .22, z); scene.add(b); seats.push({ x, z, ry: toward(x, z), h: .5 });
+  }
+  const woodM = M(0xa4743f, .8), woodD = M(0x7a522b, .8);
+  function chair(x, z, ry) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
+    const bx = (w, h, d, px, py, pz, m = woodM) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    bx(.62, .07, .6, 0, .43, 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(.06, .43, .06, sx * .26, .215, sz * .25, woodD);
+    bx(.62, .08, .06, 0, .96, -.28); bx(.06, .5, .06, -.26, .72, -.28, woodD); bx(.06, .5, .06, .26, .72, -.28, woodD);
+    for (const yy of [.72, .84]) bx(.5, .05, .03, 0, yy, -.285, woodD);
+    for (const sx of [-1, 1]) bx(.05, .05, .5, sx * .3, .62, -.02, woodD);       // مساند الأيدي
+    scene.add(g); seats.push({ x: x - Math.sin(ry) * .04, z: z - Math.cos(ry) * .04, ry, h: .47 }); colliders.push([x - Math.sin(ry) * .3, z - Math.cos(ry) * .3, .2]);
+  }
+  for (let i = 0; i < 5; i++) { const a = (i + .5) / 5 * 6.283 + .3, x = Math.cos(a) * 6.2, z = Math.sin(a) * 6.2; chair(x, z, toward(x, z)); }
+  { const tx = -7.2, tz = 5.2, t = new THREE.Group(); t.position.set(tx, 0, tz);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(.75, .75, .07, 16), woodM); top.position.y = .76; top.castShadow = top.receiveShadow = true; t.add(top);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, .76, 8), woodD); leg.position.y = .38; t.add(leg); scene.add(t); colliders.push([tx, tz, .8]);
+    for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + .6, x = tx + Math.cos(a) * 1.45, z = tz + Math.sin(a) * 1.45; chair(x, z, toward(x, z, tx, tz)); } }
   // رصيف
   const dock = new THREE.Mesh(new THREE.BoxGeometry(2.4, .2, 9), M(0x9c7a4a)); dock.position.set(0, .1, R_ISLAND + 2); scene.add(dock);
   // فوانيس
@@ -69,10 +95,10 @@ export function createIsland(THREE, o) {
     const nm = sprite(name || '…'); nm.position.y = 2.35; a.add(nm); const sp = speakIcon(); sp.position.set(0, 2.78, 0); a.add(sp);
     a.userData.nm = nm; a.userData.sp = sp; a.userData.walkT = 0; scene.add(a); return a;
   }
-  const sa = (Number(o.myPid) || 0) % 8 * .785, me = { a: avatar(o.me.char, o.me.outfit, o.me.name), x: Math.sin(sa) * 6, z: Math.cos(sa) * 6, ry: sa + Math.PI, v: 0, yaw0: sa };
+  const SIT_R = 1.9, sa = (Number(o.myPid) || 0) % 8 * .785, me = { sit: -1, y: 0, vx: 0, vz: 0, turn: 0, a: avatar(o.me.char, o.me.outfit, o.me.name), x: Math.sin(sa) * 6, z: Math.cos(sa) * 6, ry: sa + Math.PI, v: 0, yaw0: sa };
   me.a.position.set(me.x, 0, me.z);
   const others = new Map();
-  const addOther = (pid, i) => { let r = others.get(pid); if (!r) { r = { a: avatar(i.char, i.o, i.name), x: 0, z: 0, tx: 0, tz: 0, ry: 0, tr: 0, got: false, v: 0 }; r.a.visible = false; others.set(pid, r); } return r; };
+  const addOther = (pid, i) => { let r = others.get(pid); if (!r) { r = { a: avatar(i.char, i.o, i.name), x: 0, z: 0, tx: 0, tz: 0, ry: 0, tr: 0, got: false, v: 0, sit: -1, y: 0 }; r.a.visible = false; others.set(pid, r); } return r; };
   const gone = pid => { const r = others.get(pid); if (!r) return; scene.remove(r.a); others.delete(pid); chips(); };
 
   /* ---- شبكة + صوت ---- */
@@ -83,7 +109,7 @@ export function createIsland(THREE, o) {
       left(pid) { gone(pid); },
       msg(pid, m) {
         const r = others.get(pid); if (!r) return;
-        if (m.t === 'p') { r.tx = m.x; r.tz = m.z; r.tr = m.r; if (!r.got) { r.got = true; r.x = m.x; r.z = m.z; r.ry = m.r; r.a.visible = true; } }
+        if (m.t === 'p') { r.tx = m.x; r.tz = m.z; r.tr = m.r; r.sit = m.s == null ? -1 : m.s; if (!r.got) { r.got = true; r.x = m.x; r.z = m.z; r.ry = m.r; r.a.visible = true; } }
         else if (m.t === 'e') bubble(r.a, String(m.e).slice(0, 4));
         else if (m.t === 'hi') {}
       },
@@ -127,6 +153,7 @@ export function createIsland(THREE, o) {
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.e) { bubble(me.a, b.dataset.e); rtc.reliable({ t: 'e', e: b.dataset.e }); }
+    else if (b.dataset.a === 'sit') toggleSit();
     else if (b.dataset.a === 'exit') api.onExit && api.onExit();
     else if (b.dataset.a === 'mic') {
       if (!rtc.stream) { rtc.mic().then(() => { micUI(); if (rtc.stream) { for (const p of rtc.peers.values()) { /* المسارات الجديدة تحتاج إعادة تفاوض: نعيد الاتصال */ rtc.drop(p.info.pid, true); } say('🎙 المايك اشتغل'); } else say('🎙 المايك ممنوع — اسمح له من إعدادات التطبيق', 5000); }); return; }
@@ -134,39 +161,68 @@ export function createIsland(THREE, o) {
     }
   });
 
+  const nearSeat = () => {
+    let best = -1, bd = SIT_R; const taken = new Set([...others.values()].map(r => r.sit));
+    seats.forEach((c, i) => { if (taken.has(i)) return; const d = Math.hypot(c.x - me.x, c.z - me.z); if (d < bd) { bd = d; best = i; } });
+    return best;
+  };
+  function toggleSit() {
+    if (me.sit >= 0) { const c = seats[me.sit]; me.x = c.x + Math.sin(c.ry) * .75; me.z = c.z + Math.cos(c.ry) * .75; me.sit = -1; return; }
+    const i = nearSeat(); if (i >= 0) { me.sit = i; me.vx = me.vz = 0; }
+  }
   function resize() { const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 
+  const cam = { p: new THREE.Vector3(), t: new THREE.Vector3(), on: 0 }, tmp = new THREE.Vector3();
   let raf = 0, last = performance.now(), sendT = 0;
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     let ix = jx + ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0), iy = jy + ((keys.KeyS || keys.ArrowDown) ? 1 : 0) - ((keys.KeyW || keys.ArrowUp) ? 1 : 0);
+    if (keys.KeyE && !keys.held) { keys.held = 1; toggleSit(); } if (!keys.KeyE) keys.held = 0;
     const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
     const amp = Math.min(1, l);
-    if (amp > .08) {
-      const sy = Math.sin(yaw), cy = Math.cos(yaw);   // الكاميرا خلف اللاعب: الأمام = -(sin,cos) باتجاه yaw
-      const dx = ix * cy + iy * sy, dz = -ix * sy + iy * cy, sp = 4.6 * amp;
-      let nx = me.x + dx * sp * dt, nz = me.z + dz * sp * dt;
+    if (me.sit >= 0 && amp > .35) toggleSit();                       // تحرّك = يقوم
+    if (me.sit >= 0) {
+      const c = seats[me.sit], k = Math.min(1, dt * 7); me.vx = me.vz = 0;
+      me.x += (c.x - me.x) * k; me.z += (c.z - me.z) * k; me.y += (c.h - .9 - me.y) * k;
+      let d = c.ry - me.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); me.ry += d * Math.min(1, dt * 8);
+    } else {
+      me.y += (0 - me.y) * Math.min(1, dt * 10);
+      // سرعة: مشي هادي لحد 2 م/ث، وبعد كده جري لحد 4.8، مع تسارع وتباطؤ تدريجي
+      const want = amp < .08 ? 0 : amp < .55 ? amp / .55 * 2 : 2 + (amp - .55) / .45 * 2.8;
+      const sy = Math.sin(yaw), cy = Math.cos(yaw);
+      const dx = ix * cy + iy * sy, dz = -ix * sy + iy * cy, dl = Math.hypot(dx, dz) || 1;
+      const tvx = dx / dl * want, tvz = dz / dl * want, k = Math.min(1, dt * (want > Math.hypot(me.vx, me.vz) ? 13 : 20));
+      me.vx += (tvx - me.vx) * k; me.vz += (tvz - me.vz) * k;
+      let nx = me.x + me.vx * dt, nz = me.z + me.vz * dt;
       const rr = Math.hypot(nx, nz); if (rr > R_ISLAND - .5) { nx *= (R_ISLAND - .5) / rr; nz *= (R_ISLAND - .5) / rr; }
       for (const [cx, cz, cr] of colliders) { const ddx = nx - cx, ddz = nz - cz, d = Math.hypot(ddx, ddz), min = cr + .35; if (d < min && d > 0) { nx = cx + ddx / d * min; nz = cz + ddz / d * min; } }
-      me.x = nx; me.z = nz; const tr = Math.atan2(dx, dz); let d = tr - me.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); me.ry += d * Math.min(1, dt * 12);
+      me.x = nx; me.z = nz; me.turn *= .9;
+      if (Math.hypot(me.vx, me.vz) > .35) { const tr = Math.atan2(me.vx, me.vz); let d = tr - me.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); me.turn = d; me.ry += d * Math.min(1, dt * 11); }
     }
-    me.v += (amp - me.v) * Math.min(1, dt * 10);
-    me.a.position.set(me.x, 0, me.z); me.a.rotation.y = me.ry; me.a.userData.walkT += dt * 9 * Math.max(.3, me.v) * (me.v > .05 ? 1 : 0); animateCharacter(me.a, me.a.userData.walkT, me.v * .55);
-    me.a.userData.sp.visible = !!speak[rtc.pid];
+    const spd = Math.hypot(me.vx, me.vz); me.v += (spd - me.v) * Math.min(1, dt * 12);
+    const u = me.a.userData; u.sit = me.sit >= 0; u.walkT += me.v * dt * 3.6;
+    me.a.position.set(me.x, me.y, me.z); me.a.rotation.y = me.ry; me.a.rotation.z = -me.turn * .07 * Math.min(1, me.v / 3);
+    animateCharacter(me.a, u.walkT, Math.min(1, me.v / 5.2));
+    u.sp.visible = !!speak[rtc.pid];
+    seatBtn.classList.toggle('hidden', me.sit < 0 && nearSeat() < 0); seatBtn.textContent = me.sit >= 0 ? '🧍 قف' : '🪑 اجلس';
     for (const [pid, r] of others) {
       if (!r.got) continue;
       const ox = r.x, oz = r.z; r.x += (r.tx - r.x) * Math.min(1, dt * 9); r.z += (r.tz - r.z) * Math.min(1, dt * 9);
       let d = r.tr - r.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); r.ry += d * Math.min(1, dt * 10);
-      const spd = Math.hypot(r.x - ox, r.z - oz) / Math.max(dt, .001); r.v += (Math.min(1, spd / 4.6) - r.v) * Math.min(1, dt * 8);
-      r.a.position.set(r.x, 0, r.z); r.a.rotation.y = r.ry; r.a.userData.walkT += dt * 9 * Math.max(.3, r.v) * (r.v > .05 ? 1 : 0); animateCharacter(r.a, r.a.userData.walkT, r.v * .55);
-      r.a.userData.sp.visible = !!speak[pid];
+      const sp = Math.hypot(r.x - ox, r.z - oz) / Math.max(dt, .001); r.v += (Math.min(sp, 6) - r.v) * Math.min(1, dt * 8);
+      const ru = r.a.userData; ru.sit = r.sit >= 0 && !!seats[r.sit]; r.y += ((ru.sit ? seats[r.sit].h - .9 : 0) - r.y) * Math.min(1, dt * 8);
+      ru.walkT += r.v * dt * 3.6;
+      r.a.position.set(r.x, r.y, r.z); r.a.rotation.y = r.ry; animateCharacter(r.a, ru.walkT, Math.min(1, r.v / 5.2));
+      ru.sp.visible = !!speak[pid];
     }
-    sendT += dt; if (sendT > .1) { sendT = 0; rtc.send({ t: 'p', x: +me.x.toFixed(2), z: +me.z.toFixed(2), r: +me.ry.toFixed(2) }); }
+    sendT += dt; if (sendT > .1) { sendT = 0; rtc.send({ t: 'p', x: +me.x.toFixed(2), z: +me.z.toFixed(2), r: +me.ry.toFixed(2), s: me.sit }); }
     flame.scale.y = 1 + Math.sin(now / 90) * .15; flame2.scale.y = 1 + Math.sin(now / 70 + 1) * .2; fl.intensity = 12 + Math.sin(now / 80) * 3;
-    const dist = 4.8, cx = me.x + Math.sin(yaw) * dist * Math.cos(pitch), cz = me.z + Math.cos(yaw) * dist * Math.cos(pitch);
-    camera.position.set(cx, 1.5 + dist * Math.sin(pitch), cz); camera.lookAt(me.x, 1.4, me.z);
+    const dist = 4.8, cx = me.x + Math.sin(yaw) * dist * Math.cos(pitch), cz = me.z + Math.cos(yaw) * dist * Math.cos(pitch), ty = (me.sit >= 0 ? .85 : 1.4) + me.y * .5, cy2 = 1.5 + dist * Math.sin(pitch) + (me.sit >= 0 ? -.4 : 0);
+    if (!cam.on) { cam.on = 1; cam.p.set(cx, cy2, cz); cam.t.set(me.x, ty, me.z); }
+    const ck = Math.min(1, dt * 9); cam.p.lerp(tmp.set(cx, cy2, cz), ck); cam.t.lerp(tmp.set(me.x, ty, me.z), ck);
+    camera.position.copy(cam.p); camera.lookAt(cam.t); camera.fov += ((58 + Math.min(8, me.v * 1.4)) - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }
   raf = requestAnimationFrame(frame);
