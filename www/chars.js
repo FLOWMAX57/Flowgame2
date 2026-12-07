@@ -218,6 +218,46 @@ const HOLD = {
   sniper: [[-.17, .27, .2], [-.04, .31, .46]],
   knife: [[-.3, .2, .3], [.22, .26, .3]]
 };
+/* ---------- رقصات (إيماءات): الاسم ← عنوان للزر ---------- */
+export const DANCES = { wave: '👋 تلويح', disco: '🕺 ديسكو', hop: '🎵 هيب هوب', robot: '🤖 روبوت', jump: '🎉 قفز', shimmy: '💃 هزّ الكتف' };
+function danceTick(u, ease, now) {
+  const t = now / 1000, W = t * Math.PI * 2 * 2, k = ease('dk', 1, 6), S = Math.sin, up = (i) => (i ? 1 : -1);   // W: إيقاع 120 نبضة
+  let drop = 0, tr = [0, 0, 0], hd = [0, 0], pr = [0, 0];
+  const arm = (i, x, z, e) => { u.arms[i].rotation.set(x * k, 0, z * k + (i ? .1 : -.1) * (1 - k)); u.elbows[i].rotation.set(e * k, 0, 0); };
+  const leg = (i, x, kn, z = 0) => { u.legs[i].rotation.x = x * k; u.knees[i].rotation.x = kn * k + .05; u.legs[i].rotation.z = z * k; if (u.feet) u.feet[i].rotation.x = -(x + kn) * .6 * k; };
+  switch (u.dance) {
+    case 'wave': {
+      arm(1, -.2, 2.35 + S(W * 1.3) * .08, -.5 - S(W * 2.6) * .55); arm(0, S(t * 1.2) * .05, 0, -.15);
+      leg(0, 0, 0); leg(1, 0, 0); tr = [0, S(t * 1.4) * .04, S(t * 1.1) * .03]; hd = [-.05, S(t * 1.5) * .25]; break; }
+    case 'disco': {
+      const sw = Math.floor(t * 1) % 2 ? 1 : -1, b = S(W);
+      arm(sw > 0 ? 1 : 0, -.3, 2.5 + b * .1, -.1); arm(sw > 0 ? 0 : 1, -.2, .45, -1.7 - b * .2);
+      leg(0, S(W / 2) * .12, .25 + Math.max(0, -S(W / 2)) * .5, -.12 * S(W / 2)); leg(1, -S(W / 2) * .12, .25 + Math.max(0, S(W / 2)) * .5, -.12 * S(W / 2));
+      drop = .04 + Math.abs(b) * .03; tr = [.05, S(W / 2) * .35, S(W / 2) * .12]; pr = [0, S(W / 2) * .3]; hd = [0, -S(W / 2) * .25]; break; }
+    case 'hop': {
+      const b = S(W), bend = .5 + .4 * b;
+      for (let i = 0; i < 2; i++) { arm(i, -.9 + S(W + i * Math.PI) * .6, up(i) * .25, -1.25); leg(i, -.35 * bend, .8 * bend, up(i) * -.08); }
+      drop = .16 * bend; tr = [.22, S(W / 2) * .12, S(W / 2) * .08]; hd = [.12 * b, S(W / 2) * .2]; break; }
+    case 'robot': {
+      const p = Math.floor(t * 3) % 4, A = [[0, 1.55], [-1.55, 0], [-1.55, 1.55], [0, .15]][p], B = [[-1.55, 0], [0, 1.55], [0, .15], [-1.55, 1.55]][p];
+      arm(0, A[0], A[1] * up(0), -1.57 * (A[0] ? 1 : .4)); arm(1, B[0], B[1] * up(1), -1.57 * (B[0] ? 1 : .4));
+      leg(0, p % 2 ? -.1 : .1, .1); leg(1, p % 2 ? .1 : -.1, .1); tr = [0, (p - 1.5) * .12, 0]; hd = [0, [-.7, .7, -.35, .35][p]]; break; }
+    case 'jump': {
+      const j = Math.abs(S(W / 2)), air = j > .15;
+      arm(0, -.2, 2.7 + S(W) * .1, -.2); arm(1, -.2, 2.7 + S(W + 1) * .1, -.2);
+      drop = -j * .32 + (1 - j) * .05; for (let i = 0; i < 2; i++) leg(i, air ? -.25 + i * .35 : -.4, air ? .7 - i * .3 : 1.0, up(i) * -.05);
+      tr = [-.08, 0, S(W / 2 + 1) * .06]; hd = [-.15, S(W / 4) * .2]; break; }
+    default: {   // shimmy: هزّ الكتف وتمايل
+      const sh = S(W * 1.5);
+      for (let i = 0; i < 2; i++) arm(i, -1.15 + S(W + i * 2) * .15, up(i) * .45 + sh * .12, -1.4);
+      leg(0, 0, .2 + Math.max(0, S(W / 2)) * .4, .1); leg(1, 0, .2 + Math.max(0, -S(W / 2)) * .4, -.1);
+      drop = .05 + Math.abs(S(W / 2)) * .04; tr = [.05, sh * .38, S(W / 2) * .12]; pr = [0, -sh * .25]; hd = [0, -sh * .15]; }
+  }
+  for (const l of u.legs) l.position.y = HIPY - drop * k;
+  if (u.pelvis) { u.pelvis.position.y = HIPY - drop * k; u.pelvis.rotation.set(0, pr[1] * k, tr[2] * .6 * k); }
+  u.torso.position.y = TORSOY - drop * k; u.torso.position.x = 0; u.torso.rotation.set(tr[0] * k, tr[1] * k, tr[2] * k);
+  if (u.head) { u.head.rotation.x = hd[0] * k - tr[0] * k * .6; u.head.rotation.y = hd[1] * k - tr[1] * k; }
+}
 export function animateCharacter(ch, walkT, amp) {
   const u = ch.userData, T = u.THREE, now = performance.now();
   const dt = Math.min(.1, (now - (u.last || now)) / 1000); u.last = now;
@@ -225,6 +265,8 @@ export function animateCharacter(ch, walkT, amp) {
   const move = Math.min(1, amp / .6), run = ease('run', amp > .75 && !u.zombie ? 1 : 0, 7);
   const cr = ease('cr', u.crouch ? 1 : 0), air = ease('air', u.inAir ? 1 : 0, 14), br = Math.sin(now / 650);
 
+  if (u.dance && DANCES[u.dance]) { danceTick(u, ease, now); return; }
+  ease('dk', 0, 20);
   if (u.sit) {   // جلوس حقيقي: الفخذ أفقي والركبة 90° واليدين على الركبتين
     const k = ease('sitK', 1, 9), br2 = Math.sin(now / 900) * .012;
     for (let i = 0; i < 2; i++) { u.legs[i].rotation.x = -1.5 * k; u.knees[i].rotation.x = 1.5 * k; if (u.feet) u.feet[i].rotation.x = -.05; u.legs[i].rotation.z = (i ? -1 : 1) * .06 * k; u.legs[i].position.y = HIPY; }

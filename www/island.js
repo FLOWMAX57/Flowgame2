@@ -1,5 +1,6 @@
 // جزيرة الأصدقاء: مشهد 3D + لاعبين عبر الإنترنت (WebRTC) + دردشة صوتية
 import { IslandRTC } from './rtc.js';
+import { DANCES } from './chars.js';
 
 const R_ISLAND = 13, EMOJIS = ['👋', '😂', '❤️', '🔥', '👍', '💀'];
 
@@ -7,7 +8,8 @@ export function createIsland(THREE, o) {
   const { CHARS, buildCharacter, applyOutfit, animateCharacter } = o;
   const root = document.createElement('div'); root.id = 'isl';
   root.innerHTML = `<canvas></canvas>
-  <div class="itop"><button class="ib" data-a="exit" aria-label="خروج">✕</button><div class="ttl"></div><button class="ib mic" data-a="mic" aria-label="المايك">🎙</button></div>
+  <div class="itop"><button class="ib" data-a="exit" aria-label="خروج">✕</button><div class="ttl"></div><button class="ib mic" data-a="mic" aria-label="المايك">🎙</button><button class="ib" data-a="dance" aria-label="رقص">💃</button></div>
+  <div class="idance hidden">${Object.entries(DANCES).map(([k, v]) => `<button data-d="${k}">${v}</button>`).join('')}<button data-d="" class="stop">⏹ وقف</button></div>
   <div class="ipeers"></div><div class="imsg"></div>
   <div class="ijoy"><i></i></div>
   <button class="isit hidden" data-a="sit">🪑 اجلس</button>
@@ -75,7 +77,7 @@ export function createIsland(THREE, o) {
   // رصيف
   const dock = new THREE.Mesh(new THREE.BoxGeometry(2.4, .2, 9), M(0x9c7a4a)); dock.position.set(0, .1, R_ISLAND + 2); scene.add(dock);
   // فوانيس
-  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + .5; const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1.8, 5), M(0x333333)); p.position.set(Math.cos(a) * 6.4, .9, Math.sin(a) * 6.4); scene.add(p); const b = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd28a })); b.position.set(p.position.x, 1.85, p.position.z); scene.add(b); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + .5; const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1.8, 5), M(0x333333)); p.position.set(Math.cos(a) * 6.4, .9, Math.sin(a) * 6.4); scene.add(p); const b = new THREE.Mesh(new THREE.SphereGeometry(.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd28a })); b.position.set(p.position.x, 1.85, p.position.z); scene.add(b); }
   // سحب بسيطة
   for (let i = 0; i < 7; i++) { const c = new THREE.Mesh(new THREE.SphereGeometry(4 + rnd() * 3, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe8d6, transparent: true, opacity: .8, fog: false })); c.scale.set(2.2, .5, 1); c.position.set((rnd() - .5) * 200, 40 + rnd() * 15, (rnd() - .5) * 200); scene.add(c); }
 
@@ -95,10 +97,10 @@ export function createIsland(THREE, o) {
     const nm = sprite(name || '…'); nm.position.y = 2.35; a.add(nm); const sp = speakIcon(); sp.position.set(0, 2.78, 0); a.add(sp);
     a.userData.nm = nm; a.userData.sp = sp; a.userData.walkT = 0; scene.add(a); return a;
   }
-  const SIT_R = 1.9, sa = (Number(o.myPid) || 0) % 8 * .785, me = { sit: -1, y: 0, vx: 0, vz: 0, turn: 0, a: avatar(o.me.char, o.me.outfit, o.me.name), x: Math.sin(sa) * 6, z: Math.cos(sa) * 6, ry: sa + Math.PI, v: 0, yaw0: sa };
+  const SIT_R = 1.9, sa = (Number(o.myPid) || 0) % 8 * .785, me = { dance: '', sit: -1, y: 0, vx: 0, vz: 0, turn: 0, a: avatar(o.me.char, o.me.outfit, o.me.name), x: Math.sin(sa) * 6, z: Math.cos(sa) * 6, ry: sa + Math.PI, v: 0, yaw0: sa };
   me.a.position.set(me.x, 0, me.z);
   const others = new Map();
-  const addOther = (pid, i) => { let r = others.get(pid); if (!r) { r = { a: avatar(i.char, i.o, i.name), x: 0, z: 0, tx: 0, tz: 0, ry: 0, tr: 0, got: false, v: 0, sit: -1, y: 0 }; r.a.visible = false; others.set(pid, r); } return r; };
+  const addOther = (pid, i) => { let r = others.get(pid); if (!r) { r = { a: avatar(i.char, i.o, i.name), x: 0, z: 0, tx: 0, tz: 0, ry: 0, tr: 0, got: false, v: 0, sit: -1, y: 0, dance: '' }; r.a.visible = false; others.set(pid, r); } return r; };
   const gone = pid => { const r = others.get(pid); if (!r) return; scene.remove(r.a); others.delete(pid); chips(); };
 
   /* ---- شبكة + صوت ---- */
@@ -109,7 +111,7 @@ export function createIsland(THREE, o) {
       left(pid) { gone(pid); },
       msg(pid, m) {
         const r = others.get(pid); if (!r) return;
-        if (m.t === 'p') { r.tx = m.x; r.tz = m.z; r.tr = m.r; r.sit = m.s == null ? -1 : m.s; if (!r.got) { r.got = true; r.x = m.x; r.z = m.z; r.ry = m.r; r.a.visible = true; } }
+        if (m.t === 'p') { r.tx = m.x; r.tz = m.z; r.tr = m.r; r.sit = m.s == null ? -1 : m.s; r.dance = m.d || ''; if (!r.got) { r.got = true; r.x = m.x; r.z = m.z; r.ry = m.r; r.a.visible = true; } }
         else if (m.t === 'e') bubble(r.a, String(m.e).slice(0, 4));
         else if (m.t === 'hi') {}
       },
@@ -159,6 +161,8 @@ export function createIsland(THREE, o) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.e) { bubble(me.a, b.dataset.e); rtc.reliable({ t: 'e', e: b.dataset.e }); }
     else if (b.dataset.a === 'sit') toggleSit();
+    else if (b.dataset.a === 'dance') $('.idance').classList.toggle('hidden');
+    else if (b.dataset.d !== undefined) { if (me.sit >= 0) toggleSit(); me.dance = b.dataset.d; me.vx = me.vz = 0; $('.idance').classList.add('hidden'); }
     else if (b.dataset.a === 'exit') api.onExit && api.onExit();
     else if (b.dataset.a === 'mic') {
       if (!rtc.stream) { rtc.mic().then(() => { micUI(); if (rtc.stream) { for (const p of rtc.peers.values()) { /* المسارات الجديدة تحتاج إعادة تفاوض: نعيد الاتصال */ rtc.drop(p.info.pid, true); } say('🎙 المايك اشتغل'); } else say('🎙 المايك ممنوع — اسمح له من إعدادات التطبيق', 5000); }); return; }
@@ -187,6 +191,7 @@ export function createIsland(THREE, o) {
     if (keys.KeyE && !keys.held) { keys.held = 1; toggleSit(); } if (!keys.KeyE) keys.held = 0;
     const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
     const amp = Math.min(1, l);
+    if (me.dance && amp > .3) me.dance = '';                        // تحرّك = يوقف الرقص
     if (me.sit >= 0 && amp > .35) toggleSit();                       // تحرّك = يقوم
     if (me.sit >= 0) {
       const c = seats[me.sit], k = Math.min(1, dt * 7); me.vx = me.vz = 0;
@@ -207,22 +212,22 @@ export function createIsland(THREE, o) {
       if (Math.hypot(me.vx, me.vz) > .35) { const tr = Math.atan2(me.vx, me.vz); let d = tr - me.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); me.turn = d; me.ry += d * Math.min(1, dt * 11); }
     }
     const spd = Math.hypot(me.vx, me.vz); me.v += (spd - me.v) * Math.min(1, dt * 12);
-    const u = me.a.userData; u.sit = me.sit >= 0; u.walkT += me.v * dt * 3.6;
+    const u = me.a.userData; u.sit = me.sit >= 0; u.dance = me.sit < 0 ? me.dance : ''; u.walkT += me.v * dt * 3.6;
     me.a.position.set(me.x, me.y, me.z); me.a.rotation.y = me.ry; me.a.rotation.z = -me.turn * .07 * Math.min(1, me.v / 3);
     animateCharacter(me.a, u.walkT, Math.min(1, me.v / 5.2));
     u.sp.visible = !!speak[rtc.pid];
-    seatBtn.classList.toggle('hidden', me.sit < 0 && nearSeat() < 0); seatBtn.textContent = me.sit >= 0 ? '🧍 قف' : '🪑 اجلس';
+    seatBtn.classList.toggle('hidden', (me.sit < 0 && nearSeat() < 0) || !!me.dance); seatBtn.textContent = me.sit >= 0 ? '🧍 قف' : '🪑 اجلس';
     for (const [pid, r] of others) {
       if (!r.got) continue;
       const ox = r.x, oz = r.z; r.x += (r.tx - r.x) * Math.min(1, dt * 9); r.z += (r.tz - r.z) * Math.min(1, dt * 9);
       let d = r.tr - r.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); r.ry += d * Math.min(1, dt * 10);
       const sp = Math.hypot(r.x - ox, r.z - oz) / Math.max(dt, .001); r.v += (Math.min(sp, 6) - r.v) * Math.min(1, dt * 8);
-      const ru = r.a.userData; ru.sit = r.sit >= 0 && !!seats[r.sit]; r.y += ((ru.sit ? seats[r.sit].h - .9 : 0) - r.y) * Math.min(1, dt * 8);
+      const ru = r.a.userData; ru.sit = r.sit >= 0 && !!seats[r.sit]; ru.dance = ru.sit ? '' : r.dance; r.y += ((ru.sit ? seats[r.sit].h - .9 : 0) - r.y) * Math.min(1, dt * 8);
       ru.walkT += r.v * dt * 3.6;
       r.a.position.set(r.x, r.y, r.z); r.a.rotation.y = r.ry; animateCharacter(r.a, ru.walkT, Math.min(1, r.v / 5.2));
       ru.sp.visible = !!speak[pid];
     }
-    sendT += dt; if (sendT > .1) { sendT = 0; rtc.send({ t: 'p', x: +me.x.toFixed(2), z: +me.z.toFixed(2), r: +me.ry.toFixed(2), s: me.sit }); }
+    sendT += dt; if (sendT > .1) { sendT = 0; rtc.send({ t: 'p', x: +me.x.toFixed(2), z: +me.z.toFixed(2), r: +me.ry.toFixed(2), s: me.sit, d: me.dance }); }
     flame.scale.y = 1 + Math.sin(now / 90) * .15; flame2.scale.y = 1 + Math.sin(now / 70 + 1) * .2; fl.intensity = 12 + Math.sin(now / 80) * 3;
     const dist = 4.8, cx = me.x + Math.sin(yaw) * dist * Math.cos(pitch), cz = me.z + Math.cos(yaw) * dist * Math.cos(pitch), ty = (me.sit >= 0 ? .85 : 1.4) + me.y * .5, cy2 = 1.5 + dist * Math.sin(pitch) + (me.sit >= 0 ? -.4 : 0);
     if (!cam.on) { cam.on = 1; cam.p.set(cx, cy2, cz); cam.t.set(me.x, ty, me.z); }
