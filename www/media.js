@@ -5,7 +5,7 @@ const BASE = 'https://firestore.googleapis.com/v1/projects/last-signal-ba7da/dat
 const CHUNK = 700000;
 export const LIMITS = { bg: 600 * 1024, music: 4 * 1024 * 1024, sound: 400 * 1024, songs: 8 };
 export const SOUNDS = [['pistol', 'مسدس'], ['rifle', 'بندقية'], ['sniper', 'قناصة'], ['knife', 'سكين'], ['reload', 'تعبئة']];
-const clean = c => ({ bg: (c && c.bg) || null, splash: (c && c.splash) || null, music: (c && c.music) || [], sounds: (c && c.sounds) || {}, news: '', inbox: ((c && c.inbox) || []).slice(0, 30), coinX: Math.min(3, Math.max(1, +(c && c.coinX) || 1)), zombieX: Math.min(2, Math.max(.5, +(c && c.zombieX) || 1)) });
+const clean = c => ({ bg: (c && c.bg) || null, splash: (c && c.splash) || null, music: (c && c.music) || [], sounds: (c && c.sounds) || {}, news: '', ice: Array.isArray(c && c.ice) ? c.ice.filter(x => x && x.urls).slice(0, 4) : [], inbox: ((c && c.inbox) || []).slice(0, 30), coinX: Math.min(3, Math.max(1, +(c && c.coinX) || 1)), zombieX: Math.min(2, Math.max(.5, +(c && c.zombieX) || 1)) });
 export let config = (() => { try { return clean(JSON.parse(localStorage.ls_media || 'null')); } catch { return clean(null); } })();
 const keep = c => { config = c; try { localStorage.ls_media = JSON.stringify(c); } catch {} };
 
