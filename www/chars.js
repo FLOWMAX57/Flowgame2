@@ -29,11 +29,15 @@ export function buildCharacter(THREE, cfg) {
   const M = (c, r = .8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
   const add = (geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = shadow; parent.add(o); return o; };
   const box = (w, h, d, mat, p, x, y, z, sh = false) => add(new THREE.BoxGeometry(w, h, d), mat, p, x, y, z, sh);
-  const ball = (r, mat, p, x, y, z, sh = false) => add(new THREE.SphereGeometry(r, 10, 8), mat, p, x, y, z, sh);
-  const tube = (r1, r2, h, mat, p, x, y, z, sh = true) => add(new THREE.CylinderGeometry(r1, r2, h, 12), mat, p, x, y, z, sh);
+  const ball = (r, mat, p, x, y, z, sh = false) => add(new THREE.SphereGeometry(r, 16, 12), mat, p, x, y, z, sh);
+  const tube = (r1, r2, h, mat, p, x, y, z, sh = true) => add(new THREE.CylinderGeometry(r1, r2, h, 16), mat, p, x, y, z, sh);
   const group = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
 
-  const skin = M(cfg.skin, .55), jacket = M(cfg.jacket, .82), pants = M(cfg.pants, .9), dark = M(0x151515, .6);
+  // نسيج القماش: خشونة دقيقة بتكسر لمعة البلاستيك وتدّي إحساس القماش الحقيقي
+  const weave = ctexSmall(THREE, 64, (x, n) => { const im = x.createImageData(n, n); for (let i = 0; i < n * n; i++) { const r = (i % n + (i / n | 0)) % 2 ? 150 : 110, v = r + rnd() * 70; im.data.set([v, v, v, 255], i * 4); } x.putImageData(im, 0, 0); });
+  weave.repeat.set(5, 5); weave.colorSpace = THREE.NoColorSpace;
+  const cloth = (c, r) => { const m = M(c, r); m.bumpMap = weave; m.bumpScale = 1.4; return m; };
+  const skin = M(cfg.skin, .5), jacket = cloth(cfg.jacket, .85), pants = cloth(cfg.pants, .92), dark = M(0x151515, .6);
   const trim = M(new THREE.Color(cfg.jacket).offsetHSL(0, 0, .09).getHex(), .75);
   const shoeA = M(cfg.shoeA, .45), shoeB = M(cfg.shoeB, .5), sole = M(0xd8d4cc, .8), metal = M(0xb8bcc2, .3, .9);
   const lip = M(new THREE.Color(cfg.skin).offsetHSL(-.02, .05, -.09).getHex(), .5), hair = M(0x0b0b10, 1), eyeW = M(0xf1ede6, .35), iris = M(0x2a160c, .25);
@@ -85,16 +89,20 @@ export function buildCharacter(THREE, cfg) {
   for (const s of [-1, 1]) {
     ball(.025, eyeW, head, s * .05, .018, .127).scale.set(1.15, .65, .55);
     ball(.011, iris, head, s * .05, .018, .142);
+    ball(.0045, new THREE.MeshBasicMaterial({ color: 0xffffff }), head, s * .05 + .004, .024, .1495);   // لمعة العين
+    box(.056, .01, .02, skin, head, s * .05, .038, .132).rotation.x = -.25;                              // الجفن
+    ball(.008, dark, head, s * .012, -.04, .146).scale.set(1, .6, .8);                                   // فتحة الأنف
     const brow = box(.058, .013, .018, hair, head, s * .052, .056, .136); brow.rotation.z = -s * .12;
     ball(.034, skin, head, s * .137, -.005, 0).scale.set(.45, 1, .75);        // الأذن
   }
   const nose = ball(.024, skin, head, 0, -.022, .145); nose.scale.set(.95, 1.25, .9);
-  box(.062, .014, .014, lip, head, 0, -.07, .128);
+  box(.058, .008, .014, lip, head, 0, -.066, .129); box(.05, .009, .013, lip, head, 0, -.077, .127);   // الشفة العليا والسفلى
+  box(.062, .003, .01, dark, head, 0, -.0715, .13, false);
   ball(.153, hair, head, 0, .038, -.022).scale.set(.94, 1.0, .96);
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 60; i++) {
     const a = rnd() * 6.283, e = rnd() * 1.15, x = Math.cos(a) * Math.sin(e) * .128, z = Math.sin(a) * Math.sin(e) * .128;
     if (z > .085 && e > .65) continue;                                         // نخلي الوش مكشوف
-    ball(.042 + rnd() * .016, hair, head, x, .075 + Math.cos(e) * .105, z - .012);
+    ball(.034 + rnd() * .014, hair, head, x, .075 + Math.cos(e) * .105, z - .012);
   }
   if (cfg.scarf) {
     const st = ctexSmall(THREE, 64, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#111'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2 === 0) x.fillRect(i * 8, j * 8, 8, 8); });
@@ -217,6 +225,16 @@ export function animateCharacter(ch, walkT, amp) {
   const move = Math.min(1, amp / .6), run = ease('run', amp > .75 && !u.zombie ? 1 : 0, 7);
   const cr = ease('cr', u.crouch ? 1 : 0), air = ease('air', u.inAir ? 1 : 0, 14), br = Math.sin(now / 650);
 
+  if (u.sit) {   // جلوس حقيقي: الفخذ أفقي والركبة 90° واليدين على الركبتين
+    const k = ease('sitK', 1, 9), br2 = Math.sin(now / 900) * .012;
+    for (let i = 0; i < 2; i++) { u.legs[i].rotation.x = -1.5 * k; u.knees[i].rotation.x = 1.5 * k; if (u.feet) u.feet[i].rotation.x = -.05; u.legs[i].rotation.z = (i ? -1 : 1) * .06 * k; u.legs[i].position.y = HIPY; }
+    if (u.pelvis) u.pelvis.position.y = HIPY;
+    u.torso.position.y = TORSOY; u.torso.rotation.set(-.06 + br2, Math.sin(now / 2600) * .05, 0);
+    if (u.head) { u.head.rotation.x = .06 - br2; u.head.rotation.y = -u.torso.rotation.y + Math.sin(now / 3100) * .12; }
+    for (let i = 0; i < 2; i++) { u.arms[i].rotation.set(-.55 * k, 0, (i ? .12 : -.12)); u.elbows[i].rotation.set(-.95 * k, 0, 0); }
+    return;
+  }
+  ease('sitK', 0, 20);
   // الأرجل: الركبة بتنثني وقت ما الرجل ماشة لقدّام
   let low = 0;
   for (let i = 0; i < 2; i++) {
@@ -235,6 +253,14 @@ export function animateCharacter(ch, walkT, amp) {
   u.torso.rotation.x = .04 * move + .17 * run + .3 * cr + (u.zombie ? .22 : 0);
   u.torso.rotation.y = Math.sin(walkT) * amp * (u.armed ? .07 : .14);
   u.torso.rotation.z = u.zombie ? Math.sin(walkT * .5) * .09 : Math.cos(walkT) * amp * .035;
+  if (!u.zombie) {   // حركة أحقّ: ميلان الحوض وتمايل الوزن، وتنفّس وهو واقف
+    const sway = Math.cos(walkT) * amp;
+    if (u.pelvis) { u.pelvis.rotation.y = -Math.sin(walkT) * amp * .16; u.pelvis.rotation.z = sway * .05; }
+    u.torso.position.x = sway * .012 + Math.sin(now / 1900) * .004 * (1 - move);
+    u.torso.rotation.x += Math.sin(now / 650) * .012 * (1 - move);
+    u.torso.rotation.z += Math.sin(now / 2300) * .015 * (1 - move);
+    for (let i = 0; i < 2; i++) u.legs[i].position.x = (i ? .13 : -.13) + sway * .012;
+  }
   if (u.head) { u.head.rotation.x = -u.torso.rotation.x * .75; u.head.rotation.y = -u.torso.rotation.y; }
 
   if (u.zombie) {
