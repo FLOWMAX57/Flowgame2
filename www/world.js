@@ -1,0 +1,264 @@
+// عالم جزيرة الأصدقاء الكبيرة: تضاريس + جبل ومنارة + ساحة + رصيف صيد + ميدان رماية + غابة صيد + إسطبل + حلبة سباق
+export const R_LAND = 70;
+export const MT = { x: -38, z: -34 };
+export const TRACK = { x: 4, z: 46, a: 30, b: 14, laps: 2 };
+export const SUN = { x: -1, y: .15, z: .05 };
+const DOCK_Y = .3;
+
+export function terrainH(x, z) {
+  const r = Math.hypot(x, z);
+  let h = r < 60 ? 0 : -.9 * Math.pow((r - 60) / 16, 1.2);
+  h += 20 * Math.exp(-Math.pow(Math.hypot(x - MT.x, z - MT.z) / 22, 2.2));
+  return h;
+}
+export function groundH(x, z) { return (Math.abs(x) < 1.4 && z > 69 && z < 97) ? DOCK_Y : terrainH(x, z); }
+export const slopeAt = (x, z) => Math.hypot(terrainH(x + .6, z) - terrainH(x - .6, z), terrainH(x, z + .6) - terrainH(x, z - .6)) / 1.2;
+export const onLand = (x, z) => Math.hypot(x, z) <= R_LAND || (Math.abs(x) < 1.2 && z > 60 && z < 96.5);
+
+/* ---------------- حصان ---------------- */
+export function buildHorse(THREE, color = 0x8a5a33, mane = 0x2b1a0e) {
+  const g = new THREE.Group(), M = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: true });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M(color)); body.scale.set(.42, .5, .95); body.position.y = 1.0; body.castShadow = true; g.add(body);
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), M(color)); chest.scale.set(.4, .5, .45); chest.position.set(0, 1.04, .62); g.add(chest);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.14, .22, .85, 8), M(color)); neck.position.set(0, 1.45, .98); neck.rotation.x = .75; neck.castShadow = true; g.add(neck);
+  const head = new THREE.Group(); head.position.set(0, 1.78, 1.28); g.add(head);
+  const sk = new THREE.Mesh(new THREE.BoxGeometry(.2, .22, .5), M(color)); sk.position.z = .12; sk.rotation.x = .35; head.add(sk);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(.17, .17, .22), M(0x3b2a1c)); nose.position.set(0, -.12, .38); nose.rotation.x = .35; head.add(nose);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(.045, .14, 4), M(color)); e.position.set(s * .07, .17, -.08); head.add(e); }
+  const mn = new THREE.Mesh(new THREE.BoxGeometry(.06, .7, .16), M(mane)); mn.position.set(0, 1.5, .86); mn.rotation.x = .75; g.add(mn);
+  const tail = new THREE.Group(); tail.position.set(0, 1.12, -.9); const tl = new THREE.Mesh(new THREE.CylinderGeometry(.04, .09, .75, 6), M(mane)); tl.position.y = -.35; tl.rotation.x = .25; tail.add(tl); g.add(tail);
+  const sad = new THREE.Mesh(new THREE.BoxGeometry(.5, .08, .55), M(0x7a1d1d, .6)); sad.position.set(0, 1.46, .02); g.add(sad);
+  const legs = [];
+  for (const [x, z] of [[-.2, .62], [.2, .62], [-.2, -.6], [.2, -.6]]) {
+    const l = new THREE.Group(); l.position.set(x, .95, z);
+    const up = new THREE.Mesh(new THREE.CylinderGeometry(.1, .07, .5, 7), M(color)); up.position.y = -.24; up.castShadow = true;
+    const low = new THREE.Group(); low.position.y = -.5; const lw = new THREE.Mesh(new THREE.CylinderGeometry(.06, .05, .47, 7), M(color)); lw.position.y = -.23;
+    const hf = new THREE.Mesh(new THREE.CylinderGeometry(.065, .075, .08, 7), M(0x222222)); hf.position.y = -.5;
+    low.add(lw, hf); l.add(up, low); g.add(l); legs.push({ top: l, low });
+  }
+  g.userData = { legs, head, tail, neck };
+  return g;
+}
+// t: طور المشية، amp: 0..1 سرعة
+export function animateHorse(h, t, amp, idle = 0) {
+  const { legs, head, tail } = h.userData, ph = [0, .55, 2.9, 3.45];
+  legs.forEach((l, i) => {
+    const s = Math.sin(t + ph[i]) * amp;
+    l.top.rotation.x = s * .85; l.low.rotation.x = Math.max(0, -Math.sin(t + ph[i] + 1.1)) * amp * 1.15;
+  });
+  head.rotation.x = Math.sin(t * 2) * .06 * amp + Math.sin(idle * 1.3) * .1 * (1 - amp);
+  tail.rotation.x = Math.sin(t * 1.5) * .2 * amp + .1 + Math.sin(idle * .9) * .06;
+}
+
+/* ---------------- بناء العالم ---------------- */
+export function buildWorld(THREE, scene, opt = {}) {
+  const SH = opt.shadows;
+  let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const M = (c, r = .9, extra) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: true, ...extra });
+  const colliders = [], seats = [], zones = [], targets = [], animals = [], beacons = [];
+  const W = { colliders, seats, zones, targets, animals, beacons, ticks: [] };
+  const sh = (m, cast = true, recv = true) => { m.castShadow = cast; m.receiveShadow = recv; return m; };
+  const toward = (x, z, tx = 0, tz = 0) => Math.atan2(tx - x, tz - z);
+
+  /* --- سماء + شمس --- */
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(440, 24, 16), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+  { const p = sky.geometry.attributes.position, c = [], top = new THREE.Color(0x27386e), mid = new THREE.Color(0xd9708a), hor = new THREE.Color(0xffb36b), tmp = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { const y = Math.max(0, p.getY(i) / 440); if (y < .25) tmp.copy(hor).lerp(mid, y / .25); else tmp.copy(mid).lerp(top, Math.min(1, (y - .25) / .6)); c.push(tmp.r, tmp.g, tmp.b); }
+    sky.geometry.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); }
+  scene.add(sky); W.sky = sky;
+  const sd = new THREE.Vector3(SUN.x, SUN.y, SUN.z).normalize(); W.sunDir = sd;
+  { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,250,220,1)'); g.addColorStop(.18, 'rgba(255,230,160,1)'); g.addColorStop(.35, 'rgba(255,170,80,.55)'); g.addColorStop(1, 'rgba(255,120,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    s.scale.set(150, 150, 1); s.position.copy(sd).multiplyScalar(400); scene.add(s); W.sun = s; }
+
+  /* --- بحر --- */
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(420, 48), new THREE.MeshStandardMaterial({ color: 0x1b6f98, roughness: .22, metalness: .15 }));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -.5; sea.receiveShadow = true; scene.add(sea);
+  const foam = new THREE.Mesh(new THREE.RingGeometry(70.2, 71.6, 80), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false }));
+  foam.rotation.x = -Math.PI / 2; foam.position.y = -.47; scene.add(foam);
+  W.ticks.push((dt, t) => { foam.material.opacity = .35 + Math.sin(t * 1.6) * .15; foam.scale.setScalar(1 + Math.sin(t * 1.2) * .006); });
+
+  /* --- تضاريس --- */
+  { const SEG = 150, geo = new THREE.PlaneGeometry(190, 190, SEG, SEG); geo.rotateX(-Math.PI / 2);
+    const p = geo.attributes.position, col = [], tmp = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), h = terrainH(x, z), r = Math.hypot(x, z), sl = slopeAt(x, z); p.setY(i, h);
+      const n = (Math.sin(x * .9) + Math.sin(z * 1.1) + Math.sin((x + z) * .5)) * .02;
+      if (h < -.2) tmp.set(0xcdb98a); else if (r > 57 && h < .6) tmp.set(0xe6d3a0); else if (sl > .55 || h > 14) tmp.set(0x8a8378).lerp(new THREE.Color(0x6f6a60), n * 8); else tmp.set(0x5f9a45).offsetHSL(n * 1.2, 0, n * 1.5);
+      if (h > 6 && sl < .55) tmp.lerp(new THREE.Color(0x7aa355), .4);
+      col.push(tmp.r, tmp.g, tmp.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+    const ter = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); ter.receiveShadow = true; scene.add(ter); W.terrain = ter; }
+
+  /* --- ساحة النار + المقاعد --- */
+  const fire = new THREE.Group(); scene.add(fire);
+  for (let i = 0; i < 5; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 1, 5), M(0x4a2f1a)); l.rotation.set(1.2, i * 1.25, 0); l.position.y = .2; fire.add(l); }
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(.35, 1.1, 6), new THREE.MeshBasicMaterial({ color: 0xff8a1f })); flame.position.y = .8; fire.add(flame);
+  const flame2 = new THREE.Mesh(new THREE.ConeGeometry(.2, .7, 6), new THREE.MeshBasicMaterial({ color: 0xffe066 })); flame2.position.y = .7; fire.add(flame2);
+  const fl = new THREE.PointLight(0xff9a3c, 12, 14, 1.6); fl.position.y = 1.2; fire.add(fl); colliders.push([0, 0, .9]);
+  W.ticks.push((dt, t) => { flame.scale.y = 1 + Math.sin(t * 11) * .15; flame2.scale.y = 1 + Math.sin(t * 14 + 1) * .2; fl.intensity = 11 + Math.sin(t * 12) * 3; });
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * 6.283, x = Math.cos(a) * 3.3, z = Math.sin(a) * 3.3, b = sh(new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 1.5, 10), M(0x9c6a3e)));
+    b.rotation.z = Math.PI / 2; b.rotation.y = -a; b.position.set(x, .22, z); scene.add(b); seats.push({ x, z, ry: toward(x, z), y: .5 });
+  }
+  const woodM = M(0xa4743f, .8), woodD = M(0x7a522b, .8);
+  function chair(x, z, ry) {
+    const g = new THREE.Group(), y0 = groundH(x, z); g.position.set(x, y0, z); g.rotation.y = ry;
+    const bx = (w, h, d, px, py, pz, m = woodM) => { const o = sh(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)); o.position.set(px, py, pz); g.add(o); return o; };
+    bx(.62, .07, .6, 0, .43, 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(.06, .43, .06, sx * .26, .215, sz * .25, woodD);
+    bx(.62, .08, .06, 0, .96, -.28); bx(.06, .5, .06, -.26, .72, -.28, woodD); bx(.06, .5, .06, .26, .72, -.28, woodD);
+    for (const yy of [.72, .84]) bx(.5, .05, .03, 0, yy, -.285, woodD);
+    for (const sx of [-1, 1]) bx(.05, .05, .5, sx * .3, .62, -.02, woodD);
+    scene.add(g); seats.push({ x: x - Math.sin(ry) * .04, z: z - Math.cos(ry) * .04, ry, y: y0 + .47 }); colliders.push([x - Math.sin(ry) * .3, z - Math.cos(ry) * .3, .2]);
+  }
+  for (let i = 0; i < 5; i++) { const a = (i + .5) / 5 * 6.283 + .3, x = Math.cos(a) * 6.2, z = Math.sin(a) * 6.2; chair(x, z, toward(x, z)); }
+  { const tx = -9, tz = 7, t = new THREE.Group(); t.position.set(tx, 0, tz);
+    const top = sh(new THREE.Mesh(new THREE.CylinderGeometry(.75, .75, .07, 16), woodM)); top.position.y = .76; t.add(top);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, .76, 8), woodD); leg.position.y = .38; t.add(leg); scene.add(t); colliders.push([tx, tz, .8]);
+    for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + .6; chair(tx + Math.cos(a) * 1.45, tz + Math.sin(a) * 1.45, toward(tx + Math.cos(a) * 1.45, tz + Math.sin(a) * 1.45, tx, tz)); } }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .2, x = Math.cos(a) * 11, z = Math.sin(a) * 11, p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1.8, 5), M(0x333333)); p.position.set(x, .9, z); scene.add(p); const b = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd28a })); b.position.set(x, 1.85, z); scene.add(b); }
+
+  /* --- أشجار (instanced) --- */
+  const trAbs = (x, z) => { const nx = (x - TRACK.x) / (TRACK.a + 9), nz = (z - TRACK.z) / (TRACK.b + 9); return nx * nx + nz * nz < 1; };
+  const free = (x, z, pad = 0) => !(Math.hypot(x, z) < 15 + pad || trAbs(x, z) || (x > 26 - pad && x < 68 && z > -6 - pad && z < 26 + pad) || (x > -44 && x < -20 && z > 20 && z < 44) || (Math.abs(x) < 7 && z > 56) || Math.hypot(x - MT.x, z - MT.z) < 10 + pad || Math.hypot(x, z) > 68);
+  const FOREST = { x: 42, z: -30, r: 20 };
+  const inForest = (x, z) => Math.hypot(x - FOREST.x, z - FOREST.z) < FOREST.r;
+  const dummy = new THREE.Object3D();
+  { const N = 95, trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.13, .22, 4, 6).translate(0, 2, 0), M(0x8a5a35), N), leaf = new THREE.InstancedMesh(new THREE.ConeGeometry(.24, 2.1, 4).translate(0, 1.05, 0), M(0x2f8a3c), N * 6);
+    let n = 0, li = 0;
+    for (let tries = 0; n < N && tries < 4000; tries++) {
+      const a = rnd() * 6.283, r = 14 + rnd() * 56, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (!free(x, z) || inForest(x, z)) continue;
+      const y = groundH(x, z); if (y < -.1) continue; const s = .85 + rnd() * .6, ry = rnd() * 6.28;
+      dummy.position.set(x, y, z); dummy.rotation.set(0, ry, .1); dummy.scale.setScalar(s); dummy.updateMatrix(); trunk.setMatrixAt(n, dummy.matrix);
+      for (let k = 0; k < 6; k++) { const ang = ry + k * 1.047; dummy.position.set(x + Math.sin(ry) * .3 * s * 0, y + 3.9 * s, z); dummy.position.x = x + Math.cos(ang) * .12 * s; dummy.position.z = z + Math.sin(ang) * .12 * s; dummy.rotation.set(0, -ang, -1.15 + rnd() * .25); dummy.scale.setScalar(s * 1.6); dummy.updateMatrix(); leaf.setMatrixAt(li++, dummy.matrix); }
+      colliders.push([x, z, .5 * s]); n++;
+    }
+    trunk.count = n; leaf.count = li; trunk.castShadow = leaf.castShadow = true; scene.add(trunk, leaf); }
+  { const N = 70, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .2, 1.4, 5).translate(0, .7, 0), M(0x5a3b22), N), c1 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.5, 3.2, 7).translate(0, 2.8, 0), M(0x1f6b3a), N), c2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.1, 2.6, 7).translate(0, 4.4, 0), M(0x24783f), N);
+    let n = 0;
+    for (let tries = 0; n < N && tries < 4000; tries++) {
+      const a = rnd() * 6.283, r = Math.sqrt(rnd()) * FOREST.r, x = FOREST.x + Math.cos(a) * r, z = FOREST.z + Math.sin(a) * r;
+      if (Math.hypot(x, z) > 66 || Math.hypot(x - 24, z + 22) < 6 || Math.hypot(x - MT.x, z - MT.z) < 12) continue;
+      const y = groundH(x, z), s = .8 + rnd() * .7; dummy.position.set(x, y, z); dummy.rotation.set(0, rnd() * 6, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); tr.setMatrixAt(n, dummy.matrix); c1.setMatrixAt(n, dummy.matrix); c2.setMatrixAt(n, dummy.matrix);
+      colliders.push([x, z, .45 * s]); n++;
+    }
+    tr.count = c1.count = c2.count = n; tr.castShadow = c1.castShadow = c2.castShadow = true; scene.add(tr, c1, c2); }
+  { const N = 45, rk = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), M(0x7d8087), N); let n = 0;
+    for (let tries = 0; n < N && tries < 3000; tries++) {
+      const a = rnd() * 6.283, r = 12 + rnd() * 58, x = Math.cos(a) * r, z = Math.sin(a) * r; if (!free(x, z, 2)) continue; const s = .5 + rnd() * 1.1;
+      dummy.position.set(x, groundH(x, z) + s * .25, z); dummy.rotation.set(rnd() * 3, rnd() * 3, 0); dummy.scale.set(s, s * .7, s); dummy.updateMatrix(); rk.setMatrixAt(n, dummy.matrix); colliders.push([x, z, s * .85]); n++;
+    }
+    rk.count = n; rk.castShadow = rk.receiveShadow = true; scene.add(rk); }
+
+  /* --- الجبل والمنارة --- */
+  { const gy = groundH(MT.x, MT.z), g = new THREE.Group(); g.position.set(MT.x, gy, MT.z); scene.add(g);
+    const base = sh(new THREE.Mesh(new THREE.CylinderGeometry(5.2, 6.2, 1.2, 20), M(0x9a9388))); base.position.y = .1; g.add(base);
+    const bands = [0xf2f2f2, 0xc62828, 0xf2f2f2, 0xc62828, 0xf2f2f2]; let y = .7;
+    bands.forEach((c, i) => { const r1 = 2.1 - i * .17, r2 = 2.1 - (i + 1) * .17, h = 2.8, m = sh(new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, h, 20), M(c, .7))); m.position.y = y + h / 2; g.add(m); y += h; });
+    const gal = sh(new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.6, .3, 20), M(0x333a44))); gal.position.y = y + .15; g.add(gal);
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, p = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .9, 4), M(0x222222)); p.position.set(Math.cos(a) * 2, y + .75, Math.sin(a) * 2); g.add(p); }
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(2, .035, 5, 24), M(0x222222)); rail.rotation.x = Math.PI / 2; rail.position.y = y + 1.2; g.add(rail);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 1.6, 12), new THREE.MeshBasicMaterial({ color: 0xfff1b0 })); lamp.position.y = y + 1.1; g.add(lamp);
+    const roof = sh(new THREE.Mesh(new THREE.ConeGeometry(1.25, 1.1, 12), M(0xc62828, .6))); roof.position.y = y + 2.45; g.add(roof);
+    const beam = new THREE.Group(); beam.position.y = y + 1.1; g.add(beam);
+    for (const s of [1, -1]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.15, 5, 40, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); b.rotation.z = Math.PI / 2 * s; b.position.x = s * 20; beam.add(b); }
+    const lp = new THREE.PointLight(0xffe0a0, 9, 30, 1.5); lp.position.y = y + 1.1; g.add(lp);
+    W.ticks.push((dt) => { beam.rotation.y += dt * .8; });
+    colliders.push([MT.x, MT.z, 2.5]);
+    // مقاعد الغروب: غرب المنارة وتواجه الشمس
+    for (const dz of [-1.4, 1.4]) { const bx = MT.x - 8.5, bz = MT.z + dz, by = groundH(bx, bz), b = new THREE.Group(); b.position.set(bx, by, bz); b.rotation.y = -Math.PI / 2; scene.add(b);
+      const part = (w, h, d, px, py, pz, m) => { const o = sh(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)); o.position.set(px, py, pz); b.add(o); };
+      part(1.3, .08, .6, 0, .45, 0, woodM); part(1.3, .5, .06, 0, .78, -.28, woodM); part(.07, .45, .55, -.6, .22, 0, woodD); part(.07, .45, .55, .6, .22, 0, woodD);
+      seats.push({ x: bx, z: bz, ry: -Math.PI / 2, y: by + .49, view: 1 }); }
+    zones.push({ id: 'sun', x: MT.x - 8.5, z: MT.z, r: 6, icon: '🌅', label: 'غروب الشمس' }); }
+
+  /* --- رصيف الصيد --- */
+  { const d = sh(new THREE.Mesh(new THREE.BoxGeometry(2.6, .2, 28), M(0x9c7a4a))); d.position.set(0, .2, 83); scene.add(d);
+    for (let z = 70; z <= 96; z += 4) for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, 1.6, 6), M(0x5a3b22)); p.position.set(s * 1.25, -.1, z); scene.add(p); }
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 5), M(0x333333)); post.position.set(1.1, 1.3, 95); scene.add(post);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd28a })); lamp.position.set(1.1, 2.4, 95); scene.add(lamp);
+    zones.push({ id: 'fish', x: 0, z: 93.5, r: 5, icon: '🎣', label: 'صيد سمك' }); }
+
+  /* --- ميدان الرماية --- */
+  { const bx = 31, bz = 10, g = new THREE.Group(); g.position.set(bx, 0, bz); scene.add(g);
+    const flo = sh(new THREE.Mesh(new THREE.BoxGeometry(5, .15, 9), M(0x8a6a44))); flo.position.y = .07; g.add(flo);
+    for (const [x, z] of [[-2.2, -4.2], [2.2, -4.2], [-2.2, 4.2], [2.2, 4.2]]) { const p = sh(new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, 3, 6), woodD)); p.position.set(x, 1.5, z); g.add(p); }
+    const rf = sh(new THREE.Mesh(new THREE.BoxGeometry(5.4, .15, 9.4), M(0xb23a2a))); rf.position.y = 3.05; g.add(rf);
+    const rack = sh(new THREE.Mesh(new THREE.BoxGeometry(.2, 1.2, 2.5), woodD)); rack.position.set(-2.3, .9, 0); g.add(rack);
+    for (let i = -1; i <= 1; i++) { const bw = new THREE.Mesh(new THREE.TorusGeometry(.4, .03, 5, 12, Math.PI), M(0x5a3b22)); bw.position.set(-2.15, 1.3, i * .8); bw.rotation.y = Math.PI / 2; g.add(bw); }
+    colliders.push([bx - 2.3, bz, 1.4]);
+    const ringTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); ['#ffffff', '#111111', '#2a6fd6', '#d62a2a', '#ffd21f'].forEach((col, i) => { x.fillStyle = col; x.beginPath(); x.arc(64, 64, 64 - i * 12.8, 0, 7); x.fill(); }); return new THREE.CanvasTexture(c); })();
+    [[48, 4], [52, 10], [56, 16], [60, 7], [64, 13], [44, 16]].forEach(([x, z]) => {
+      const y = groundH(x, z), t = new THREE.Group(); t.position.set(x, y, z); t.rotation.y = -Math.PI / 2; scene.add(t);
+      const leg = sh(new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, 1.5, 6), woodD)); leg.position.y = .75; t.add(leg);
+      const disc = sh(new THREE.Mesh(new THREE.CylinderGeometry(.75, .75, .1, 24), [M(0xd9c28a), new THREE.MeshStandardMaterial({ map: ringTex, roughness: .9 }), M(0xd9c28a)])); disc.rotation.x = Math.PI / 2; disc.position.set(0, 1.5, 0); t.add(disc);
+      targets.push({ x, y: y + 1.5, z, R: .75, mesh: disc }); });
+    zones.push({ id: 'bow', x: 37, z: 10, r: 4.5, icon: '🏹', label: 'رماية' }); }
+
+  /* --- غابة الصيد + مقر الصيادين + الغزلان --- */
+  { const lx = 24, lz = -22, g = new THREE.Group(); g.position.set(lx, groundH(lx, lz), lz); scene.add(g);
+    const w = sh(new THREE.Mesh(new THREE.BoxGeometry(4.5, 2.4, 3.5), M(0x8a5a35))); w.position.y = 1.2; g.add(w);
+    const rf = sh(new THREE.Mesh(new THREE.ConeGeometry(3.6, 1.6, 4), M(0x5a2d22))); rf.rotation.y = Math.PI / 4; rf.position.y = 3.2; g.add(rf);
+    colliders.push([lx, lz, 2.6]);
+    zones.push({ id: 'hunt', x: 24, z: -17, r: 6, icon: '🦌', label: 'صيد بالقوس' });
+    const deerMat = M(0xa3693a), light = M(0xd6b48a);
+    const mk = () => { const d = new THREE.Group();
+      const b = sh(new THREE.Mesh(new THREE.BoxGeometry(.5, .5, 1.1), deerMat)); b.position.y = 1.0; d.add(b);
+      const n = new THREE.Mesh(new THREE.BoxGeometry(.2, .6, .2), deerMat); n.position.set(0, 1.45, .55); n.rotation.x = .4; d.add(n);
+      const h = new THREE.Mesh(new THREE.BoxGeometry(.22, .24, .4), deerMat); h.position.set(0, 1.75, .8); d.add(h);
+      for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.CylinderGeometry(.015, .02, .5, 4), light); a.position.set(s * .1, 2.05, .75); a.rotation.z = s * -.4; d.add(a); }
+      const legs = []; for (const [x, z] of [[-.15, .4], [.15, .4], [-.15, -.4], [.15, -.4]]) { const l = new THREE.Group(); l.position.set(x, .8, z); const m = new THREE.Mesh(new THREE.CylinderGeometry(.05, .035, .8, 5), deerMat); m.position.y = -.4; l.add(m); d.add(l); legs.push(l); }
+      d.userData.legs = legs; d.traverse(o => { o.castShadow = true; }); return d; };
+    for (let i = 0; i < 7; i++) { const m = mk(); scene.add(m);
+      const a = { m, x: 0, z: 0, tx: 0, tz: 0, hp: 1, dead: 0, wait: 0, ph: rnd() * 6, ry: 0, v: 0 };
+      const spawn = () => { for (let k = 0; k < 30; k++) { const an = rnd() * 6.283, r = Math.sqrt(rnd()) * (FOREST.r - 3), x = FOREST.x + Math.cos(an) * r, z = FOREST.z + Math.sin(an) * r; if (Math.hypot(x, z) < 64) { a.x = a.tx = x; a.z = a.tz = z; return; } } };
+      a.spawn = spawn; spawn(); animals.push(a); } }
+
+  /* --- إسطبل الخيل --- */
+  { const sx = -32, sz = 31, g = new THREE.Group(); g.position.set(sx, 0, sz); scene.add(g);
+    const roofs = sh(new THREE.Mesh(new THREE.BoxGeometry(14, .25, 5), M(0x6b3a22))); roofs.position.set(0, 3.2, 0); g.add(roofs);
+    for (const x of [-6.6, -2.2, 2.2, 6.6]) { const p = sh(new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, 3.2, 6), woodD)); p.position.set(x, 1.6, -2.2); g.add(p); }
+    const back = sh(new THREE.Mesh(new THREE.BoxGeometry(14, 3, .2), M(0x8a5a35))); back.position.set(0, 1.5, -2.4); g.add(back);
+    for (let i = 0; i < 10; i++) { const f = sh(new THREE.Mesh(new THREE.BoxGeometry(1.4, .1, .08), woodM)); f.position.set(-6.3 + i * 1.4, .9, 3.2); g.add(f); }
+    colliders.push([sx, sz - 2.3, 7]);
+    const cols = [[0x8a5a33, 0x2b1a0e], [0x2e2a28, 0x111111], [0xe8e2d6, 0xb9b2a3], [0xb98349, 0x3b2410]]; W.stable = [];
+    cols.forEach((c, i) => { const h = buildHorse(THREE, c[0], c[1]); h.position.set(sx - 5 + i * 3.3, 0, sz + .4); h.rotation.y = -.3 + rnd() * .6; scene.add(h); W.stable.push(h); });
+    W.ticks.push((dt, t) => { W.stable.forEach((h, i) => animateHorse(h, 0, 0, t + i * 2)); });
+    zones.push({ id: 'horse', x: -32, z: 28, r: 7, icon: '🐎', label: 'اركب حصان' }); }
+
+  /* --- حلبة السباق --- */
+  { const { x: cx, z: cz, a, b } = TRACK, N = 96, wd = 2.6, pos = [], idx = [], P = (th, off) => { const px = cx + (a + off) * Math.cos(th), pz = cz + (b + off) * Math.sin(th); return [px, pz]; };
+    for (let i = 0; i <= N; i++) { const th = i / N * 6.2832, [x1, z1] = P(th, -wd), [x2, z2] = P(th, wd); pos.push(x1, .03, z1, x2, .03, z2); if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const tm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: 1, side: THREE.DoubleSide })); tm.receiveShadow = true; scene.add(tm);
+    const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(.08, .08, .9, 5).translate(0, .45, 0), M(0xf2f2f2), N), flag = new THREE.InstancedMesh(new THREE.ConeGeometry(.16, .3, 4).translate(0, .95, 0), new THREE.MeshBasicMaterial({ color: 0xe02b2b }), N);
+    let k = 0; for (let i = 0; i < N; i += 2) for (const o of [-wd - .3, wd + .3]) { const [x, z] = P(i / N * 6.2832, o); dummy.position.set(x, 0, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); post.setMatrixAt(k, dummy.matrix); flag.setMatrixAt(k, dummy.matrix); k++; if (k >= N) break; }
+    post.count = flag.count = k; scene.add(post, flag);
+    const th0 = Math.PI * 1.5, [gx, gz] = P(th0, 0);   // خط البداية في الشمال
+    const cmat = new THREE.MeshBasicMaterial({ color: 0xffffff }); for (const s of [-1, 1]) { const p = sh(new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, 4.4, 8), M(0xdddddd))); p.position.set(gx + s * (wd + .6), 2.2, gz); scene.add(p); }
+    const ban = new THREE.Mesh(new THREE.BoxGeometry(wd * 2 + 1.4, .9, .1), new THREE.MeshBasicMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(i * 16, j * 16, 16, 16); } return new THREE.CanvasTexture(c); })() })); ban.position.set(gx, 4.1, gz); scene.add(ban);
+    zones.push({ id: 'race', x: gx, z: gz + 3, r: 6, icon: '🏁', label: 'سباق' });
+    // نقاط التحقق: 4 لكل دورة، آخرها خط النهاية
+    W.cps = []; for (let k2 = 1; k2 <= 4; k2++) { const [x, z] = P(th0 + k2 * Math.PI / 2, 0); W.cps.push({ x, z }); }
+    const bm = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 14, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x4dffb0, transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); bm.visible = false; bm.position.y = 7; scene.add(bm); W.beacon = bm; }
+
+  W.update = (dt, t, player) => {
+    W.ticks.forEach(f => f(dt, t));
+    for (const a of animals) {
+      if (a.dead) { a.dead -= dt; a.m.rotation.z = Math.min(1.5, a.m.rotation.z + dt * 4); if (a.dead <= 0) { a.spawn(); a.m.rotation.z = 0; a.m.visible = true; a.dead = 0; a.hp = 1; } else if (a.dead < 1) a.m.visible = false; a.m.position.set(a.x, groundH(a.x, a.z), a.z); continue; }
+      const dp = Math.hypot(player.x - a.x, player.z - a.z), flee = dp < 11;
+      if (flee) { a.tx = a.x + (a.x - player.x) / dp * 12; a.tz = a.z + (a.z - player.z) / dp * 12; }
+      else if (Math.hypot(a.tx - a.x, a.tz - a.z) < 1 || a.wait > 0) { if ((a.wait -= dt) <= 0) { const an = rnd() * 6.283, r = 4 + rnd() * 8; a.tx = a.x + Math.cos(an) * r; a.tz = a.z + Math.sin(an) * r; a.wait = 2 + rnd() * 5; if (Math.hypot(a.tx - FOREST.x, a.tz - FOREST.z) > FOREST.r + 6 || Math.hypot(a.tx, a.tz) > 66) { a.tx = FOREST.x; a.tz = FOREST.z; } } a.v *= .8; }
+      const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz);
+      if (d > .5 && (flee || a.wait <= 0 || d > 1)) { const sp = flee ? 6 : 1.4; a.x += dx / d * sp * dt; a.z += dz / d * sp * dt; a.ry = Math.atan2(dx, dz); a.v = sp; a.wait = Math.max(0, a.wait - dt); }
+      a.ph += a.v * dt * 2.2; const ls = a.m.userData.legs; ls.forEach((l, i) => { l.rotation.x = Math.sin(a.ph + (i % 2 ? 1.6 : 0) + (i > 1 ? 3 : 0)) * Math.min(.9, a.v * .3); });
+      a.m.position.set(a.x, groundH(a.x, a.z), a.z); a.m.rotation.y = a.ry;
+    }
+  };
+  W.FOREST = FOREST; W.toward = toward;
+  return W;
+}

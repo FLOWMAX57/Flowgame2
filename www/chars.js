@@ -220,7 +220,7 @@ const HOLD = {
 };
 /* ---------- رقصات (إيماءات): الاسم ← عنوان للزر ---------- */
 export const DANCES = { wave: '👋 تلويح', disco: '🕺 ديسكو', hop: '🎵 هيب هوب', robot: '🤖 روبوت', jump: '🎉 قفز', shimmy: '💃 هزّ الكتف' };
-function danceTick(u, ease, now) {
+function danceTick(u, ease, now, walkT = 0, amp = 0) {
   const t = now / 1000, W = t * Math.PI * 2 * 2, k = ease('dk', 1, 6), S = Math.sin, up = (i) => (i ? 1 : -1);   // W: إيقاع 120 نبضة
   let drop = 0, tr = [0, 0, 0], hd = [0, 0], pr = [0, 0];
   const arm = (i, x, z, e) => { u.arms[i].rotation.set(x * k, 0, z * k + (i ? .1 : -.1) * (1 - k)); u.elbows[i].rotation.set(e * k, 0, 0); };
@@ -247,6 +247,9 @@ function danceTick(u, ease, now) {
       arm(0, -.2, 2.7 + S(W) * .1, -.2); arm(1, -.2, 2.7 + S(W + 1) * .1, -.2);
       drop = -j * .32 + (1 - j) * .05; for (let i = 0; i < 2; i++) leg(i, air ? -.25 + i * .35 : -.4, air ? .7 - i * .3 : 1.0, up(i) * -.05);
       tr = [-.08, 0, S(W / 2 + 1) * .06]; hd = [-.15, S(W / 4) * .2]; break; }
+    case 'ride': {   // راكب حصان: الفخذين مفتوحة وللأمام، اليدين على اللجام
+      for (let i = 0; i < 2; i++) { arm(i, -.95 - amp * .1, up(i) * .15, -.85); leg(i, -1.12, 1.3, up(i) * .32); }
+      drop = Math.abs(S(walkT)) * .05 * amp; tr = [.1 + amp * .16, S(walkT) * .02 * amp, 0]; hd = [-.1 - amp * .08, 0]; break; }
     default: {   // shimmy: هزّ الكتف وتمايل
       const sh = S(W * 1.5);
       for (let i = 0; i < 2; i++) arm(i, -1.15 + S(W + i * 2) * .15, up(i) * .45 + sh * .12, -1.4);
@@ -259,13 +262,23 @@ function danceTick(u, ease, now) {
   if (u.head) { u.head.rotation.x = hd[0] * k - tr[0] * k * .6; u.head.rotation.y = hd[1] * k - tr[1] * k; }
 }
 export function animateCharacter(ch, walkT, amp) {
+  animBase(ch, walkT, amp);
+  const u = ch.userData;
+  if (u.dance === 'aim') {          // قوس: يد قدّام وأخرى تشدّ الوتر
+    u.arms[0].rotation.set(-1.5, 0, -.12); u.elbows[0].rotation.set(-.12, 0, 0);
+    u.arms[1].rotation.set(-1.4, 0, .12); u.elbows[1].rotation.set(-2.0, 0, 0); u.torso.rotation.y += .28; if (u.head) u.head.rotation.y -= .28;
+  } else if (u.dance === 'fish') {  // صنارة: يدين قدّام والراس لتحت
+    u.arms[0].rotation.set(-1.05, 0, -.1); u.elbows[0].rotation.set(-.85, 0, 0); u.arms[1].rotation.set(-.85, 0, .1); u.elbows[1].rotation.set(-1.25, 0, 0); if (u.head) u.head.rotation.x += .18;
+  }
+}
+function animBase(ch, walkT, amp) {
   const u = ch.userData, T = u.THREE, now = performance.now();
   const dt = Math.min(.1, (now - (u.last || now)) / 1000); u.last = now;
   const ease = (k, v, sp = 10) => { u[k] = (u[k] || 0) + (v - (u[k] || 0)) * Math.min(1, dt * sp); return u[k]; };
   const move = Math.min(1, amp / .6), run = ease('run', amp > .75 && !u.zombie ? 1 : 0, 7);
   const cr = ease('cr', u.crouch ? 1 : 0), air = ease('air', u.inAir ? 1 : 0, 14), br = Math.sin(now / 650);
 
-  if (u.dance && DANCES[u.dance]) { danceTick(u, ease, now); return; }
+  if (u.dance && (DANCES[u.dance] || u.dance === 'ride')) { danceTick(u, ease, now, walkT, amp); return; }
   ease('dk', 0, 20);
   if (u.sit) {   // جلوس حقيقي: الفخذ أفقي والركبة 90° واليدين على الركبتين
     const k = ease('sitK', 1, 9), br2 = Math.sin(now / 900) * .012;
