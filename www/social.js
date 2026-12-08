@@ -63,6 +63,13 @@ export async function islandPeers(room) {
   const rows = await query('isl_peers', [['room', 'EQUAL', String(room)]], 12);
   return rows.filter(r => Date.now() - r.ts < 20000);
 }
+/* الجزيرة العامة: غرف pub-1..pub-N (6 لاعبين لكل غرفة) */
+export const PUB_MAX = 6, PUB_ROOMS = 10;
+export async function publicRooms() {
+  const rows = await query('isl_peers', [['room', 'GREATER_THAN_OR_EQUAL', 'pub-'], ['room', 'LESS_THAN', 'pub-~']], 120);
+  const n = {}; for (const r of rows) if (Date.now() - r.ts < 30000) n[r.room] = (n[r.room] || 0) + 1;
+  return Array.from({ length: PUB_ROOMS }, (_, i) => ({ room: 'pub-' + (i + 1), n: n['pub-' + (i + 1)] || 0 }));
+}
 export async function isOnline(pid) { const d = await call('GET', '/presence/' + pid); return !!d && Date.now() - +fromDoc(d).ts < ONLINE_MS; }
 
 /* ---------- الأصدقاء ---------- */

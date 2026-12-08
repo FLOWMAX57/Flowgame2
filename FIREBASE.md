@@ -47,12 +47,18 @@ service cloud.firestore {
     }
     match /isl_peers/{id} {
       allow read: if request.auth != null;
-      allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid;
-      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      // الكتابة لصاحب الوثيقة فقط (أو لو انتهت صلاحيتها > 30 ثانية)، والاسم لازم يطابق الغرفة_الرقم
+      allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.room + '_' + request.resource.data.pid
+        && (resource == null || resource.data.uid == request.auth.uid || request.time.toMillis() - resource.data.ts > 30000);
+      // الحذف: صاحبها، أو أي لاعب لو وثيقة قديمة (> 60 ثانية) عشان التنظيف
+      allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || request.time.toMillis() - resource.data.ts > 60000);
     }
     match /isl_sig/{id} {
-      allow create: if request.auth != null && request.resource.data.fromUid == request.auth.uid;
-      allow read, delete: if request.auth != null && resource.data.toUid == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.data is string && request.resource.data.data.size() < 8000;
+      allow read: if request.auth != null && resource.data.toUid == request.auth.uid;
+      allow delete: if request.auth != null && (resource.data.toUid == request.auth.uid || resource.data.fromUid == request.auth.uid);
     }
     match /wallets/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
