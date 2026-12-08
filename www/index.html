@@ -213,15 +213,23 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #isl .ipeers span{background:rgba(10,12,18,.62);color:#fff;border-radius:14px;padding:4px 10px;font-size:13px;border:1px solid #ffffff22}
 #isl .ipeers span.sp{border-color:#19d36b;box-shadow:0 0 10px #19d36b;background:rgba(10,60,30,.7)}
 #isl .ipeers span.wait{opacity:.55}
-#isl .imsg{position:absolute;top:calc(58px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:70%;background:rgba(10,12,18,.75);color:#fff;border-radius:12px;padding:6px 14px;font-size:13px;text-align:center;transition:opacity .4s;opacity:0;pointer-events:none;direction:rtl}
+#isl .imsg{position:absolute;top:calc(100px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:70%;background:rgba(10,12,18,.75);color:#fff;border-radius:12px;padding:6px 14px;font-size:13px;text-align:center;transition:opacity .4s;opacity:0;pointer-events:none;direction:rtl}
 #isl .ijoy{position:absolute;left:22px;bottom:calc(22px + env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;touch-action:none}
 #isl .ijoy i{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.5);pointer-events:none}
 #isl .isit{position:absolute;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:12px 26px;border-radius:26px;font-size:17px;font-weight:700;background:linear-gradient(#1e8fb8,#126080);color:#fff;border:1px solid #ffffff55;box-shadow:0 4px 14px #0008}
 #isl .isit.hidden{display:none}
-#isl .idance{position:absolute;top:calc(58px + env(safe-area-inset-top));left:10px;display:grid;grid-template-columns:repeat(2,auto);gap:6px;direction:rtl}
+#isl .idance{position:absolute;top:calc(176px + env(safe-area-inset-top));left:10px;display:grid;grid-template-columns:repeat(2,auto);gap:6px;direction:rtl}
 #isl .idance.hidden{display:none}
 #isl .idance button{padding:9px 14px;border-radius:12px;font-size:14px;background:rgba(14,16,22,.78);color:#fff;border:1px solid #ffffff33}
 #isl .idance .stop{background:rgba(120,30,30,.85)}
+#isl .imap{position:absolute;top:calc(54px + env(safe-area-inset-top));left:10px;width:112px;height:112px;border-radius:50%;border:2px solid #ffffff66;box-shadow:0 2px 10px #0008;pointer-events:none}
+#isl .iacts{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:46vw}
+#isl .iacts button{padding:11px 18px;border-radius:24px;font-size:16px;font-weight:700;background:linear-gradient(#1e8fb8,#126080);color:#fff;border:1px solid #ffffff55;box-shadow:0 4px 14px #0008}
+#isl .imode{position:absolute;top:calc(54px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(10,12,18,.78);color:#fff;padding:7px 12px;border-radius:16px;font-size:13px;direction:rtl;border:1px solid #ffffff2a;max-width:60vw;flex-wrap:wrap;justify-content:center}
+#isl .imode.hidden,#isl .ibig.hidden{display:none}
+#isl .imode button{padding:7px 14px;border-radius:12px;font-size:13px;background:rgba(120,30,30,.85);color:#fff;border:1px solid #ffffff44}
+#isl .imode button.go{background:linear-gradient(#26a65b,#157a3f);font-size:15px;font-weight:700}
+#isl .ibig{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);font-size:34px;font-weight:800;color:#fff;text-shadow:0 3px 12px #000;pointer-events:none;white-space:nowrap}
 #isl .iemo{position:absolute;right:14px;bottom:calc(22px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,46px);gap:8px}
 #isl .iemo button{width:46px;height:46px;border-radius:50%;font-size:24px;padding:0;background:rgba(14,16,22,.6);border:1px solid #ffffff33}
 .pbtn.isl{background:linear-gradient(#1e8fb8,#126080)!important}
@@ -809,7 +817,7 @@ $('retry').onclick=()=>start();
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','rtc.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js'];
+const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','rtc.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js'];
 // GitHub Pages/raw ما بيرجعوا ترويسة CORS، فما نقدر نقرأ محتواهم من جوا تطبيق مثبّت.
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
