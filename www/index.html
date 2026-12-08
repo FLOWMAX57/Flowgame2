@@ -1618,8 +1618,8 @@ function runGame(THREE){
   }),roughness:.75,metalness:.4});
   function warehouse(o){
     const {x,z,w,d,h=7,rot=0}=o, g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rot;
-    const k=Math.cos(rot)<0?-1:1;
-    const box=(a,b,c,e,y1,y2)=>({x1:Math.min(x+k*a,x+k*b),x2:Math.max(x+k*a,x+k*b),z1:Math.min(z+k*c,z+k*e),z2:Math.max(z+k*c,z+k*e),y1,y2});
+    // صندوق عالمي من الشكل نفسه (يشتغل مع أي دوران بزاوية 90°، بدل قلب الإشارة اللي بيشتغل لـ0 و180 بس)
+    const worldBox=(obj,y1,y2)=>{ obj.updateWorldMatrix(true,true); const b=new THREE.Box3().setFromObject(obj); return {x1:b.min.x,x2:b.max.x,z1:b.min.z,z2:b.max.z,y1:y1??b.min.y,y2:y2??b.max.y}; };
     const wallT=.3, doorW=Math.min(5,w*.42), doorH=h*.72;
     const wallBox=(ww,hh,dd)=>cs(new THREE.Mesh(boxUV(new THREE.BoxGeometry(ww,hh,dd),ww,hh,dd,.3),metalMat));
     const back=wallBox(w,h,wallT); back.position.set(0,h/2,-d/2); g.add(back); camBlocks.push(addCollider(back,.12));
@@ -1632,15 +1632,15 @@ function runGame(THREE){
     }
     if(h-doorH>.2){ const lint=wallBox(doorW,h-doorH,wallT); lint.position.set(0,doorH+(h-doorH)/2,d/2); g.add(lint); camBlocks.push(addCollider(lint,.1)); }
     const roofS=cs(new THREE.Mesh(scaleUV(new THREE.BoxGeometry(w+.6,.25,d+.6),.2),roofMat(0x55595e))); roofS.position.set(0,h+.1,0); g.add(roofS);
-    camBlocks.push(box(-w/2,w/2,-d/2,d/2,h,h+.3));
+    const foot=worldBox(roofS); camBlocks.push({...foot,y1:h,y2:h+.3});
     const floor=new THREE.Mesh(new THREE.PlaneGeometry(w-wallT,d-wallT),concrete); floor.rotation.x=-Math.PI/2; floor.position.set(0,.03,0); floor.receiveShadow=true; g.add(floor);
     for(const ly of [h*.75]){ const pl=new THREE.PointLight(0xdfe8ff,1.8,Math.max(w,d)*1.1,2); pl.position.set(0,ly,0); g.add(pl); }
     // رفوف وصناديق داخلية بسيطة
     for(let i=0;i<3;i++){ const sh=cs(new THREE.Mesh(new THREE.BoxGeometry(2.4,h*.7,.6),woodDark)); sh.position.set(-w/2+1.5,h*.35,-d/2+1+i*2.2); g.add(sh); camBlocks.push(addCollider(sh,.08)); }
-    for(let i=0;i<4;i++){ const cr=cs(new THREE.Mesh(new THREE.BoxGeometry(1,1,1),crateMat)); cr.position.set(w/2-1.5-i%2*1.3,.5,d/2-1.5-((i/2)|0)*1.3); g.add(cr); }
+    for(let i=0;i<4;i++){ const cr=cs(new THREE.Mesh(new THREE.BoxGeometry(1,1,1),crateMat)); cr.position.set(w/2-1.5-i%2*1.3,.5,d/2-1.5-((i/2)|0)*1.3); g.add(cr); addCollider(cr,.05); }   // الصناديق الداخلية كان بدون تصادم
     // مدخنة على السطح
     const ch=cs(new THREE.Mesh(boxUV(new THREE.CylinderGeometry(.4,.45,3,10),.8,2.2,.8),metalMat)); ch.position.set(w*.3,h+1.6,-d*.25); g.add(ch);
-    scene.add(g); houses.push(box(-w/2,w/2,-d/2,d/2));
+    scene.add(g); houses.push({x1:foot.x1+.4,x2:foot.x2-.4,z1:foot.z1+.4,z2:foot.z2-.4});   // بصمة الداخل الحقيقية (للكشف عن الدخول)
     return g;
   }
   // الطريق الفرعي للمنطقة الصناعية (فرع من الطريق الرئيسي)
@@ -1648,9 +1648,9 @@ function runGame(THREE){
     const br=new THREE.Mesh(new THREE.PlaneGeometry(8,232),new THREE.MeshStandardMaterial({map:atex,roughness:.9}));
     br.rotation.x=-Math.PI/2; br.rotation.z=Math.PI/2; br.position.set(121,.02,180); br.receiveShadow=true; scene.add(br);
   }
-  warehouse({x:210,z:175,w:22,d:16,h:8});
-  warehouse({x:245,z:205,w:16,d:20,h:7,rot:Math.PI/2});
-  warehouse({x:200,z:215,w:14,d:12,h:6});
+  warehouse({x:210,z:163,w:22,d:16,h:8});                       // الباب جنوب → على الطريق الفرعي
+  warehouse({x:245,z:198,w:16,d:20,h:7,rot:-Math.PI/2});     // الباب غرب → على ساحة المنطقة
+  warehouse({x:200,z:200,w:14,d:12,h:6,rot:Math.PI});         // الباب شمال → على الطريق الفرعي
   // سياج شبكي حول المنطقة الصناعية
   const fenceMat=new THREE.MeshStandardMaterial({color:0x9aa0a6,roughness:.6,metalness:.4,transparent:true,opacity:.55,side:THREE.DoubleSide});
   function fenceLine(x1,z1,x2,z2){
@@ -1658,8 +1658,9 @@ function runGame(THREE){
     f.position.set((x1+x2)/2,1.1,(z1+z2)/2); f.rotation.y=Math.atan2(x2-x1,z2-z1); scene.add(f);
     colliders.push({x1:Math.min(x1,x2)-.1,x2:Math.max(x1,x2)+.1,z1:Math.min(z1,z2)-.1,z2:Math.max(z1,z2)+.1,y1:0,y2:2.2});
   }
-  fenceLine(185,150,268,150); fenceLine(268,150,268,230); fenceLine(185,150,185,230);
-  for(let i=0;i<5;i++){ const b=cs(new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.95,14),barrelMat)); b.position.set(188+i*.9,.48,224); scene.add(b); }
+  fenceLine(185,150,268,150); fenceLine(268,150,268,230); fenceLine(185,230,268,230);
+  fenceLine(185,150,185,173); fenceLine(185,187,185,230);   // بوابة عند الطريق الفرعي (كان السياج بيسد الطريق)
+  for(let i=0;i<5;i++){ const b=cs(new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.95,14),barrelMat)); b.position.set(188+i*.9,.48,224); scene.add(b); addCollider(b,0); }
 
   /* ---------- نقطة تفتيش عسكرية ---------- */
   const sandMat=new THREE.MeshStandardMaterial({map:ctex(128,(g,s)=>{ g.fillStyle='#6d6248';g.fillRect(0,0,s,s); speckle(g,s,800,['#4a4030','#8a7a58'],.5,4); }),roughness:1});
@@ -1673,11 +1674,26 @@ function runGame(THREE){
     for(const lx of [-.9,.9])for(const lz of [-.9,.9]){ const leg=cs(new THREE.Mesh(new THREE.BoxGeometry(.18,4.6,.18),woodDark)); leg.position.set(lx,2.3,lz); tower.add(leg); }
     const deck=cs(new THREE.Mesh(new THREE.BoxGeometry(2.2,.2,2.2),woodDark)); deck.position.set(0,4.6,0); tower.add(deck);
     const rail=cs(new THREE.Mesh(new THREE.BoxGeometry(2.2,.7,2.2),woodDark)); rail.position.set(0,5.05,0); tower.add(rail);
-    camBlocks.push(addCollider(deck,0)); colliders.push({x1:x+2.6-1.1,x2:x+2.6+1.1,z1:z-2.6-1.1,z2:z-2.6+1.1,y1:0,y2:4.6});
+    { const tc=addCollider(tower,0); tc.y1=0; tc.y2=4.6; const db=new THREE.Box3().setFromObject(deck); camBlocks.push({x1:db.min.x,x2:db.max.x,z1:db.min.z,z2:db.max.z,y1:db.min.y,y2:db.max.y}); }   // مكان البرج الحقيقي بعد الدوران
     const poleM=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,3.4,8),woodDark); poleM.position.set(-3.4,1.7,2); g.add(poleM);
     const flag=cs(new THREE.Mesh(new THREE.PlaneGeometry(1,.6),new THREE.MeshStandardMaterial({color:0xb3121a,side:THREE.DoubleSide}))); flag.position.set(-3.0,3.1,2); g.add(flag);
   }
   checkpoint(14,-150,Math.PI/2);
+
+  /* ---------- صناديق إمدادات قابلة للفتح (تفاعل مطوّل) ---------- */
+  const lootCrates=[];
+  const lootBody=new THREE.MeshStandardMaterial({color:0x5b6b45,roughness:.7,metalness:.25}), lootBand=new THREE.MeshStandardMaterial({color:0xe0b030,emissive:0xe0b030,emissiveIntensity:.5,roughness:.4});
+  function lootCrate(x,z,rot=0,kind='ind'){
+    const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rot;
+    const body=cs(new THREE.Mesh(new THREE.BoxGeometry(1.2,.65,.8),lootBody)); body.position.y=.33; g.add(body);
+    for(const bx of [-.4,.4]){ const b=new THREE.Mesh(new THREE.BoxGeometry(.1,.67,.82),lootBand); b.position.set(bx,.34,0); g.add(b); }
+    const lid=new THREE.Group(); lid.position.set(0,.66,-.4); const lm=cs(new THREE.Mesh(new THREE.BoxGeometry(1.24,.12,.84),lootBody)); lm.position.set(0,.06,.4); lid.add(lm); g.add(lid);
+    const glow=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.02,16),new THREE.MeshBasicMaterial({color:0xffd34a,transparent:true,opacity:.35,depthWrite:false,blending:THREE.AdditiveBlending})); glow.position.y=.02; g.add(glow);
+    scene.add(g); const col=addCollider(body,.05); col.y2=.7;
+    lootCrates.push({x,z,g,lid,glow,kind,open:false,t:0,a:0});
+  }
+  lootCrate(214,160,0.2); lootCrate(252,192,Math.PI/2); lootCrate(196,196,0); lootCrate(190,205,.6); lootCrate(262,165,-.4); lootCrate(192,160,0);
+  lootCrate(12.5,-145.5,1.2,'mil'); lootCrate(15.5,-155.5,.3,'mil');
 
   /* ---------- سيارات محطمة/متروكة على جوانب الطرق (ديكور واقعي لنهاية العالم) ---------- */
   progress(66,'إضافة الحطام…');
@@ -1788,8 +1804,8 @@ function runGame(THREE){
   car('pickup',{x:55,z:-185,rot:.8,color:0x8a2b25});
   // سيارات محطمة متروكة عند نقطة التفتيش والمنطقة الصناعية
   car('sedan',{x:9,z:-158,rot:2.4,color:0x5a5a5a,rust:true});
-  car('pickup',{x:190,z:178,rot:.3,color:0x6a4a2a,rust:true});
-  car('suv',{x:150,z:181,rot:1.57,color:0x3a3a3a,rust:true});
+  car('pickup',{x:192,z:168,rot:.3,color:0x6a4a2a,rust:true});
+  car('suv',{x:150,z:188,rot:1.57,color:0x3a3a3a,rust:true});
   const housesCenters=houses.map(c=>({x:(c.x1+c.x2)/2,z:(c.z1+c.z2)/2}));
 
   /* ---------- أشجار وصخور (Instancing) ---------- */
@@ -1799,6 +1815,7 @@ function runGame(THREE){
     while(pts.length<N){
       const x=(rnd()-.5)*680, z=(rnd()-.5)*680;
       if(Math.abs(x)<9||Math.abs(z)<9||Math.hypot(x,z)<16) continue;
+      if(x>0&&Math.abs(z-180)<8) continue;   // الطريق الفرعي للمنطقة الصناعية
       if(colliders.some(c=>x>c.x1-5&&x<c.x2+5&&z>c.z1-5&&z<c.z2+5)) continue;
       pts.push([x,z,.8+rnd()*1.1,rnd()*6.28]);
     }
@@ -2006,7 +2023,8 @@ function runGame(THREE){
       const arms=[],elbows=[]; for(const sd of[-1,1]){ const a=joint(torso,sd*.33,.56,0); add(zg.upper,m.cloth,a,0,-.15,0); const e=joint(a,0,-.3,0); add(zg.fore,m.skin,e,0,-.17,0); arms.push(a); elbows.push(e); }
       root.userData={legs,knees,feet,arms,elbows,torso,zombie:true}; root.scale.setScalar(1.05*s); return root;
     }
-    const enemies=new Map(); let eid=0, spawnT=2;
+    const enemies=new Map(); let eid=0, spawnT=2, guardT=3;
+    const LANDMARKS=[{n:'المنطقة الصناعية',x:225,z:188,R:42,g:5},{n:'نقطة التفتيش العسكرية',x:14,z:-150,R:22,g:3}];
     function spawnEnemy(id,type,x,z,hp){
       const mesh=makeZombie(type); mesh.position.set(x,0,z); scene.add(mesh);
       const e={id,type,mesh,x,z,tx:x,tz:z,tr:0,hp:hp===undefined?ETYPE[type].hp:hp,wander:Math.random()*6.28,wt:0,idle:false,atk:0,t:0,mv:0,alert:0};
@@ -2031,6 +2049,15 @@ function runGame(THREE){
         spawnT=1.2; const b=T[(Math.random()*T.length)|0], a=Math.random()*6.283, d=45+Math.random()*40;
         const x=b.x+Math.cos(a)*d, z=b.z+Math.sin(a)*d;
         if(Math.abs(x)<330&&Math.abs(z)<330&&!blocked(x,z)){ const r=Math.random(); spawnEnemy('e'+(++eid),r<.12?'brute':r<.4?'runner':'walker',x,z); }
+      }
+      // حرّاس المواقع الجديدة: لو لاعب قرب المنطقة الصناعية/نقطة التفتيش نضمن وجود مصابين فيها
+      guardT-=dt;
+      if(guardT<=0){ guardT=2.5;
+        for(const L of LANDMARKS){
+          if(!T.some(p=>Math.hypot(p.x-L.x,p.z-L.z)<L.R+60))continue;
+          let n=0; enemies.forEach(e=>{ if(Math.hypot(e.x-L.x,e.z-L.z)<L.R)n++; });
+          if(n<L.g&&enemies.size<want+6){ const a=Math.random()*6.283, d=Math.random()*L.R, x=L.x+Math.cos(a)*d, z=L.z+Math.sin(a)*d; if(!blocked(x,z)){ const r=Math.random(); spawnEnemy('e'+(++eid),r<.25?'brute':r<.5?'runner':'walker',x,z); } }
+        }
       }
       for(const e of enemies.values()){
         let best=null,bd=1e9; for(const p of T){ const d=Math.hypot(p.x-e.x,p.z-e.z); if(d<bd){bd=d;best=p;} }
@@ -2170,7 +2197,9 @@ function runGame(THREE){
       }).catch(()=>{});
     });
     [['rifle',-30,-17.5],['medkit',-26,-17],['ammo',-33,-17],['armor',-24,-16],['ammo',8,-12],['medkit',-8,20],['ammo',22,-5],
-     ['sniper',56,13],['ammo',60,13],['armor',-33,37],['medkit',-40,28],['ammo',34,-16],['medkit',34,36],['ammo',-62,0]].forEach(a=>addPick(...a));
+     ['sniper',56,13],['ammo',60,13],['armor',-33,37],['medkit',-40,28],['ammo',34,-16],['medkit',34,36],['ammo',-62,0],
+     // المنطقة الصناعية ونقطة التفتيش
+     ['rifle',210,160],['ammo',206,166],['sniper',245,198],['ammo',241,194],['medkit',200,200],['armor',198,197],['medkit',210,178],['ammo',14,-148],['medkit',13,-151],['armor',9,-149]].forEach(a=>addPick(...a));
     function reward(r){
       if(!r)return;
       if(r.ammo){ const add={pistol:24,rifle:60,sniper:8}; for(const k in add)if(st.owned[k])st.ammo[k].res+=add[k]*r.ammo; }
@@ -2211,7 +2240,8 @@ function runGame(THREE){
       function pt(){ for(let tries=0;tries<30;tries++){ const x=(rnd()-.5)*640, z=(rnd()-.5)*640; if(!blocked(x,z)&&Math.hypot(x,z)>10) return [Math.round(x),Math.round(z)]; } return [0,0]; }
       function gen(n,main){
         for(let i=0;i<n;i++){
-          const [x,z]=pt(), area=AREA[(rnd()*AREA.length)|0][0], r=rnd();
+          let [x,z]=pt(), area=AREA[(rnd()*AREA.length)|0][0]; const r=rnd();
+          if(i%6===2){ const L=LANDMARKS[(i/6|0)%LANDMARKS.length]; for(let k=0;k<20;k++){ const px=Math.round(L.x+(rnd()-.5)*L.R), pz=Math.round(L.z+(rnd()-.5)*L.R); if(!blocked(px,pz)){ x=px; z=pz; break; } } area=L.n; }   // كل سادسة مهمة في المواقع الجديدة
           const rewBase=main?{ammo:1,hp:main&&rnd()<.3?20:0}:{ammo:rnd()<.5?1:0};
           if(r<.4) MISSIONS.push({title:(main?'مهمة رئيسية':'مهمة جانبية')+' #'+(mid++),desc:GOTO[(rnd()*GOTO.length)|0].replace('%s',area),type:'goto',x,z,r:6,rew:rewBase});
           else if(r<.68) MISSIONS.push({title:(main?'مهمة رئيسية':'مهمة جانبية')+' #'+(mid++),desc:KILL[(rnd()*KILL.length)|0].replace('%s',area),type:'kill',n:3+((rnd()*(main?8:5))|0),x,z,rew:{hp:10+((rnd()*20)|0),ammo:1}});
@@ -2237,6 +2267,13 @@ function runGame(THREE){
       if(M.type==='goto'){ if(T.some(p=>Math.hypot(p.x-M.x,p.z-M.z)<M.r))advance(); }
       else if(M.type==='survive'){ if(T.some(p=>Math.hypot(p.x-M.x,p.z-M.z)<M.r)){ msn.p+=dt; if(msn.p>=M.t)advance(); } }
     }
+    function openCrate(c){
+      c.open=true; c.t=300; c.glow.visible=false;
+      const r=Math.random(); let rw, txt;
+      if(c.kind==='mil'){ rw={ammo:2,armor:40}; txt='📦 صندوق عسكري: ذخيرة + درع'; }
+      else if(r<.4){ rw={ammo:1}; txt='📦 ذخيرة'; } else if(r<.7){ rw={hp:40}; txt='📦 إسعافات (+40 صحة)'; } else if(r<.9){ rw={armor:30}; txt='📦 درع (+30)'; } else { rw={ammo:2,hp:20}; txt='📦 غنيمة كبيرة: ذخيرة + صحة'; }
+      reward(rw); const coins=10+((Math.random()*20)|0); addCoins(coins); notice(txt+' (+'+coins+' عملة)'); save();
+    }
     function interactUpdate(dt){
       const act=(st.actHeld||keys.KeyE)&&!st.down; const pr=E('prompt'); let txt='';
       let tgt=null; remotes.forEach((r,id)=>{ if(r.down&&Math.hypot(r.ch.position.x-player.position.x,r.ch.position.z-player.position.z)<2.6)tgt=id; });
@@ -2249,8 +2286,15 @@ function runGame(THREE){
           txt='اضغط مطولاً: تفاعل';
           if(act){ st.holdT+=dt; txt='جاري التفعيل '+Math.round(st.holdT/M.hold*100)+'%';
             if(st.holdT>=M.hold){ st.holdT=0; if(isHost())advance(); else send({t:'msnact',i:msn.i}); } } else st.holdT=0;
-        } else st.holdT=0;
+        } else {
+          st.holdT=0;
+          let lc=null; if(!st.down) for(const c of lootCrates){ if(!c.open&&Math.hypot(c.x-player.position.x,c.z-player.position.z)<2.4){ lc=c; break; } }
+          if(lc){ txt='اضغط مطولاً: فتح صندوق الإمدادات';
+            if(act){ st.lootT=(st.lootT||0)+dt; txt='جاري الفتح '+Math.round(st.lootT/1.6*100)+'%'; if(st.lootT>=1.6){ st.lootT=0; openCrate(lc); } } else st.lootT=0;
+          } else st.lootT=0;
+        }
       }
+      for(const c of lootCrates){ if(c.open){ c.t-=dt; if(c.t<=0){ c.open=false; c.glow.visible=true; } } const tgt=c.open?-1.9:0; c.a+=(tgt-c.a)*Math.min(1,dt*6); c.lid.rotation.x=c.a; }
       if(pr.textContent!==txt){ pr.textContent=txt; pr.style.display=txt?'block':'none'; }
     }
 
