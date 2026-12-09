@@ -74,11 +74,11 @@ export function createIsland(THREE, o) {
   const rtc = new IslandRTC({
     room: o.room, name: o.me.name, char: o.me.char, outfit: o.me.outfit, ice: o.ice,
     on: {
-      peer(pid, info, up) { addOther(pid, info); if (up) say('✔ دخل ' + info.name, 2500); chips(); },
+      peer(pid, info, up, st) { if (st === 'closed' || st === 'failed') { gone(pid); return; } addOther(pid, info); if (up) say('✔ دخل ' + info.name, 2500); chips(); },
       left(pid) { gone(pid); },
       msg(pid, m) {
         const r = others.get(pid); if (!r) return;
-        if (m.t === 'p') { r.tx = m.x; r.tz = m.z; r.tr = m.r; r.sit = m.s == null ? -1 : m.s; r.dance = m.d || ''; if (!r.got) { r.got = true; r.x = m.x; r.z = m.z; r.ry = m.r; r.a.visible = true; } }
+        if (m.t === 'p') { if (!Number.isFinite(m.x) || !Number.isFinite(m.z) || !Number.isFinite(m.r) || Math.abs(m.x) > 200 || Math.abs(m.z) > 200) return; r.tx = m.x; r.tz = m.z; r.tr = m.r; r.sit = Number.isInteger(m.s) && m.s < seats.length ? m.s : -1; r.dance = typeof m.d === 'string' && m.d.length < 10 ? m.d : ''; if (!r.got) { r.got = true; r.x = m.x; r.z = m.z; r.ry = m.r; r.a.visible = true; } }
         else if (m.t === 'e') bubble(r.a, String(m.e).slice(0, 4));
       },
       speaking(s) { speak = s; chips(true); }
@@ -119,7 +119,7 @@ export function createIsland(THREE, o) {
       fish.phase = 'wait'; fish.t = 0; fish.at = 2 + Math.random() * 4.5;
       const b = fish.bob || (fish.bob = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe02b2b })));
       b.position.set(me.x + Math.sin(me.ry) * 4.5, -.42, me.z + Math.cos(me.ry) * 4.5); scene.add(b);
-      if (!fish.line) { fish.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xffffff })); fish.line.frustumCulled = false; }
+      if (!fish.line) { { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)); fish.line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffffff })); } fish.line.frustumCulled = false; }
       scene.add(fish.line); say('🎣 اترمت — استنى السمكة…', 2000);
     } else if (fish.phase === 'wait') { say('سحبت بدري! ارمي تاني', 1800); fish.phase = 'idle'; scene.remove(fish.bob); scene.remove(fish.line); }
     else if (fish.phase === 'bite') {
@@ -129,6 +129,7 @@ export function createIsland(THREE, o) {
     }
   }
   // --- قوس (رماية + صيد)
+  const ARROW_G = new THREE.CylinderGeometry(.015, .015, .9, 4), ARROW_M = new THREE.MeshBasicMaterial({ color: 0xf2e6c8 });
   const arrows = []; const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const bowStart = () => { if (me.sit >= 0) toggleSit(); me.dance = ''; me.mode = 'bow'; me.vx = me.vz = 0; say('🏹 اضغط على الهدف أو الغزال عشان ترمي', 4000); modeUI(); };
   let lastShot = 0;
@@ -139,7 +140,7 @@ export function createIsland(THREE, o) {
     for (const t of targets) { if (d.x <= 0) break; const tt = (t.x - org.x) / d.x; if (tt <= 1 || tt >= best) continue; const py2 = org.y + d.y * tt, pz = org.z + d.z * tt, dist = Math.hypot(py2 - t.y, pz - t.z); if (dist < t.R) { best = tt; kind = 't'; obj = t; ring = Math.max(1, Math.min(5, Math.ceil((1 - dist / t.R) * 5))); } }
     for (const a of animals) { if (a.dead) continue; const cx = a.x - org.x, cy = GY(a.x, a.z) + 1.1 - org.y, cz = a.z - org.z, tp = cx * d.x + cy * d.y + cz * d.z; if (tp < 1 || tp >= best) continue; const dist = Math.hypot(cx - d.x * tp, cy - d.y * tp, cz - d.z * tp); if (dist < .9) { best = tp; kind = 'a'; obj = a; } }
     const to = org.clone().addScaledVector(d, kind ? best : 45), from = new THREE.Vector3(me.x, me.y + 1.5, me.z).addScaledVector(new THREE.Vector3(Math.sin(me.ry), 0, Math.cos(me.ry)), .5);
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .9, 4), new THREE.MeshBasicMaterial({ color: 0xf2e6c8 })); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()); scene.add(m);
+    const m = new THREE.Mesh(ARROW_G, ARROW_M); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()); scene.add(m);
     arrows.push({ m, from, to, t: 0, dur: Math.max(.15, from.distanceTo(to) / 70), kind, obj, ring, done: false });
     me.shot = .25;
   }
@@ -258,6 +259,7 @@ export function createIsland(THREE, o) {
     const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
     const amp = Math.min(1, l), riding = me.mode === 'ride';
     if (me.dance && amp > .3) me.dance = '';
+    if (me.sit >= 0) for (const [pid, r] of others) if (r.sit === me.sit && Number(pid) < Number(rtc.pid)) { toggleSit(); say('المقعد انحجز قبلك', 2000); break; }   // تعارض: صاحب الرقم الأصغر يحتفظ بالمقعد
     if (me.sit >= 0 && amp > .35) toggleSit();
     if (me.mode === 'fish' && amp > .3) { fishStop(); modeUI(); }
     if (me.sit >= 0) {
@@ -294,7 +296,7 @@ export function createIsland(THREE, o) {
     if (fish.bob && fish.phase !== 'idle' && fish.phase !== 'result') {
       fish.t += dt; if (fish.phase === 'wait' && fish.t > fish.at) { fish.phase = 'bite'; fish.t = 0; say('🐟 سحب! اسحب بسرعة!', 1500); modeUI(); } else if (fish.phase === 'bite' && fish.t > 1.4) { fish.phase = 'idle'; say('🐟 هربت…', 1800); scene.remove(fish.bob); scene.remove(fish.line); modeUI(); }
       fish.bob.position.y = -.42 + (fish.phase === 'bite' ? Math.sin(now / 45) * .09 : Math.sin(now / 500) * .02);
-      const hp = new THREE.Vector3(me.x + Math.sin(me.ry) * 1.7, me.y + 2.2, me.z + Math.cos(me.ry) * 1.7); fish.line.geometry.setFromPoints([hp, fish.bob.position]);
+      const hp = new THREE.Vector3(me.x + Math.sin(me.ry) * 1.7, me.y + 2.2, me.z + Math.cos(me.ry) * 1.7); { const pa = fish.line.geometry.attributes.position; pa.setXYZ(0, hp.x, hp.y, hp.z); pa.setXYZ(1, fish.bob.position.x, fish.bob.position.y, fish.bob.position.z); pa.needsUpdate = true; }
     }
     for (let i = arrows.length - 1; i >= 0; i--) { const a = arrows[i]; a.t += dt; const f = Math.min(1, a.t / a.dur); a.m.position.lerpVectors(a.from, a.to, f); if (f >= 1 && !a.done) { a.done = true; if (a.kind) arrowHit(a); } if (a.t > a.dur + 3) { scene.remove(a.m); arrows.splice(i, 1); } }
     raceTick(dt, now);
@@ -340,7 +342,8 @@ export function createIsland(THREE, o) {
     async dispose() {
       live = false; clearInterval(netT); removeEventListener('offline', lost); cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', kd); removeEventListener('resize', resize);
       try { await rtc.leave(); } catch {}
-      try { renderer.dispose(); } catch {} root.remove();
+      try { scene.traverse(o => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(m => { for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); } m.dispose(); }); }); } catch {}
+      try { renderer.dispose(); renderer.forceContextLoss(); } catch {} root.remove();
     }
   };
   return api;
