@@ -404,6 +404,9 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <h4>🖼 خلفية اللوبي</h4>
     <label class="pbtn alt sm filebtn">اختيار صورة من الجهاز<input type="file" id="adBg" accept="image/*" hidden></label>
     <button class="pbtn alt sm" id="adBgOff">رجوع للخلفية الأصلية</button>
+    <h4>📱 أيقونة التطبيق (لكل اللاعبين)</h4>
+    <div class="sub" style="font-size:12px;opacity:.75;margin-bottom:6px">بتتبدّل في تلفونات اللاعبين بعد ما يطلعوا من اللعبة. محتاجة APK فيه نظام الأيقونات.</div>
+    <div id="adIcons" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"></div>
     <h4>🚪 صورة شاشة الدخول</h4>
     <label class="pbtn alt sm filebtn">اختيار صورة من الجهاز<input type="file" id="adSplash" accept="image/*" hidden></label>
     <button class="pbtn alt sm" id="adSplashOff">رجوع للشاشة الأصلية</button>
@@ -884,11 +887,11 @@ $('joinOnline').onclick=async()=>{
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const UPDATE_FILES=['update.json','index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','rtc.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js'];
+const UPDATE_FILES=['update.json','index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','rtc.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
 // GitHub Pages/raw ما بيرجعوا ترويسة CORS، فما نقدر نقرأ محتواهم من جوا تطبيق مثبّت.
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
-const CTYPE=f=>f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.js')?'text/javascript':'application/octet-stream';
+const CTYPE=f=>f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.js')?'text/javascript':f.endsWith('.png')?'image/png':'application/octet-stream';
 async function ghRaw(f){   // احتياطي لما يخلص حد طلبات GitHub API (60 في الساعة)
   const r=await fetch('https://raw.githubusercontent.com/FLOWMAX57/Flowgame2/main/www/'+f+'?t='+Date.now(),{cache:'no-store'});
   if(!r.ok) throw new Error('HTTP_'+r.status); return new Uint8Array(await r.arrayBuffer());
@@ -1335,8 +1338,20 @@ function bgMusic(){
   if(Media.Songs.has()){ Music.stop(); const cur=Media.config.music.some(m=>m.id===Media.Songs.id); if(!cur)Media.Songs.stop(); Media.Songs.play(); }
   else { Media.Songs.stop(); if(!started&&!$('menu').classList.contains('hidden'))Music.start(); }
 }
+// أيقونة التطبيق: الطلب بيتحفظ في الأندرويد وبيتنفذ لما اللاعب يطلع من اللعبة
+function iconPlugin(){ const c=window.Capacitor; return c&&((c.Plugins&&c.Plugins.AppIcon)||(c.registerPlugin&&c.registerPlugin('AppIcon')))||null; }
+function syncAppIcon(){ try{ const p=iconPlugin(); if(p&&Media.config.icon)p.set({name:Media.config.icon}).catch(()=>{}); }catch{} }
+function renderAdminIcons(){
+  const w=$('adIcons'); if(!w)return; w.innerHTML='';
+  for(const [k,n] of Media.ICONS){
+    const b=document.createElement('button'); b.style.cssText='display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;border-radius:12px;border:2px solid '+(Media.config.icon===k?'#3ddc84':'#ffffff33')+';background:#ffffff0d;color:#fff;font-family:inherit;font-size:12px';
+    b.innerHTML='<img src="icons/'+k+'.png" width="52" height="52" style="border-radius:12px"><span>'+n+'</span>';
+    b.onclick=()=>adRun(()=>Media.setIcon(k).then(()=>{ renderAdminIcons(); syncAppIcon(); }));
+    w.appendChild(b);
+  }
+}
 async function applyMedia(){
-  const c=Media.config; badges();
+  const c=Media.config; badges(); syncAppIcon(); renderAdminIcons();
   bgMusic(); applySplash();
   if(!lobby)return;
   const want=c.bg?c.bg.id:null, target=lobby; if(bgShown&&bgShown.lobby===target&&bgShown.id===want)return;

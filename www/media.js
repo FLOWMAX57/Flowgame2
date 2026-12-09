@@ -5,7 +5,8 @@ const BASE = 'https://firestore.googleapis.com/v1/projects/last-signal-ba7da/dat
 const CHUNK = 700000;
 export const LIMITS = { bg: 600 * 1024, music: 4 * 1024 * 1024, sound: 400 * 1024, songs: 8 };
 export const SOUNDS = [['pistol', 'مسدس'], ['rifle', 'بندقية'], ['sniper', 'قناصة'], ['knife', 'سكين'], ['reload', 'تعبئة']];
-const clean = c => ({ bg: (c && c.bg) || null, splash: (c && c.splash) || null, music: (c && c.music) || [], sounds: (c && c.sounds) || {}, news: '', ice: Array.isArray(c && c.ice) ? c.ice.filter(x => x && x.urls).slice(0, 4) : [], inbox: ((c && c.inbox) || []).slice(0, 30), coinX: Math.min(3, Math.max(1, +(c && c.coinX) || 1)), zombieX: Math.min(2, Math.max(.5, +(c && c.zombieX) || 1)) });
+export const ICONS = [['signal', 'الإشارة'], ['red', 'أحمر'], ['gold', 'ذهبي'], ['sand', 'رمل'], ['neon', 'نيون'], ['ice', 'جليد'], ['flow', 'فلو'], ['zain', 'زين']];
+const clean = c => ({ icon: ICONS.some(i => i[0] === (c && c.icon)) ? c.icon : 'signal', bg: (c && c.bg) || null, splash: (c && c.splash) || null, music: (c && c.music) || [], sounds: (c && c.sounds) || {}, news: '', ice: Array.isArray(c && c.ice) ? c.ice.filter(x => x && x.urls).slice(0, 4) : [], inbox: ((c && c.inbox) || []).slice(0, 30), coinX: Math.min(3, Math.max(1, +(c && c.coinX) || 1)), zombieX: Math.min(2, Math.max(.5, +(c && c.zombieX) || 1)) });
 export let config = (() => { try { return clean(JSON.parse(localStorage.ls_media || 'null')); } catch { return clean(null); } })();
 const keep = c => { config = c; try { localStorage.ls_media = JSON.stringify(c); } catch {} };
 
@@ -80,6 +81,7 @@ async function checkAudio(file, max) {
   try { await a.decodeAudioData(await file.arrayBuffer()); } catch { throw new Error('BAD_FILE'); } finally { a.close(); }
 }
 export async function setBackground(file, onStep) { const item = file ? await upload(await shrinkImage(file), file.name, onStep) : null; await drop(await publish(c => { const o = c.bg; c.bg = item; return o; })); }
+export async function setIcon(name) { if (!ICONS.some(i => i[0] === name)) throw new Error('BAD_ICON'); await publish(c => { c.icon = name; return null; }); }
 export async function setSplash(file, onStep) { const item = file ? await upload(await shrinkImage(file), file.name, onStep) : null; await drop(await publish(c => { const o = c.splash; c.splash = item; return o; })); }
 export const postInbox = (title, text) => publish(c => { c.inbox.unshift({ id: 'm' + Date.now().toString(36), title: String(title || 'إعلان').slice(0, 60), text: String(text).slice(0, 500), ts: Date.now() }); c.inbox = c.inbox.slice(0, 30); });
 export const removeInbox = id => publish(c => { c.inbox = c.inbox.filter(m => m.id !== id); });

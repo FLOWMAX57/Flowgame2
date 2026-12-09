@@ -12,8 +12,15 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(LocalNetPlugin.class); // يجب قبل super.onCreate
         registerPlugin(GoogleAuthPlugin.class);
+        registerPlugin(AppIconPlugin.class);
         super.onCreate(savedInstanceState);
         goFullscreen();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        AppIconPlugin.applyPending(this);   // تبديل الأيقونة بعد ما اللاعب يطلع
     }
 
     @Override

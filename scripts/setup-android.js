@@ -5,7 +5,7 @@ const root = path.join(__dirname, '..');
 const app = path.join(root, 'android', 'app');
 const javaDir = path.join(app, 'src', 'main', 'java', 'com', 'lastsignal', 'game');
 fs.mkdirSync(javaDir, { recursive: true });
-for (const f of ['LocalNetPlugin.java', 'GoogleAuthPlugin.java', 'MainActivity.java'])
+for (const f of ['LocalNetPlugin.java', 'GoogleAuthPlugin.java', 'AppIconPlugin.java', 'MainActivity.java'])
   fs.copyFileSync(path.join(root, 'android-plugin', f), path.join(javaDir, f));
 
 // AndroidManifest
@@ -31,6 +31,27 @@ if (!m.includes('BLUETOOTH_ADVERTISE')) {
 }
 if (!m.includes('screenOrientation')) m = m.replace('<activity', '<activity android:screenOrientation="sensorLandscape"');
 if (!m.includes('usesCleartextTraffic')) m = m.replace('<application', '<application android:usesCleartextTraffic="true"');
+// أيقونات التطبيق القابلة للتبديل: كل واحدة activity-alias (الافتراضية 'signal' مفعّلة)
+const ICONS = ['signal', 'red', 'gold', 'sand', 'neon', 'ice', 'flow', 'zain'];
+const resDir = path.join(app, 'src', 'main', 'res');
+for (const d of ['mipmap-xxxhdpi', 'mipmap-xxhdpi', 'mipmap-xhdpi', 'mipmap-hdpi', 'mipmap-mdpi']) {
+  fs.mkdirSync(path.join(resDir, d), { recursive: true });
+  for (const n of ICONS) fs.copyFileSync(path.join(root, 'android-plugin', 'icons', 'ic_' + n + '.png'), path.join(resDir, d, 'ic_' + n + '.png'));
+}
+if (!m.includes('Icon_signal')) {
+  // نشيل فلتر LAUNCHER من النشاط الرئيسي؛ الـ aliases هي اللي بتظهر في قائمة التطبيقات
+  m = m.replace(/<intent-filter>\s*<action android:name="android.intent.action.MAIN"\s*\/>\s*<category android:name="android.intent.category.LAUNCHER"\s*\/>\s*<\/intent-filter>/, '');
+  const aliases = ICONS.map(n => `
+        <activity-alias android:name="com.lastsignal.game.Icon_${n}" android:targetActivity="com.lastsignal.game.MainActivity"
+            android:enabled="${n === 'signal'}" android:exported="true" android:icon="@mipmap/ic_${n}" android:roundIcon="@mipmap/ic_${n}" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>`).join('');
+  m = m.replace('</application>', aliases + '\n    </application>');
+  if (m.includes('android.intent.category.LAUNCHER') === false) throw new Error('manifest alias patch failed');
+}
 fs.writeFileSync(mp, m);
 
 // ملء الشاشة حتى خلف النوتش/الحواف (مع MainActivity.goFullscreen)
