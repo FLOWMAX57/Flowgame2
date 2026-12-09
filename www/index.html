@@ -1088,7 +1088,7 @@ async function hasNet(){
   const c=new AbortController(), t=setTimeout(()=>c.abort(),6000);
   try{ await fetch('https://firestore.googleapis.com/',{mode:'no-cors',cache:'no-store',signal:c.signal}); return true; }catch{ return false; }finally{ clearTimeout(t); }
 }
-async function openIsland(room,roomName){
+async function openIsland(room,roomName,title){
   if(isl||islBusy)return; islBusy=true;
   const load=$('islLoad'); load.classList.remove('hidden'); islStep(5,'نتأكد من الإنترنت…');
   const fail=m=>{ load.classList.add('hidden'); if(isl){ try{isl.dispose();}catch{} isl=null; } $('menu').classList.remove('hidden'); if(lobby)lobby.resume(); try{Media.Songs.scale=1; Media.Songs.apply();}catch{} islToast(m); };
@@ -1101,7 +1101,7 @@ async function openIsland(room,roomName){
     islStep(70,'بناء الجزيرة…'); await new Promise(r=>setTimeout(r,30));
     const nm=(localStorage.ls_name||$('pname').value||'لاعب').slice(0,12);
     $('menu').classList.add('hidden'); if(lobby)lobby.pause(); try{Media.Songs.scale=.3; Media.Songs.apply();}catch{}
-    isl=createIsland(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,quality:SET.q,room:pid,myPid,roomName:roomName?('جزيرة '+roomName):'جزيرتي',ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
+    isl=createIsland(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,quality:SET.q,room:pid,myPid,roomName:title||(roomName?('جزيرة '+roomName):'جزيرتي'),ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
     isl.onExit=closeIsland; isl.onLost=m=>{ closeIsland().then(()=>islToast(m)); };
     islStep(88,'الاتصال بالجزيرة…');
     await isl.ready;               // لو فشل الاتصال بيرجع للوبي
@@ -1116,7 +1116,35 @@ async function closeIsland(){
   const i=isl; isl=null; if(!i)return; await i.dispose();
   $('menu').classList.remove('hidden'); if(lobby)lobby.resume(); try{Media.Songs.scale=1; Media.Songs.apply();}catch{}
 }
-$('bIsland').onclick=()=>openIsland();
+function islChooser(){
+  if(isl||islBusy||document.getElementById('islPick'))return;
+  const d=document.createElement('div'); d.id='islPick';
+  d.style.cssText='position:fixed;inset:0;z-index:60;background:#000b;display:flex;align-items:center;justify-content:center;direction:rtl;font-family:inherit';
+  const box=document.createElement('div'); box.style.cssText='background:#14181f;color:#fff;border:1px solid #ffffff33;border-radius:16px;padding:18px;width:min(92vw,360px);max-height:86vh;overflow:auto';
+  const mk=(t,f,sub)=>{ const b=document.createElement('button'); b.style.cssText='display:block;width:100%;margin:8px 0;padding:12px;border-radius:12px;border:1px solid #ffffff44;background:#ffffff14;color:#fff;font-size:16px;font-family:inherit'; b.textContent=t; if(sub){ const i=document.createElement('small'); i.style.cssText='display:block;opacity:.7;font-size:12px'; i.textContent=sub; b.appendChild(i);} b.onclick=f; return b; };
+  const close=()=>d.remove();
+  box.innerHTML='<b style="font-size:18px">🏝 اختار الجزيرة</b>';
+  box.appendChild(mk('جزيرتي (خاصة)',()=>{ close(); openIsland(); },'بس أصدقائك بخشوها'));
+  const pubBtn=mk('🌍 الجزيرة العامة',async()=>{
+    pubBtn.disabled=true; pubBtn.firstChild.textContent='🌍 جاري البحث عن غرفة…';
+    let rooms=null; try{ rooms=await Social.publicRooms(); }catch{}
+    pubBtn.disabled=false; pubBtn.firstChild.textContent='🌍 الجزيرة العامة';
+    list.innerHTML=''; 
+    if(!rooms){ list.textContent='ما قدرنا نجيب الغرف — جرب تاني'; return; }
+    const open=rooms.filter(r=>r.n<Social.PUB_MAX).sort((a,b)=>b.n-a.n)[0];
+    if(open){ close(); openIsland(open.room,null,'الجزيرة العامة • غرفة '+open.room.slice(4)); return; }
+    list.textContent='كل الغرف مليانة، جرب بعد شوية';
+  },'أي زول يخش — قابل ناس جداد');
+  const list=document.createElement('div'); list.style.cssText='font-size:13px;opacity:.85;text-align:center;margin:4px 0';
+  const rooms=mk('اختار غرفة بنفسك',async()=>{
+    list.textContent='جاري التحميل…'; let rs=null; try{ rs=await Social.publicRooms(); }catch{}
+    list.innerHTML=''; if(!rs){ list.textContent='ما قدرنا نجيب الغرف'; return; }
+    for(const r of rs){ const full=r.n>=Social.PUB_MAX; const b=mk('غرفة '+r.room.slice(4)+' — '+r.n+'/'+Social.PUB_MAX+(full?' (مليانة)':''),()=>{ if(full)return; close(); openIsland(r.room,null,'الجزيرة العامة • غرفة '+r.room.slice(4)); }); b.style.padding='8px'; b.style.opacity=full?.5:1; list.appendChild(b); }
+  });
+  box.append(pubBtn,rooms,list,mk('إلغاء',close));
+  d.appendChild(box); d.onclick=e=>{ if(e.target===d)close(); }; document.body.appendChild(d);
+}
+$('bIsland').onclick=islChooser;
 addEventListener('popstate',()=>{ if(isl)closeIsland(); });
 
 async function addFriendFlow(p,btn){
