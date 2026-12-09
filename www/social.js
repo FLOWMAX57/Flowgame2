@@ -50,9 +50,30 @@ export async function searchProfiles(q) {
 }
 
 /* ---------- المتصلون الآن ---------- */
+// الفرقة: دعوات القائد بتتكتب في وثيقة حضوره (presence) كحقول i_<رقم الصديق>=وقت الدعوة، عشان ما نحتاج قواعد Firestore جديدة.
+let party = null;   // { room, invites: { pid: ts } }
+export function setParty(p) { party = p; }
 export async function beat(name) {
   const { uid, pid } = await me();
-  await call('PATCH', '/presence/' + pid, toDoc({ uid, name: String(name || 'لاعب').slice(0, 12), ts: Date.now() }));
+  const d = { uid, name: String(name || 'لاعب').slice(0, 12), ts: Date.now() };
+  if (party && party.room) {
+    d.party = String(party.room); d.pchar = String(party.char || '');
+    const now = Date.now();
+    for (const [to, t] of Object.entries(party.invites || {})) if (now - t < 120000 && /^\d{6}$/.test(to)) d['i_' + to] = t;
+  }
+  await call('PATCH', '/presence/' + pid, toDoc(d));
+}
+// الدعوات الموجّهة لي خلال آخر دقيقتين
+export async function myInvites() {
+  const pid = await myId(); if (!pid) return [];
+  const rows = await query('presence', [['i_' + pid, 'GREATER_THAN_OR_EQUAL', Date.now() - 120000]], 10);
+  return rows.filter(r => r.party && Date.now() - r.ts < ONLINE_MS).map(r => ({ pid: r.id, name: r.name, room: r.party, ts: r['i_' + pid] }));
+}
+// الأصدقاء المتصلين الآن (للدعوة للفرقة)
+export async function onlineFriends() {
+  const st = await friendsState();
+  const on = await Promise.all(st.friends.map(async f => ({ ...f, on: await isOnline(f.pid).catch(() => false) })));
+  return on.filter(f => f.on);
 }
 export async function onlineNow() {
   const rows = await query('presence', [['ts', 'GREATER_THAN_OR_EQUAL', Date.now() - ONLINE_MS]], 40);

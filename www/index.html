@@ -147,6 +147,12 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .adrow span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .adrow .pbtn{width:auto;margin:0;padding:6px 10px;font-size:11px}
 .ib{position:relative}
+.pk{display:flex;gap:10px;align-items:center;background:#ffffff0d;border:1px solid #ffffff1c;border-radius:12px;padding:10px 12px;text-align:right}
+.pk .ic{font-size:30px;width:46px;text-align:center}.pk .tx{flex:1;min-width:0}.pk b{display:block;font-size:14px}.pk small{color:#9aa3b5;font-size:11px;display:block}
+.pk .pbtn{width:auto;margin:0;padding:8px 12px;font-size:12px}.pk .bar{height:5px;border-radius:3px;background:#ffffff1a;margin-top:6px;overflow:hidden;display:none}.pk .bar i{display:block;height:100%;width:0;background:#3ddc84;transition:width .2s}
+.pslots{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.pslot{border:1.5px dashed #ffffff30;border-radius:12px;padding:12px 8px;text-align:center;color:#9aa3b5;font-size:12px}.pslot.f{border-style:solid;border-color:#3ddc8466;color:#fff;background:#3ddc8412}.pslot b{display:block;font-size:14px}
+#invPop{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;display:none;min-width:260px;max-width:92vw;padding:12px 14px;border-radius:14px;background:#12151ff2;border:1px solid #3ddc8466;box-shadow:0 8px 30px #0009;text-align:center;pointer-events:auto}
+#invPop .row{display:flex;gap:8px;margin-top:8px}#invPop .pbtn{margin:0;padding:9px}
 .bdg{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#e0262e;color:#fff;font-size:10px;font-weight:900;line-height:17px;text-align:center;border:1px solid #0008}
 .avatar{cursor:pointer}
 #pg-profile{left:auto;width:min(460px,60vw);border-left:1px solid #ffffff1c}
@@ -256,6 +262,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div class="sprow"><button class="spb" id="spGuest">👤 ضيف</button><button class="spb" id="spMore">⋯ إيميل / المزيد</button></div>
   <div id="spMsg"></div>
 </div>
+<div id="invPop"><div id="invTxt"></div><div class="row"><button class="pbtn" id="invYes">✔ انضمام</button><button class="pbtn alt" id="invNo">✕ رفض</button></div></div>
 <div id="menu" class="screen">
   <div class="vig"></div>
   <div class="tb">
@@ -273,11 +280,16 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       <div class="glass chip"><i class="dot" id="cdot"></i><span id="cstat">…</span></div>
       <button class="ib" id="bMail" aria-label="البريد"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span class="bdg hidden" id="mailBdg">0</span></button>
       <button class="ib" id="bIsland" aria-label="جزيرة الأصدقاء">🏝</button>
+      <button class="ib" id="bDl" aria-label="مركز التنزيلات"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg><span class="bdg hidden" id="dlBdg">0</span></button>
       <button class="ib" id="bSnd" aria-label="الصوت"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6"/></svg></button>
       <button class="ib" id="bSet" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
     </div>
   </div>
   <div class="qcards">
+    <div class="glass qcard" id="qcParty">
+      <div class="t">👥 الفرقة <span id="qcPartyState" style="color:#3ddc84;font-size:10px">1/4</span></div>
+      <div class="d" id="qcPartyTxt">اعزم أصدقاءك المتصلين يلعبوا معاك</div>
+    </div>
     <div class="glass qcard" id="qcMp">
       <div class="t">🎮 لعب جماعي <span id="qcMpState" style="color:#3ddc84;font-size:10px"></span></div>
       <div class="d">أنشئ غرفة أو انضم لأصحابك أوف لاين</div>
@@ -339,6 +351,21 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       <button class="pbtn" id="goPlay" style="margin-top:10px">دخول اللعبة</button>
       <button class="pbtn alt sm" id="leaveRoom">مغادرة الغرفة</button>
     </div>
+  </div>
+  <div class="panel glass" id="pg-dl">
+    <h3>DOWNLOADS · مركز التنزيلات<button class="pclose">✕</button></h3>
+    <div class="sub" id="dlMsg">إضافات تنزّلها مرة وحدة وبتشتغل في اللعبة حتى بدون نت</div>
+    <div id="dlList" class="lc" style="margin-top:10px"></div>
+  </div>
+  <div class="panel glass" id="pg-party">
+    <h3>SQUAD · الفرقة<button class="pclose">✕</button></h3>
+    <div class="sub" id="ptyMsg">اعزم حتى 3 أصدقاء متصلين، وبيظهروا جنبك في اللوبي. القائد يضغط «ابدأ» وكلكم تدخلوا سوا.</div>
+    <div class="pslots" id="ptySlots" style="margin-top:10px"></div>
+    <button class="pbtn" id="ptyStart" style="margin-top:12px">▶ ابدأ مع الفرقة</button>
+    <button class="pbtn alt sm hidden" id="ptyLeave">مغادرة الفرقة</button>
+    <h4 style="margin-top:14px">أصدقائي المتصلين</h4>
+    <div id="ptyFriends" class="lc"></div>
+    <button class="pbtn alt sm" id="ptyRefresh" style="margin-top:6px">🔄 تحديث القائمة</button>
   </div>
   <div class="panel glass" id="pg-acc">
     <h3>ACCOUNT · حسابي<button class="pclose">✕</button></h3>
@@ -802,11 +829,12 @@ function enterGame(){
   if(entering||started)return; entering=true;
   try{ if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{}); screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch{}
   if(stopScan){ stopScan(); stopScan=null; }
+  try{ $('invPop').style.display='none'; }catch{}
   start();
 }
 const inRoom=()=>!!net&&!$('roomWait').classList.contains('hidden');
 $('solo').onclick=()=>{ closeRoom(); enterGame(); };
-$('play').onclick=()=>{ if(!inRoom())closeRoom(); enterGame(); };   // لو في غرفة، PLAY يدخلك اللعبة معاهم
+$('play').onclick=()=>{ if(party&&net&&net.party){ if(party.leader)partyStart(); else partyWaitMsg(); return; } if(!inRoom())closeRoom(); enterGame(); };   // لو في غرفة، PLAY يدخلك اللعبة معاهم
 $('join').onclick=()=>{
   const a=$('addr').value.trim().replace(/^https?:\/\//,'').replace(/\/$/,'');
   if(!a){ $('roomInfo').textContent='اكتب عنوان الغرفة (مثال 192.168.1.5:8080)'; return; }
@@ -902,7 +930,7 @@ async function ghFile(f){
   let r; try{ r=await fetch(GH_API+f+'?ref=main&t='+Date.now(),{cache:'no-store'}); }catch{ return ghRaw(f); }
   if(!r.ok){ if(r.status===403||r.status===429||r.status>=500) return ghRaw(f); throw new Error('HTTP_'+r.status); }
   const j=await r.json();
-  if(j.encoding!=='base64'||typeof j.content!=='string') throw new Error('BAD_RESPONSE');
+  if(j.encoding!=='base64'||typeof j.content!=='string'||!j.content) return ghRaw(f);   // ملفات أكبر من 1MB الـ API ما بيرجع محتواها
   const bin=atob(j.content.replace(/\n/g,'')), bytes=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
   return bytes;
@@ -1025,7 +1053,7 @@ function refreshTop(){
   const ev=readEvents(); $('qcEvTxt').textContent=ev.length?ev[0].m:'ما في أحداث لسه';
   $('qcMpState').textContent=(typeof lastRoomCfg!=='undefined'&&lastRoomCfg&&!$('roomWait').classList.contains('hidden'))?'● متصل':'';
 }
-$('qcMp').onclick=()=>go('mp'); $('qcEv').onclick=()=>go('events');
+$('qcMp').onclick=()=>go('mp'); $('qcParty').onclick=()=>go('party'); $('bDl').onclick=()=>go(page==='dl'?'home':'dl'); $('qcEv').onclick=()=>go('events');
 function conn(){
   const on=navigator.onLine!==false, nat=Net.isNative();
   $('cdot').className='dot'+(on||nat?'':' off');
@@ -1044,7 +1072,9 @@ function closeTransport(cfg){
   const t=cfg&&cfg._tr; if(!t)return; cfg._tr=null; t.onclose=null; t.onmessage=null; try{ t.close(); }catch{}
 }
 function closeRoom(){
+  const wasParty=net&&net.party;
   closeTransport(net); net=null; lastRoomCfg=null; roomPlayers.clear(); $('roomWait').classList.add('hidden');
+  if(wasParty||party){ party=null; Social.setParty(null); if(lobby)lobby.setSquad([]); renderParty(); }
 }
 // لعب الأجهزة القريبة أسرع وأثبت بالواي فاي: ننبّه لو مقفول (ما بنمنع، لأن صاحب الهوتسبوت واي فايه بيظهر مقفول)
 async function wifiHint(){
@@ -1060,6 +1090,7 @@ function connectRoom(cfg){
   // أول ما يبقى في لاعب تاني في الغرفة، اللعبة تبدأ تلقائياً عند الاتنين
   let auto=0;
   const autoStart=()=>{
+    if(cfg.party)return;   // الفرقة: القائد هو البيبدأ
     if(auto||!roomPlayers.size)return; $('roomInfo').textContent='اللاعب دخل الغرفة ✓ اللعبة حتبدأ…';
     auto=setTimeout(()=>{ auto=0; if(net===cfg&&roomPlayers.size)enterGame(); },1500);
   };
@@ -1070,10 +1101,13 @@ function connectRoom(cfg){
     if(m.t==='welcome'){ roomPlayers.clear(); (m.players||[]).forEach(p=>roomPlayers.set(p.id,p)); renderRoomPlayers(); logEvent('🔗 دخلت غرفة لعب جماعي'); autoStart(); }
     else if(m.t==='join'){ roomPlayers.set(m.p.id,m.p); renderRoomPlayers(); logEvent('👋 '+(m.p.name||'لاعب')+' انضم للغرفة'); autoStart(); }
     else if(m.t==='leave'){ roomPlayers.delete(m.id); renderRoomPlayers(); logEvent('🚪 لاعب غادر الغرفة'); }
-    else if(m.t==='full'){ $('roomInfo').textContent='الغرفة ممتلئة (8 لاعبين كحد أقصى).'; }
+    else if(m.t==='full'){ $('roomInfo').textContent='الغرفة ممتلئة (8 لاعبين كحد أقصى).'; if(cfg.party){ partyEnd('الفرقة مليانة (4 لاعبين).'); return; } }
+    else if(m.t==='go'&&cfg.party&&net===cfg){ partyGo(); return; }
+    if(cfg.party)renderParty();
   };
   const CLOSE_MSG={PERM_DENIED:'لازم توافق على صلاحيات "الأجهزة القريبة" وتشغّل البلوتوث والواي فاي والموقع من إعدادات الهاتف، ثم أعد المحاولة.',NO_PLUGIN:'الاتصال القريب غير متاح هنا — جرّب من تطبيق الأندرويد.'};
   t.onclose=(reason)=>{
+    if(cfg.party){ if(net===cfg)partyEnd(reason==='HOST_LEFT'?'القائد قفل الفرقة.':'انقطع الاتصال بالفرقة.'); return; }
     $('roomInfo').innerHTML=(CLOSE_MSG[reason]||'انقطع الاتصال بالغرفة.')+' <button class="pbtn alt sm" id="roomRetry" style="width:auto;display:inline-block;margin-top:6px">إعادة المحاولة</button>';
     const rb=document.getElementById('roomRetry'); if(rb) rb.onclick=()=>{ if(cfg._tr){ cfg._tr=null; } if(lastRoomCfg) connectRoom(lastRoomCfg); };
     $('roomWait').classList.add('hidden');
@@ -1086,6 +1120,153 @@ $('goPlay').onclick=()=>enterGame();
 $('leaveRoom').onclick=()=>{
   closeRoom(); $('roomInfo').textContent=''; refreshTop();
 };
+
+/* ================= الفرقة (زي فري فاير): اعزم أصدقاءك المتصلين، بيقيفوا جنبك في اللوبي، والقائد يبدأ للكل ================= */
+let party=null;            // {leader:true|false, room, invites:{pid:ts}}
+const PARTY_MAX=4;
+const partyMates=()=>[...roomPlayers.values()];
+function syncSquad(){ if(lobby)lobby.setSquad(party?partyMates().map(p=>({name:p.name,char:p.char})):[]); }
+function partyWaitMsg(){ $('ptyMsg').textContent='⏳ مستني القائد يبدأ اللعبة…'; go('party'); }
+function renderParty(loadFriends){
+  const inP=!!(party&&net&&net.party), n=inP?1+partyMates().length:1;
+  $('qcPartyState').textContent=n+'/'+PARTY_MAX;
+  $('qcPartyTxt').textContent=inP?(party.leader?'أنت القائد — اضغط ابدأ لما الكل يجهز':'في فرقة — مستني القائد'):'اعزم أصدقاءك المتصلين يلعبوا معاك';
+  syncSquad();
+  const box=$('ptySlots'); if(!box)return; box.innerHTML='';
+  const slot=(html,f)=>{ const d=document.createElement('div'); d.className='pslot'+(f?' f':''); d.innerHTML=html; box.appendChild(d); };
+  slot(`<b>${esc(getName())}</b>${inP&&party.leader?'👑 القائد':inP?'أنت':'أنت'} — ${esc(CHARS[selected].name)}`,1);
+  const ms=inP?partyMates():[];
+  ms.forEach(p=>slot(`<b>${esc(p.name)}</b>${CHARS[p.char]?esc(CHARS[p.char].name):''}`,1));
+  for(let i=1+ms.length;i<PARTY_MAX;i++) slot('➕<br>مكان فاضي');
+  $('ptyStart').classList.toggle('hidden',!(inP?party.leader:true));
+  $('ptyStart').textContent=inP?'▶ ابدأ مع الفرقة ('+n+')':'▶ العب براك';
+  $('ptyLeave').classList.toggle('hidden',!inP);
+  if(loadFriends)loadPartyFriends();
+}
+async function loadPartyFriends(){
+  const box=$('ptyFriends'); box.innerHTML='<div class="sub">جاري البحث عن أصدقائك المتصلين…</div>';
+  if(!navigator.onLine){ box.innerHTML='<div class="sub">محتاج إنترنت عشان تعزم أصدقاءك.</div>'; return; }
+  if(localStorage.ls_pub!=='1'){ box.innerHTML='<div class="sub">انشر ملفك الشخصي وضيف أصدقاء أولاً (من البريد ← الأصدقاء).</div>'; return; }
+  if(party&&!party.leader){ box.innerHTML='<div class="sub">القائد بس البيقدر يعزم.</div>'; return; }
+  try{
+    const fr=await Social.onlineFriends(); if(page!=='party')return; box.innerHTML='';
+    if(!fr.length){ box.innerHTML='<div class="sub">ما في أصدقاء متصلين هسي.</div>'; return; }
+    const inside=new Set(partyMates().map(p=>p.name));
+    fr.forEach(f=>{
+      const d=document.createElement('div'); d.className='pk';
+      d.innerHTML=`<div class="ic">🟢</div><div class="tx"><b>${esc(f.name)}</b><small>#${esc(f.pid)}</small></div>`;
+      const b=document.createElement('button'); b.className='pbtn'; const sent=party&&party.invites[f.pid]&&Date.now()-party.invites[f.pid]<120000;
+      b.textContent=inside.has(f.name)?'✔ في الفرقة':sent?'✔ اتعزم':'📨 دعوة'; b.disabled=inside.has(f.name);
+      b.onclick=async()=>{ b.disabled=true; b.textContent='…'; const ok=await partyInvite(f); b.textContent=ok?'✔ اتعزم':'📨 دعوة'; b.disabled=false; };
+      d.appendChild(b); box.appendChild(d);
+    });
+  }catch(e){ box.innerHTML='<div class="sub">'+esc(Social.errText(e))+'</div>'; }
+}
+let partyBeatT=0;
+async function partyBeat(){ try{ if(party&&party.leader){ Social.setParty({room:party.room,char:selected,invites:party.invites}); await Social.beat(getName()); } }catch{} }
+async function partyInvite(f){
+  try{
+    if(party&&net&&net.party&&1+partyMates().length>=PARTY_MAX){ $('ptyMsg').textContent='الفرقة مليانة (4 لاعبين).'; return false; }
+    if(!party||!net||!net.party){
+      const pid=await Cloud.myId(); if(!pid)throw new Error('OFFLINE');
+      closeRoom();
+      party={leader:true,room:String(pid),invites:{}};
+      net={mode:'online-host',room:String(pid),max:PARTY_MAX,party:true,name:getName(),char:selected,outfit:buildOutfitObj(),ice:Media.config.ice||[],label:'فرقة '+getName()};
+      connectRoom(net);
+      clearInterval(partyBeatT); partyBeatT=setInterval(()=>{ if(party&&party.leader&&!started)partyBeat(); else clearInterval(partyBeatT); },20000);
+    }
+    party.invites[f.pid]=Date.now(); await partyBeat();
+    $('ptyMsg').textContent='📨 الدعوة وصلت لـ '+f.name+' — أول ما يقبل بيظهر جنبك.'; renderParty(); return true;
+  }catch(e){ $('ptyMsg').textContent='تعذّرت الدعوة: '+Social.errText(e); return false; }
+}
+function partyStart(){
+  if(!party||!party.leader||!net||!net.party)return;
+  try{ net._tr&&net._tr.send({t:'go'}); }catch{}
+  partyGo();
+}
+function partyGo(){ party.invites={}; Social.setParty(null); partyBeatT&&clearInterval(partyBeatT); if(Social&&localStorage.ls_pub==='1')beat(); enterGame(); }
+function partyEnd(msg){
+  closeTransport(net); net=null; lastRoomCfg=null; roomPlayers.clear(); party=null; Social.setParty(null); clearInterval(partyBeatT);
+  if(lobby)lobby.setSquad([]); $('ptyMsg').textContent=msg||''; renderParty(); if(localStorage.ls_pub==='1')beat();
+}
+$('ptyStart').onclick=()=>{ if(party&&net&&net.party)partyStart(); else { closeRoom(); enterGame(); } };
+$('ptyLeave').onclick=()=>{ partyEnd('طلعت من الفرقة.'); };
+$('ptyRefresh').onclick=()=>loadPartyFriends();
+// استقبال الدعوات: نفحص كل 10 ثواني وانت في اللوبي
+let invShown=null; const invSeen=new Set();
+async function pollInvites(){
+  if(started||document.hidden||!navigator.onLine||localStorage.ls_pub!=='1'||$('menu').classList.contains('hidden'))return;
+  if(party&&net&&net.party)return;
+  try{
+    const list=(await Social.myInvites()).filter(i=>!invSeen.has(i.pid+':'+i.ts)).sort((a,b)=>b.ts-a.ts);
+    const inv=list[0]; if(!inv||invShown)return;
+    invShown=inv; $('invTxt').innerHTML='📨 <b>'+esc(inv.name)+'</b> عزمك لفرقته — تلعبوا سوا؟'; $('invPop').style.display='block';
+    try{ Music.sfx&&Music.sfx('ping'); }catch{}
+  }catch{}
+}
+setInterval(pollInvites,10000); setTimeout(pollInvites,4000);
+function closeInv(){ if(invShown)invSeen.add(invShown.pid+':'+invShown.ts); invShown=null; $('invPop').style.display='none'; }
+$('invNo').onclick=closeInv;
+$('invYes').onclick=()=>{
+  const inv=invShown; closeInv(); if(!inv)return;
+  closeRoom();
+  party={leader:false,room:String(inv.room),invites:{}};
+  net={mode:'online-client',room:String(inv.room),hostPid:String(inv.room),party:true,name:getName(),char:selected,outfit:buildOutfitObj(),ice:Media.config.ice||[],label:'فرقة '+inv.name};
+  connectRoom(net); $('ptyMsg').textContent='جاري الانضمام لفرقة '+inv.name+'…'; go('party');
+};
+
+/* ================= مركز التنزيلات: إضافات (عربيات، مابات…) تتنزل من GitHub وتتحفظ في الجوال ================= */
+const PK_TYPES={car:['🚗','عربية'],map:['🗺️','ماب'],char:['🧍','شخصية'],skin:['🎨','شكل']};
+const installedPacks=()=>{ try{ return JSON.parse(localStorage.ls_packs||'{}'); }catch{ return {}; } };
+const savePacks=o=>{ try{ localStorage.ls_packs=JSON.stringify(o); }catch{} };
+let dlCatalog=null;
+async function packCatalog(){
+  try{ dlCatalog=JSON.parse(new TextDecoder().decode(await ghFile('packs.json'))).packs||[]; }
+  catch{ try{ dlCatalog=(await (await fetch('./packs.json?'+Date.now(),{cache:'no-store'})).json()).packs||[]; }catch{} }
+  return dlCatalog;
+}
+function dlBadge(){
+  const ins=installedPacks(); let seen=[]; try{ seen=JSON.parse(localStorage.ls_packs_seen||'[]'); }catch{}
+  const n=(dlCatalog||[]).filter(p=>!ins[p.id]&&!seen.includes(p.id)).length; badge($('dlBdg'),n);
+}
+async function packInstall(p,prog){
+  if(!('caches' in window))throw new Error('NO_CACHE');
+  try{ await navigator.serviceWorker.register('./sw.js').catch(()=>{}); }catch{}
+  const c=await caches.open('ls-cache-v3'), files=p.files||[];
+  for(let i=0;i<files.length;i++){ const f=files[i]; const bytes=await ghFile(f); await c.put('./'+f,new Response(bytes,{headers:{'Content-Type':CTYPE(f)}})); prog((i+1)/files.length); }
+  const ins=installedPacks(); ins[p.id]=p; savePacks(ins); logEvent('⬇️ نزّلت: '+p.name);
+}
+async function packRemove(p){
+  try{ const c=await caches.open('ls-cache-v3'); for(const f of (p.files||[]))await c.delete('./'+f); }catch{}
+  const ins=installedPacks(); delete ins[p.id]; savePacks(ins);
+}
+async function renderDl(){
+  const box=$('dlList'), msg=$('dlMsg'); box.innerHTML='<div class="sub">جاري جلب قائمة الإضافات…</div>';
+  const cat=navigator.onLine?await packCatalog():null, ins=installedPacks();
+  const list=cat||Object.values(ins); box.innerHTML='';
+  if(!cat)msg.textContent=navigator.onLine?'ما قدرنا نجيب القائمة — جرب تاني.':'بدون إنترنت: بتشوف الإضافات المنزّلة بس.';
+  else msg.textContent='إضافات تنزّلها مرة وحدة وبتشتغل في اللعبة حتى بدون نت';
+  try{ localStorage.ls_packs_seen=JSON.stringify(list.map(p=>p.id)); }catch{} dlBadge();
+  if(!list.length){ box.innerHTML='<div class="sub">ما في إضافات لسه.</div>'; return; }
+  for(const p of list){
+    const [ic,tl]=PK_TYPES[p.type]||['📦','إضافة'], have=!!ins[p.id], old=have&&cat&&(ins[p.id].v||0)<(p.v||0);
+    const d=document.createElement('div'); d.className='pk';
+    d.innerHTML=`<div class="ic">${ic}</div><div class="tx"><b>${esc(p.name)}</b><small>${tl}${p.size?' • '+esc(p.size):''}${have?' • ✔ منزّلة':''}</small><small>${esc(p.desc||'')}</small><div class="bar"><i></i></div></div>`;
+    const b=document.createElement('button'); b.className='pbtn'+(have&&!old?' alt':'');
+    b.textContent=old?'⬆️ تحديث':have?'🗑 حذف':'⬇️ تنزيل';
+    const bar=d.querySelector('.bar'), fill=bar.firstChild;
+    b.onclick=async()=>{
+      if(have&&!old){ b.disabled=true; await packRemove(p); renderDl(); return; }
+      if(!navigator.onLine){ msg.textContent='وصّل بالإنترنت عشان تنزّل.'; return; }
+      b.disabled=true; b.textContent='…'; bar.style.display='block';
+      try{ await packInstall(p,k=>fill.style.width=Math.round(k*100)+'%'); msg.textContent='✔ نزلت «'+p.name+'» — '+(p.type==='car'?'بتلقاها في الماب أول ما تدخل اللعبة.':'جاهزة في اللعبة.'); }
+      catch(e){ msg.textContent='فشل التنزيل — جرّب تاني لما النت يكون أقوى.'; }
+      renderDl();
+    };
+    d.appendChild(b); box.appendChild(d);
+  }
+}
+setTimeout(async()=>{ if(navigator.onLine){ await packCatalog(); dlBadge(); } },5000);
 function renderCards(){
   const box=$('cards'); box.innerHTML='';
   for(const k in CHARS){
@@ -1144,7 +1325,7 @@ function go(p){
   if(page==='vault'&&p!=='vault'){ vsel=null; if(lobby){ lobby.setWeapon(null); lobby.setChar(selected); } preview=selected; }
   page=p;
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
-  for(const k of ['chars','vault','shop','mp','acc','events','admin','set','profile','mail']) $('pg-'+k).classList.toggle('on',k===p);
+  for(const k of ['chars','vault','shop','mp','acc','events','admin','set','profile','mail','dl','party']) $('pg-'+k).classList.toggle('on',k===p);
   if(p!=='set') $('pg-guide').classList.remove('on');
   $('hero').style.display=(p==='home')?'':'none';
   document.querySelector('.qcards').style.display=(p==='home')?'':'none';
@@ -1153,6 +1334,7 @@ function go(p){
   if(p==='shop')renderShop();
   if(p==='acc')renderMyId(); if(p==='profile')renderProfile(); if(p==='mail')renderMail();
   if(p==='events')renderEvents(); if(p==='admin'){ renderAdmin(); pullMedia(); }
+  if(p==='dl')renderDl(); if(p==='party')renderParty(true);
   refreshTop();
 }
 
@@ -1887,7 +2069,7 @@ function runGame(THREE){
     const g=new THREE.ExtrudeGeometry(sh,{depth:width-bev*2,bevelEnabled:true,bevelSize:bev,bevelThickness:bev,bevelSegments:2,curveSegments:1});
     g.rotateY(-Math.PI/2); g.translate(width/2-bev,0,0); return g;
   }
-  const cars=[]; let drv=null;
+  const cars=[]; let drv=null; const carById=id=>cars.find(v=>v.id===id)||null;
   function carColliders(v){
     const fx=Math.sin(v.g.rotation.y), fz=Math.cos(v.g.rotation.y), h=v.r*.9;
     v.offs.forEach((o,i)=>{ const c=v.cols[i], x=v.g.position.x+fx*o, z=v.g.position.z+fz*o; c.x1=x-h;c.x2=x+h;c.z1=z-h;c.z2=z+h; });
@@ -1987,17 +2169,20 @@ function runGame(THREE){
   car('sedan',{x:9,z:-158,rot:2.4,color:0x5a5a5a,rust:true});
   car('pickup',{x:192,z:168,rot:.3,color:0x6a4a2a,rust:true});
   car('suv',{x:150,z:188,rot:1.57,color:0x3a3a3a,rust:true});
-  // فورد رينجر رابتور 2019 (موديل حقيقي GLB) قريب من نقطة البداية.
-  // تتسجل كبوكس عادي (نفس التصادم والسواقة)، ولو الموديل اتحمّل يختفي الشكل الإجرائي ويظهر الموديل.
-  // الموديل: "2019 Ford Ranger Raptor CIVIL (Cities Skylines)" by TSB3DMODELS — CC-BY-4.0 — sketchfab.com/3d-models/c2d4113e6acd401cb1999f81bb318325
-  { const g=car('pickup',{x:-2.6,z:17,rot:.08,color:0x1e4f9a}), v=cars.find(c=>c.g===g); v.name='فورد رابتور'; v.max=20;
-    loadModel('./models/ford_raptor.glb').then(m=>{
+  // عربيات مركز التنزيلات: كل إضافة عربية منزّلة بتتسجل كعربية عادية (نفس التصادم والسواقة) برقم ثابت 100+slot
+  // عشان اللاعبين في الأونلاين يتفقوا على رقمها حتى لو ما عندهم نفس الإضافات. الموديل بيجي من الكاش المنزّل.
+  for(const p of Object.values(installedPacks())){
+    const c=p&&p.type==='car'&&p.car; if(!c||!CARS[c.base||'pickup'])continue;
+    const g=car(c.base||'pickup',{x:+c.x||0,z:+c.z||0,rot:+c.rot||0,color:parseInt(c.color)||0x1e4f9a}), v=cars.find(q=>q.g===g);
+    v.id=100+(p.slot|0); v.name=c.name||p.name; if(c.max)v.max=+c.max;
+    loadModel('./'+c.model).then(m=>{
       if(!m)return;
       m.updateMatrixWorld(true); let bx=new THREE.Box3().setFromObject(m); const sz=bx.getSize(new THREE.Vector3());
-      m.scale.multiplyScalar(5.3/Math.max(sz.z,.001)); m.updateMatrixWorld(true); bx=new THREE.Box3().setFromObject(m);
+      m.scale.multiplyScalar((+c.len||5)/Math.max(sz.z,.001)); if(c.yaw)m.rotation.y=+c.yaw; m.updateMatrixWorld(true); bx=new THREE.Box3().setFromObject(m);
       const ctr=bx.getCenter(new THREE.Vector3()); m.position.x-=ctr.x; m.position.z-=ctr.z; m.position.y-=bx.min.y;
-      g.children.forEach(c=>c.visible=false); g.add(m);
-    }).catch(()=>{}); }
+      g.children.forEach(o=>o.visible=false); g.add(m);
+    }).catch(()=>{});
+  }
   /* ---------- السوق الشعبي (أم درمان): منطقة آمنة فيها تجار ---------- */
   const SOUQ={x:-70,z:-120,R:24}, vendors=[];
   {
@@ -2283,7 +2468,7 @@ function runGame(THREE){
     function collideR(p,R){ pushOut(p,R,0); }
     function targets(){
       const l=[]; if(!st.down) l.push({id:'me',x:player.position.x,y:player.position.y,z:player.position.z,reach:drv?drv.r+1:1.3});
-      remotes.forEach((r,id)=>{ if(!r.down) l.push({id,x:r.ch.position.x,y:r.ch.position.y,z:r.ch.position.z,reach:r.v>=0&&cars[r.v]?cars[r.v].r+1:1.3}); });
+      remotes.forEach((r,id)=>{ if(!r.down) l.push({id,x:r.ch.position.x,y:r.ch.position.y,z:r.ch.position.z,reach:r.v>=0&&carById(r.v)?carById(r.v).r+1:1.3}); });
       return l;
     }
     function alertAt(x,z){ if(!isHost())return; enemies.forEach(e=>{ if(Math.hypot(e.x-x,e.z-z)<60)e.alert=8; }); }
@@ -2894,7 +3079,7 @@ function runGame(THREE){
       const ox=p.x,oz=p.z;
       p.x+=(r.tx-p.x)*k; p.y+=(r.ty-p.y)*k; p.z+=(r.tz-p.z)*k;
       let d=r.tr-r.ch.rotation.y; d=Math.atan2(Math.sin(d),Math.cos(d)); r.ch.rotation.y+=d*k;
-      const v=r.v>=0?cars[r.v]:null; r.ch.visible=!v;
+      const v=r.v>=0?carById(r.v):null; r.ch.visible=!v;
       if(v){
         if(v===drv&&!(myId<[...remotes.keys()].find(id=>remotes.get(id)===r)))leaveCar(true);
         if(v!==drv){ v.g.position.set(p.x,0,p.z); v.g.rotation.y=r.ch.rotation.y; carColliders(v); }

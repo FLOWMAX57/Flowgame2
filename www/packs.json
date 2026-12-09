@@ -1,0 +1,17 @@
+{
+  "_help": "مركز التنزيلات: كل إضافة لها id ثابت، و slot ثابت للعربيات (ما يتكرر). ارفع الملفات داخل www وأضف سطر هنا — بتظهر للاعبين بدون APK جديد.",
+  "packs": [
+    {
+      "id": "raptor",
+      "v": 1,
+      "slot": 1,
+      "type": "car",
+      "name": "فورد رينجر رابتور 2019",
+      "desc": "بوكس دفع رباعي سريع — بتلقاها زرقاء جنب الشارع قريب من البداية",
+      "size": "0.6 ميقا",
+      "files": ["models/ford_raptor.glb"],
+      "credit": "2019 Ford Ranger Raptor CIVIL by TSB3DMODELS (Sketchfab) — CC-BY-4.0",
+      "car": { "model": "models/ford_raptor.glb", "name": "فورد رابتور", "base": "pickup", "len": 5.3, "x": -2.6, "z": 17, "rot": 0.08, "color": "0x1e4f9a", "max": 20 }
+    }
+  ]
+}

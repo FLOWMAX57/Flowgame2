@@ -52,7 +52,7 @@ export class RelayCore {
       const p = this.conns.get(key); if (!p) return;
       const { t, ...rest } = m; p.state = rest;
       this.broadcast({ t: 's', id: p.id, ...rest }, p.id);
-    } else if (['e', 'hit', 'fx', 'dmg', 'rev', 'msnact'].includes(m.t)) {
+    } else if (['e', 'hit', 'fx', 'dmg', 'rev', 'msnact', 'go'].includes(m.t)) {
       const p = this.conns.get(key); if (!p) return;
       this.broadcast({ ...m, from: p.id }, p.id);
     }
@@ -154,7 +154,7 @@ class OnlineHostTransport {
     this.core = new RelayCore((key, o) => {
       if (key === 'local') { queueMicrotask(() => this.onmessage && this.onmessage(o)); return; }
       if (this.rtc) { const w = { to: key, ...o }; (o.t === 's' ? this.rtc.send(w) : this.rtc.reliable(w)); }
-    });
+    }, { max: cfg.max || 8 });
   }
   async start() {
     try {

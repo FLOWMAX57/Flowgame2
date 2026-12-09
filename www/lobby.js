@@ -98,6 +98,28 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, applyOutfit,
     curOutfit = o || null;
     if (ch && applyOutfit) applyOutfit(ch, curOutfit || {});
   }
+  /* ---------- الفرقة: أصدقاء واقفين جنبك في اللوبي (حتى 3) ---------- */
+  const SLOTS = [[-1.75, -.35, .28], [1.75, -.35, -.28], [-3.3, -1.1, .45]];
+  const squad = new THREE.Group(); scene.add(squad); let mates = [];
+  function nameTag(text) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = 'rgba(10,12,18,.72)'; g.beginPath(); g.roundRect ? g.roundRect(8, 10, 240, 44, 14) : g.rect(8, 10, 240, 44); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(text).slice(0, 12), 128, 33);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(1.1, .275, 1); return sp;
+  }
+  function setSquad(list) {
+    mates.forEach(m => { squad.remove(m.g); m.tag.material.map.dispose(); m.tag.material.dispose(); }); mates = [];
+    (list || []).slice(0, SLOTS.length).forEach((p, i) => {
+      const k = CHARS[p.char] ? p.char : Object.keys(CHARS)[0], [x, z, ry] = SLOTS[i];
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
+      const c = buildCharacter(THREE, CHARS[k]); g.add(c);
+      const pd = new THREE.Mesh(pad.geometry, padMat); pd.position.y = -.06; pd.scale.setScalar(.7); g.add(pd);
+      const tag = nameTag(p.name || 'لاعب'); tag.position.set(0, 2.25, 0); g.add(tag);
+      squad.add(g); mates.push({ g, c, tag, ph: i * 1.7 });
+    });
+  }
+
   /* ---------- معاينة سلاح ---------- */
   let weapon = null;
   const gm = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: .45, metalness: .75 });
@@ -119,9 +141,10 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, applyOutfit,
   }
 
   /* ---------- الكاميرا ---------- */
-  const POS = { home: [0, 1.5, 6.6, 1.0], chars: [0, 1.45, 5.0, 1.05], vault: [0, 1.3, 4.6, 1.15] };
+  const POS = { home: [0, 1.5, 6.6, 1.0], squad: [0, 1.6, 8.6, 1.0], chars: [0, 1.45, 5.0, 1.05], vault: [0, 1.3, 4.6, 1.15] };
   const camP = new THREE.Vector3(0, 1.5, 6.6), camL = new THREE.Vector3(0, 1.0, 0);
   function setMode(m) { mode = POS[m] ? m : 'home'; }
+  let wide = false; const camMode = () => (mode === 'home' && wide && mates.length ? 'squad' : mode);
 
   /* ---------- سحب لتدوير الشخصية ---------- */
   let ptr = null;
@@ -150,10 +173,14 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, applyOutfit,
       u.head.rotation.y = Math.sin(t * .37) * .22; u.head.rotation.x = Math.sin(t * .61) * .04;
       u.legs[0].rotation.x = Math.sin(t * .8) * .01; u.legs[1].rotation.x = -Math.sin(t * .8) * .01;
     }
+    squad.visible = mode === 'home' && !weapon;
+    for (const m of mates) { const u = m.c.userData, tt = t + m.ph; if (!u.torso) continue;
+      u.torso.scale.y = 1 + Math.sin(tt * 1.6) * .012; u.head.rotation.y = Math.sin(tt * .37) * .22;
+      for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; u.arms[i].rotation.set(sd * -Math.sin(tt * 1.3) * .04, 0, sd * (.12 + Math.sin(tt * 1.6) * .015)); } }
     if (!dragging) { yaw += yawV; yawV *= .94; if (idleT > 3 && !weapon) { let d = .35 - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * dt * .8; } if (weapon) yaw += dt * .6; }
     stage.rotation.y = yaw; if (wmesh) wmesh.rotation.z = Math.sin(t * .8) * .04;
     // كاميرا بطيئة
-    const P = POS[mode], tx = P[0] + Math.sin(t * .17) * 1.1, ty = P[1] + Math.sin(t * .23) * .08;
+    const P = POS[camMode()], tx = P[0] + Math.sin(t * .17) * 1.1, ty = P[1] + Math.sin(t * .23) * .08;
     camP.x += (tx - camP.x) * Math.min(1, dt * 2.5); camP.y += (ty - camP.y) * Math.min(1, dt * 2.5); camP.z += (P[2] + Math.sin(t * .13) * .25 - camP.z) * Math.min(1, dt * 2.5);
     camL.y += (P[3] - camL.y) * Math.min(1, dt * 2.5);
     camera.position.copy(camP); camera.lookAt(camL);
@@ -171,5 +198,5 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, applyOutfit,
     geos.forEach(g => g.dispose()); [wallMat, debrisMat, carMat, padMat, gm, gm2].forEach(m => m.dispose());
     try { renderer.dispose(); renderer.forceContextLoss(); } catch {}
   }
-  return { setBackground, setChar, setWeapon, setOutfit, setMode, resize, dispose, pause() { running = false; cancelAnimationFrame(raf); }, resume() { if (!running) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); } } };
+  return { setSquad(l) { setSquad(l); wide = !!(l && l.length); }, setBackground, setChar, setWeapon, setOutfit, setMode, resize, dispose, pause() { running = false; cancelAnimationFrame(raf); }, resume() { if (!running) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); } } };
 }
