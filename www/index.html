@@ -84,6 +84,16 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #hudEditBar button.primary{background:#2c8a4a}
 #hudSizeBar{position:fixed;z-index:51;display:none;gap:6px;background:#000000cc;padding:6px;border-radius:12px;pointer-events:auto}
 #hudSizeBar button{width:36px;height:36px;border-radius:8px;background:#ffffff18;border:1px solid #ffffff33;color:#fff;font-size:17px;font-weight:700}
+/* ---- خريطة كاملة الشاشة ---- */
+#fullmap{position:fixed;inset:0;z-index:40;background:#0b0d12f2;display:flex;flex-direction:column;align-items:center;padding:12px;padding-top:calc(12px + env(safe-area-inset-top))}
+#fullmap.hidden{display:none}
+.fmTop{width:100%;max-width:640px;display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:15px;margin-bottom:8px}
+#fmCanvas{width:min(92vw,92vh,640px);height:min(92vw,92vh,640px);border-radius:14px;border:1px solid #ffffff2a;background:#141822;touch-action:none}
+#fmBar{width:100%;max-width:640px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:10px}
+#fmBar #fmHint{color:#9aa2b2;font-size:12px}
+#radar{cursor:pointer;pointer-events:auto}
+#wpInfo{position:absolute;left:12px;top:186px;background:#00000080;color:#3ddc84;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px}
+#wpInfo.hidden{display:none}
 #msg{position:absolute;top:13%;left:50%;transform:translateX(-50%);text-align:center;font-size:18px;font-weight:700;white-space:pre-line;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .4s;max-width:80vw}
 #prompt{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);background:#000000aa;padding:6px 14px;border-radius:8px;display:none;font-size:15px}
 #hurt{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 40%,#c00 100%);opacity:0;pointer-events:none}
@@ -489,6 +499,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div class="btn" id="bExit">خروج</div>
   <div class="btn" id="bEditHud">✎</div>
   <canvas id="radar" width="120" height="120"></canvas>
+  <div id="wpInfo" class="hidden"></div>
   <div class="btn" id="bTime"></div>
   <div id="exitConfirm"><div>الخروج إلى القائمة الرئيسية؟ بياناتك محفوظة.</div><div class="row"><button id="exitYes">خروج</button><button id="exitNo" class="alt">إلغاء</button></div></div>
   <div class="btn" id="bAct">تفاعل</div>
@@ -499,6 +510,16 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <button id="hudSaveExit" class="primary">تم ✔</button>
   </div>
   <div id="hudSizeBar"><button id="hudSmaller">－</button><button id="hudBigger">＋</button></div>
+</div>
+<div id="fullmap" class="hidden">
+  <div class="fmTop"><b>خريطة المنطقة</b><button class="pclose" id="fmClose">✕</button></div>
+  <canvas id="fmCanvas"></canvas>
+  <div id="fmBar">
+    <span id="fmHint">دوس في أي مكان بالخريطة تحدد وجهة</span>
+    <button class="pbtn sm hidden" id="fmGo">🧭 اذهب لهنا</button>
+    <button class="pbtn alt sm hidden" id="fmCancelPin">إلغاء</button>
+    <button class="pbtn alt sm hidden" id="fmClearWp">إلغاء الوجهة</button>
+  </div>
 </div>
 
 <script type="module">
@@ -2586,6 +2607,51 @@ function runGame(THREE){
   addEventListener('keydown',e=>{ if(e.code==='KeyG'&&!e.repeat)toggleCar(); });
   let carLbl='';
   const rayD=new THREE.Vector3(), rayH=new THREE.Vector3();
+  /* ---------- خريطة كاملة الشاشة + تحديد وجهة ---------- */
+  const MAP_R=340;
+  let waypoint=null, fmOpen=false, fmPin=null, fmRaf=null;
+  const fmCv=document.getElementById('fmCanvas'), fmCx=fmCv&&fmCv.getContext?fmCv.getContext('2d'):null;
+  function fmSize(){ const r=fmCv.getBoundingClientRect(); fmCv.width=Math.round(r.width*devicePixelRatio); fmCv.height=Math.round(r.height*devicePixelRatio); }
+  function worldToFm(x,z){ const s=fmCv.width/(MAP_R*2); return {x:fmCv.width/2+x*s,y:fmCv.height/2+z*s}; }
+  function fmToWorld(px,py){ const s=fmCv.width/(MAP_R*2); return {x:(px-fmCv.width/2)/s,z:(py-fmCv.height/2)/s}; }
+  function fmLabel(ctx,p,txt,size){ ctx.fillStyle='#fff'; ctx.font=size+'px sans-serif'; ctx.textAlign='center'; ctx.fillText(txt,p.x,p.y-10); }
+  function drawFullMap(){
+    if(!fmCx)return; const ctx=fmCx, W=fmCv.width,H=fmCv.height, fs=Math.max(10,W*.026);
+    ctx.clearRect(0,0,W,H); ctx.fillStyle='#17202b'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='#30384a'; ctx.lineWidth=Math.max(2,W*.012);
+    let a=worldToFm(-MAP_R,0), b=worldToFm(MAP_R,0); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    a=worldToFm(0,-MAP_R); b=worldToFm(0,MAP_R); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    a=worldToFm(5,180); b=worldToFm(237,180); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    ctx.fillStyle='#8d94a6'; housesCenters.forEach(h=>{ const p=worldToFm(h.x,h.z); ctx.fillRect(p.x-3,p.y-3,6,6); });
+    let p=worldToFm(SOUQ.x,SOUQ.z); ctx.fillStyle='#e8b23d'; ctx.beginPath(); ctx.arc(p.x,p.y,6,0,7); ctx.fill(); fmLabel(ctx,p,'🛒 السوق',fs);
+    p=worldToFm(225,195); ctx.fillStyle='#6b7280'; ctx.fillRect(p.x-9,p.y-7,18,14); fmLabel(ctx,p,'🏭 صناعية',fs);
+    p=worldToFm(14,-150); ctx.fillStyle='#b3121a'; ctx.beginPath(); ctx.arc(p.x,p.y,5,0,7); ctx.fill(); fmLabel(ctx,p,'🪖 تفتيش',fs);
+    if(G.beacon&&G.beacon.visible){ p=worldToFm(G.beacon.position.x,G.beacon.position.z); ctx.fillStyle='#ffb020'; ctx.beginPath(); ctx.moveTo(p.x,p.y-8); ctx.lineTo(p.x+7,p.y+6); ctx.lineTo(p.x-7,p.y+6); ctx.closePath(); ctx.fill(); }
+    if(waypoint){ p=worldToFm(waypoint.x,waypoint.z); ctx.fillStyle='#3ddc84'; ctx.beginPath(); ctx.arc(p.x,p.y,7,0,7); ctx.fill(); ctx.strokeStyle='#0d3f23'; ctx.lineWidth=2; ctx.stroke(); }
+    if(fmPin){ p=worldToFm(fmPin.x,fmPin.z); ctx.fillStyle='#3da8ff'; ctx.beginPath(); ctx.arc(p.x,p.y,8,0,7); ctx.fill(); }
+    const pp=worldToFm(player.position.x,player.position.z);
+    ctx.save(); ctx.translate(pp.x,pp.y); ctx.rotate(camYaw);
+    ctx.fillStyle='#3ddc84'; ctx.beginPath(); ctx.moveTo(0,-9); ctx.lineTo(7,7); ctx.lineTo(-7,7); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function fmLoop(){ if(!fmOpen)return; drawFullMap(); fmRaf=requestAnimationFrame(fmLoop); }
+  function updFmButtons(){
+    $('fmGo').classList.toggle('hidden',!fmPin); $('fmCancelPin').classList.toggle('hidden',!fmPin);
+    $('fmClearWp').classList.toggle('hidden',!waypoint||!!fmPin); $('fmHint').classList.toggle('hidden',!!fmPin);
+  }
+  function openFullMap(){ fmOpen=true; $('fullmap').classList.remove('hidden'); fmSize(); fmPin=null; updFmButtons(); fmLoop(); }
+  function closeFullMap(){ fmOpen=false; $('fullmap').classList.add('hidden'); if(fmRaf)cancelAnimationFrame(fmRaf); }
+  $('radar').onclick=openFullMap;
+  $('fmClose').onclick=closeFullMap;
+  $('fmCanvas').addEventListener('pointerdown',e=>{
+    const r=fmCv.getBoundingClientRect(), px=(e.clientX-r.left)*(fmCv.width/r.width), py=(e.clientY-r.top)*(fmCv.height/r.height);
+    const w=fmToWorld(px,py); if(Math.hypot(w.x,w.z)>MAP_R)return;
+    fmPin=w; updFmButtons();
+  });
+  $('fmGo').onclick=()=>{ waypoint=fmPin; fmPin=null; updFmButtons(); closeFullMap(); notice('🧭 الوجهة اتحددت — السهم السماوي بالرادار يوجّهك'); };
+  $('fmCancelPin').onclick=()=>{ fmPin=null; updFmButtons(); };
+  $('fmClearWp').onclick=()=>{ waypoint=null; updFmButtons(); };
+
   const radarCv=document.getElementById('radar'), radarCx=radarCv&&radarCv.getContext?radarCv.getContext('2d'):null, RR=95, RPX=58;
   function drawRadar(){
     if(!radarCx)return; const ctx=radarCx, px=player.position.x, pz=player.position.z, k=RPX/RR;
@@ -2600,6 +2666,14 @@ function runGame(THREE){
       const dx=G.beacon.position.x-px, dz=G.beacon.position.z-pz, d=Math.max(Math.hypot(dx,dz),1), c=Math.min(1,RR/d);
       ctx.fillStyle='#ffb020'; ctx.beginPath(); ctx.arc(60+dx*c*k,60+dz*c*k,4,0,7); ctx.fill();
     }
+    if(waypoint){
+      const dx=waypoint.x-px, dz=waypoint.z-pz, d=Math.hypot(dx,dz);
+      if(d<4){ waypoint=null; notice('✅ وصلت للوجهة'); $('wpInfo').classList.add('hidden'); }
+      else{
+        const c=Math.min(1,RR/Math.max(d,1)); ctx.fillStyle='#3ddc84'; ctx.beginPath(); ctx.arc(60+dx*c*k,60+dz*c*k,4,0,7); ctx.fill();
+        $('wpInfo').classList.remove('hidden'); $('wpInfo').textContent='🧭 '+Math.round(d)+' م';
+      }
+    } else $('wpInfo').classList.add('hidden');
     ctx.save(); ctx.translate(60,60); ctx.rotate(camYaw);
     ctx.fillStyle='#3ddc84'; ctx.beginPath(); ctx.moveTo(0,-7); ctx.lineTo(5,6); ctx.lineTo(-5,6); ctx.closePath(); ctx.fill();
     ctx.restore();
