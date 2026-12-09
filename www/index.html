@@ -1006,6 +1006,50 @@ async function showUpdatePage(rem){
   $('upSkip').onclick=()=>{ pg.style.display='none'; updShown=false; };
 }
 $('updCheck').onclick=()=>{ $('ver').textContent='جاري الفحص…'; checkUpdate(true); };
+
+/* ---- تحديث التطبيق الكامل (APK) من داخل اللعبة ----
+   المصدر: آخر GitHub Release باسم apk-<رقم البناء>. لو رقمه أكبر من versionCode التطبيق المثبّت، الشاشة بتقفل لحدي ما يحدّث.
+   التطبيق الجديد فيه إضافة AppUpdate بتنزّل وتثبّت مباشرة؛ النسخ القديمة (بدون الإضافة) بتفتح رابط التنزيل في المتصفح. */
+function updPlugin(){ const c=window.Capacitor; return c&&((c.Plugins&&c.Plugins.AppUpdate)||(c.registerPlugin&&c.registerPlugin('AppUpdate')))||null; }
+let appUpdShown=false;
+async function checkAppUpdate(){
+  if(appUpdShown||!Net.isNative()||!navigator.onLine)return;
+  let rel; try{ const r=await fetch('https://api.github.com/repos/FLOWMAX57/Flowgame2/releases/latest',{cache:'no-store'}); if(!r.ok)return; rel=await r.json(); }catch{ return; }
+  const n=+String(rel.tag_name||'').replace(/^apk-/,''), asset=(rel.assets||[]).find(a=>/\.apk$/i.test(a.name));
+  if(!(n>0)||!asset)return;
+  const P=updPlugin(); let vc=0, hasP=false;
+  try{ if(P){ const i=await P.info(); vc=+i.versionCode||0; hasP=true; } }catch{}   // النسخ القديمة: ما فيها الإضافة ← vc=0
+  if(!(n>vc))return;
+  showAppUpdate(rel,n,asset,hasP?P:null);
+}
+function showAppUpdate(rel,n,asset,P){
+  appUpdShown=true;
+  try{ if(started){ document.exitPointerLock&&document.exitPointerLock(); } }catch{}
+  $('appUpd').style.display='block';
+  $('auMeta').textContent='الإصدار 1.'+n+(asset.size?' • '+(asset.size/1048576).toFixed(1)+' ميقا':'');
+  const ul=$('auNotes'); ul.innerHTML=''; for(const t of String(rel.body||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,12)){ const li=document.createElement('li'); li.textContent=t; ul.appendChild(li); }
+  const go=$('auGo'), msg=t=>$('auMsg').textContent=t, bar=$('auBar');
+  let downloaded=false, waitPerm=false;
+  async function install(){
+    msg('جاري فتح شاشة التثبيت…');
+    try{
+      const r=await P.install();
+      if(r&&r.needPerm){ waitPerm=true; msg('فعّل «السماح من هذا المصدر» للعبة، وبعداك ارجع هنا — التثبيت بيكمل براه.'); go.disabled=false; go.textContent='📲 تثبيت'; return; }
+      msg('أكمل التثبيت في الشاشة اللي ظهرت ← «تحديث». اللعبة بتقفل وتفتح بالنسخة الجديدة.'); go.disabled=false; go.textContent='📲 فتح التثبيت تاني';
+    }catch(e){ msg('ما قدرنا نفتح التثبيت: '+((e&&e.message)||'')); go.disabled=false; go.textContent='🔁 حاول تاني'; }
+  }
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&waitPerm&&downloaded){ waitPerm=false; install(); } });
+  go.onclick=async()=>{
+    if(!P){ msg('بيفتح التنزيل في المتصفح — بعد ما يكمل افتح الملف وثبّته. (النسخ الجاية بتتحدث من جوة اللعبة مباشرة)'); location.href=asset.browser_download_url; return; }
+    if(downloaded){ install(); return; }
+    go.disabled=true; $('auBarW').style.display='block'; msg('جاري التنزيل…');
+    let sub=null; try{ sub=await P.addListener('progress',e=>{ if(e.p>=0){ bar.style.width=Math.round(e.p*100)+'%'; msg('جاري التنزيل… '+Math.round(e.p*100)+'%'); } else msg('جاري التنزيل… '+(e.bytes/1048576).toFixed(1)+' ميقا'); }); }catch{}
+    try{ await P.download({url:asset.browser_download_url}); downloaded=true; bar.style.width='100%'; await install(); }
+    catch(e){ msg('فشل التنزيل — تأكد من النت وحاول تاني.'); go.disabled=false; go.textContent='🔁 حاول تاني'; }
+    finally{ try{ sub&&sub.remove(); }catch{} }
+  };
+}
+setTimeout(checkAppUpdate,3000); setInterval(checkAppUpdate,30*60*1000); addEventListener('online',()=>checkAppUpdate());
 setTimeout(()=>checkUpdate(false),2500); setInterval(()=>{ if(!isl&&!started)checkUpdate(false); },30*60*1000);
 
 let started=false;
@@ -3153,6 +3197,17 @@ function runGame(THREE){
     <div id="upMsg" style="min-height:22px;margin:8px 0;font-size:14px"></div>
     <button id="upGo" style="width:100%;padding:14px;font-size:18px;border-radius:14px;border:0;background:#2f9e55;color:#fff;font-family:inherit">⬇️ تنزيل التحديث الآن</button>
     <button id="upSkip" style="display:none;width:100%;padding:10px;margin-top:8px;border-radius:12px;border:1px solid #ffffff44;background:transparent;color:#fff;font-family:inherit">متابعة بالنسخة الحالية</button>
+  </div></div>
+<div id="appUpd" style="display:none;position:fixed;inset:0;z-index:9999;background:radial-gradient(ellipse at top,#3a1414 0%,#07080c 80%);color:#fff;overflow:auto;direction:rtl;font-family:inherit;pointer-events:auto">
+  <div style="max-width:560px;margin:0 auto;padding:22px 16px 40px;text-align:center">
+    <div style="font-size:42px">📲</div>
+    <h2 style="margin:6px 0">تحديث جديد للتطبيق</h2>
+    <div id="auMeta" style="opacity:.7;font-size:13px;margin-bottom:12px"></div>
+    <div style="opacity:.85;font-size:13px">لازم تحدّث التطبيق عشان تكمّل اللعب — التحديث بيتنزّل من جوة اللعبة مباشرة</div>
+    <ul id="auNotes" style="text-align:right;line-height:1.9;font-size:15px;margin:10px 0 18px;padding-right:20px"></ul>
+    <div style="background:#ffffff22;border-radius:8px;height:10px;overflow:hidden;display:none" id="auBarW"><div id="auBar" style="height:100%;width:0;background:#4ad06a;transition:width .3s"></div></div>
+    <div id="auMsg" style="min-height:22px;margin:8px 0;font-size:14px"></div>
+    <button id="auGo" style="width:100%;padding:14px;font-size:18px;border-radius:14px;border:0;background:#c3242b;color:#fff;font-family:inherit">⬇️ تنزيل وتثبيت التحديث</button>
   </div></div>
 </body>
 </html>

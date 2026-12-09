@@ -1,6 +1,15 @@
 name: Build APK
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'نشر كتحديث تطبيق كامل (كل الجوالات بتطلع ليها شاشة تحديث)'
+        type: boolean
+        default: false
+      notes:
+        description: 'ملاحظات التحديث (سطر لكل نقطة، افصل بـ |)'
+        type: string
+        default: 'تحسينات وإصلاحات'
   push:
     branches: [main]
     paths:
@@ -10,9 +19,13 @@ on:
       - 'capacitor.config.json'
       - 'package.json'
       - '.github/workflows/build.yml'
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      APP_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,3 +62,20 @@ jobs:
         with:
           name: last-signal-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      # تحديث التطبيق من داخل اللعبة: بيتنشر كـ GitHub Release (اللعبة بتقرا آخر إصدار وتنزّل الـ APK منو)
+      - name: Publish in-app update
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          if [ -z "$DEBUG_KEYSTORE_PATH" ]; then
+            echo "::error::DEBUG_KEYSTORE_BASE64 غير مضاف — التحديث ما حيتثبت فوق النسخة القديمة (توقيع مختلف). أضف المفتاح الثابت أولاً."
+            exit 1
+          fi
+          cp android/app/build/outputs/apk/debug/app-debug.apk last-signal.apk
+          printf '%s' "$NOTES" | tr '|' '\n' > notes.txt
+          gh release create "apk-${{ github.run_number }}" last-signal.apk \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "تحديث التطبيق ${{ github.run_number }}" --notes-file notes.txt --latest
+

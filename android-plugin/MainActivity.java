@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LocalNetPlugin.class); // يجب قبل super.onCreate
         registerPlugin(GoogleAuthPlugin.class);
         registerPlugin(AppIconPlugin.class);
+        registerPlugin(AppUpdatePlugin.class);
         super.onCreate(savedInstanceState);
         goFullscreen();
     }

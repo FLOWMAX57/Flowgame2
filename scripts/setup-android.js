@@ -5,7 +5,7 @@ const root = path.join(__dirname, '..');
 const app = path.join(root, 'android', 'app');
 const javaDir = path.join(app, 'src', 'main', 'java', 'com', 'lastsignal', 'game');
 fs.mkdirSync(javaDir, { recursive: true });
-for (const f of ['LocalNetPlugin.java', 'GoogleAuthPlugin.java', 'AppIconPlugin.java', 'MainActivity.java'])
+for (const f of ['LocalNetPlugin.java', 'GoogleAuthPlugin.java', 'AppIconPlugin.java', 'AppUpdatePlugin.java', 'MainActivity.java'])
   fs.copyFileSync(path.join(root, 'android-plugin', f), path.join(javaDir, f));
 
 // AndroidManifest
@@ -52,7 +52,24 @@ if (!m.includes('Icon_signal')) {
   m = m.replace('</application>', aliases + '\n    </application>');
   if (m.includes('android.intent.category.LAUNCHER') === false) throw new Error('manifest alias patch failed');
 }
+// تحديث التطبيق من داخل اللعبة: صلاحية التثبيت + FileProvider (Capacitor بيضيفه عادة، نتأكد بس)
+if (!m.includes('REQUEST_INSTALL_PACKAGES'))
+  m = m.replace('<application', '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application');
+if (!m.includes('androidx.core.content.FileProvider'))
+  m = m.replace('</application>', `
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="\${applicationId}.fileprovider"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
+    </application>`);
 fs.writeFileSync(mp, m);
+{
+  const xd = path.join(app, 'src', 'main', 'res', 'xml'), xp = path.join(xd, 'file_paths.xml');
+  fs.mkdirSync(xd, { recursive: true });
+  let x = fs.existsSync(xp) ? fs.readFileSync(xp, 'utf8') : '<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\n</paths>\n';
+  if (!x.includes('name="app_updates"')) x = x.replace('</paths>', '    <cache-path name="app_updates" path="updates/" />\n</paths>');
+  fs.writeFileSync(xp, x);
+}
 
 // ملء الشاشة حتى خلف النوتش/الحواف (مع MainActivity.goFullscreen)
 try {
@@ -79,5 +96,11 @@ if (!g.includes('play-services-auth'))
 // توقيع بمفتاح ثابت: المسار صريح لأن مكان debug.keystore الافتراضي بيختلف حسب الجهاز
 if (!g.includes('DEBUG_KEYSTORE_PATH'))
   g += "\nif (System.getenv('DEBUG_KEYSTORE_PATH')) {\n    android.signingConfigs.debug.storeFile = file(System.getenv('DEBUG_KEYSTORE_PATH'))\n}\n";
+// رقم إصدار التطبيق = رقم البناء في GitHub Actions، عشان التحديث من داخل اللعبة يعرف مين أحدث
+const VC = parseInt(process.env.APP_VERSION_CODE || '', 10);
+if (VC > 0) {
+  g = g.replace(/versionCode\s+\d+/, 'versionCode ' + VC).replace(/versionName\s+"[^"]*"/, 'versionName "1.' + VC + '"');
+  console.log('versionCode =', VC);
+}
 fs.writeFileSync(gp, g);
 console.log('android project patched');
