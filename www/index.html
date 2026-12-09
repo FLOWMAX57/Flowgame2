@@ -621,7 +621,7 @@ function renderAdmin(){
   if(hosting){
     const w=$('adminPlayers'); w.innerHTML='';
     if(!roomPlayers.size){ w.innerHTML='<div class="empty">محدش انضم لسه</div>'; }
-    else roomPlayers.forEach(p=>{ const d=document.createElement('div'); d.className='it'; d.innerHTML='<b>'+(p.name||'لاعب')+'</b><small>'+(p.char==='flow'?'FLOW':'RMOX')+'</small>'; w.appendChild(d); });
+    else roomPlayers.forEach(p=>{ const d=document.createElement('div'); d.className='it'; d.innerHTML='<b>'+(p.name||'لاعب')+'</b><small>'+(CHARS[p.char]||CHARS.rmox).name+'</small>'; w.appendChild(d); });
   }
 }
 $('adReset').onclick=()=>{
@@ -1148,7 +1148,7 @@ function go(p){
 /* ================= الملف الشخصي + البريد + الأصدقاء ================= */
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const readProf=()=>{ try{ return JSON.parse(localStorage.ls_prof||'{}'); }catch{ return {}; } };
-const charName=k=>k==='flow'?'FLOW — فلو، سريع / مراوغ':'RMOX — الناجي، مقاتل / مستكشف';
+const charName=k=>{ const c=CHARS[k]||CHARS.rmox; return c.name+' — '+c.ar+'، '+c.role; };
 let mailTab='inbox', frPending=0;
 const inboxSeen=()=>+localStorage.ls_inbox_seen||0;
 const unreadInbox=()=>(Media.config.inbox||[]).filter(m=>m.ts>inboxSeen()).length;
@@ -1179,7 +1179,7 @@ setInterval(beat,60000); setTimeout(beat,4000);
 function profCard(p,extra){
   const d=document.createElement('div'); d.className='mc';
   d.innerHTML='<b>'+esc(p.name)+'</b> <span class="t" style="display:inline">ID '+esc(p.pid||p.id)+(p.lvl?' • LV '+p.lvl:'')+'</span>'
-    +(p.bio?'<div class="x">'+esc(p.bio)+'</div>':'')+(p.kills!==undefined?'<div class="t">قتلى '+p.kills+' • مهام '+(p.msn||0)+' • '+(p.char==='flow'?'FLOW':'RMOX')+'</div>':'');
+    +(p.bio?'<div class="x">'+esc(p.bio)+'</div>':'')+(p.kills!==undefined?'<div class="t">قتلى '+p.kills+' • مهام '+(p.msn||0)+' • '+(CHARS[p.char]||CHARS.rmox).name+'</div>':'');
   if(extra)d.appendChild(extra); return d;
 }
 function btnRow(...bs){ const r=document.createElement('div'); r.className='row'; bs.forEach(([t,fn,alt])=>{ const b=document.createElement('button'); b.className='pbtn sm'+(alt?' alt':''); b.textContent=t; b.onclick=fn; r.appendChild(b); }); return r; }

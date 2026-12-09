@@ -5,7 +5,10 @@ export const CHARS = {
     shoeA:0x111111, shoeB:0xd62828, scarf:true, backpack:true, text:'RMOX', crown:'#d62828', accent:'#d62828' },
   flow:{ name:'FLOW', ar:'فلو', role:'سريع / مراوغ',
     skin:0x6e4631, jacket:0x0e0e10, tee:0xffffff, pants:0x111113,
-    shoeA:0xf4f4f4, shoeB:0x111111, scarf:false, backpack:false, text:'FLOW', crown:'#ffffff', accent:'#e8e8e8' }
+    shoeA:0xf4f4f4, shoeB:0x111111, scarf:false, backpack:false, text:'FLOW', crown:'#ffffff', accent:'#e8e8e8' },
+  zain:{ name:'ZAIN', ar:'زين', role:'قناص هادئ / رمال',
+    skin:0x9a6a44, jacket:0x6b6a4a, tee:0xd9cfae, pants:0x8a7d5a,
+    shoeA:0x5a4630, shoeB:0xc9a24a, scarf:true, scarfA:'#e8dcb8', scarfB:'#8a6a3a', turban:0xe8e0c8, turbanBand:0x6b4a2a, backpack:true, text:'ZAIN', crown:'#e0b34a', accent:'#e0b34a' }
 };
 
 function ctexSmall(THREE, size, draw) {
@@ -104,8 +107,13 @@ export function buildCharacter(THREE, cfg) {
     if (z > .085 && e > .65) continue;                                         // نخلي الوش مكشوف
     ball(.034 + rnd() * .014, hair, head, x, .075 + Math.cos(e) * .105, z - .012);
   }
+  if (cfg.turban) {                                                             // عمّة
+    const tm = M(cfg.turban, .95), tb = ball(.152, tm, head, 0, .115, -.012, true); tb.scale.set(1.02, .62, 1.05);
+    const band = ball(.148, M(cfg.turbanBand || 0x3a3326, .9), head, 0, .075, -.012); band.scale.set(1.04, .16, 1.07);
+    ball(.07, tm, head, .1, .09, -.1);
+  }
   if (cfg.scarf) {
-    const st = ctexSmall(THREE, 64, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#111'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2 === 0) x.fillRect(i * 8, j * 8, 8, 8); });
+    const st = ctexSmall(THREE, 64, (x) => { x.fillStyle = cfg.scarfA || '#fff'; x.fillRect(0, 0, 64, 64); x.fillStyle = cfg.scarfB || '#111'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2 === 0) x.fillRect(i * 8, j * 8, 8, 8); });
     const sm = new THREE.MeshStandardMaterial({ map: st, roughness: 1 });
     add(new THREE.TorusGeometry(.105, .05, 8, 16), sm, torso, 0, .68, .015).rotation.x = Math.PI / 2;
     const tail = add(new THREE.ConeGeometry(.12, .2, 4), sm, torso, 0, .56, .155); tail.rotation.set(Math.PI, Math.PI / 4, 0); tail.scale.z = .3;
