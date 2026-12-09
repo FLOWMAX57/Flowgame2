@@ -1955,7 +1955,7 @@ function runGame(THREE){
 
   /* ---------- التحكم ---------- */
   const keys={}; addEventListener('keydown',e=>keys[e.code]=true); addEventListener('keyup',e=>keys[e.code]=false);
-  let joy={x:0,y:0}, jumpReq=false, run=false, camYaw=0, camPitch=.3;
+  let joy={x:0,y:0}, jumpReq=false, run=false, camYaw=0, camPitch=.3, shakeT=0;
   const stick=$('stick'), knob=$('knob'); let stickId=null;
   function setStick(t){
     const r=stick.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
@@ -2110,7 +2110,8 @@ function runGame(THREE){
       enemies.set(id,e); return e;
     }
     function killEnemy(e){ puff(new THREE.Vector3(e.mesh.position.x,1,e.mesh.position.z),'red',10); scene.remove(e.mesh); enemies.delete(e.id); }
-    function ram(e){ if(isHost())hitEnemy(e.id,200); else send({t:'hit',id:e.id,dmg:200}); puff(new THREE.Vector3(e.mesh.position.x,1,e.mesh.position.z),'red',8); sfx('hit'); }
+    function ram(e,v){ if(isHost())hitEnemy(e.id,200); else send({t:'hit',id:e.id,dmg:200}); puff(new THREE.Vector3(e.mesh.position.x,1,e.mesh.position.z),'red',8); sfx('hit');
+      e.hitT=.35; e.hitX=v?Math.sin(v.g.rotation.y)*1.1:0; e.hitZ=v?Math.cos(v.g.rotation.y)*1.1:0; }
     function blocked(x,z){ for(const c of colliders) if(x>c.x1-1.5&&x<c.x2+1.5&&z>c.z1-1.5&&z<c.z2+1.5) return true; return false; }
     function collideR(p,R){ pushOut(p,R,0); }
     function targets(){
@@ -2186,7 +2187,7 @@ function runGame(THREE){
     function damage(v){
       if(st.down)return;
       if(drv)v*=.35;
-      const a=Math.min(st.armor,v*.6); st.armor-=a; st.hp-=v-a; st.hurt=1; sfx('hurt');
+      const a=Math.min(st.armor,v*.6); st.armor-=a; st.hp-=v-a; st.hurt=1; sfx('hurt'); shakeT=Math.min(1,shakeT+Math.min(.7,v*.035));
       if(st.hp<=0){ st.hp=0; st.down=true; st.downT=0; st.fireBtn=false; leaveCar(true); notice('أنت مصاب! انتظر إنقاذاً من زميل…'); }
     }
     function respawn(){
@@ -2210,6 +2211,8 @@ function runGame(THREE){
           if(d<bd&&player.position.y<1.5){ let da=Math.atan2(dx,dz)-player.rotation.y; da=Math.atan2(Math.sin(da),Math.cos(da)); if(Math.abs(da)<1.0){best=e;bd=d;} }
         });
         if(best){ puff(new THREE.Vector3(best.mesh.position.x,1.3,best.mesh.position.z),'red',5); sfx('hit'); st.hm=1;
+          const kx=best.mesh.position.x-player.position.x, kz=best.mesh.position.z-player.position.z, kl=Math.hypot(kx,kz)||1;
+          best.hitT=.28; best.hitX=kx/kl*.5; best.hitZ=kz/kl*.5;
           if(isHost())hitEnemy(best.id,w.dmg); else send({t:'hit',id:best.id,dmg:w.dmg}); }
         return;
       }
@@ -2237,6 +2240,7 @@ function runGame(THREE){
       flash.position.copy(muzzle); flash.intensity=18; flashT=.05;
       if(bestE){
         const dmg=w.dmg*(head?2:1); puff(end,'red',5); sfx('hit',.7); st.hm=1;
+        bestE.hitT=.22; bestE.hitX=D.x*.35; bestE.hitZ=D.z*.35;
         if(isHost())hitEnemy(bestE.id,dmg); else send({t:'hit',id:bestE.id,dmg});
       } else puff(end,'gray',4);
       send({t:'fx',k:'shot',w:st.cur,a:[+muzzle.x.toFixed(1),+muzzle.y.toFixed(1),+muzzle.z.toFixed(1)],b:[+end.x.toFixed(1),+end.y.toFixed(1),+end.z.toFixed(1)]});
@@ -2454,6 +2458,7 @@ function runGame(THREE){
         if(host){ m.position.set(e.x,0,e.z); m.rotation.y=e.tr; }
         else { const k=Math.min(1,dt*8); m.position.x+=(e.tx-m.position.x)*k; m.position.z+=(e.tz-m.position.z)*k;
           let d=e.tr-m.rotation.y; d=Math.atan2(Math.sin(d),Math.cos(d)); m.rotation.y+=d*k; e.x=m.position.x; e.z=m.position.z; }
+        if(e.hitT>0){ e.hitT=Math.max(0,e.hitT-dt*3.2); m.position.x+=(e.hitX||0)*e.hitT; m.position.z+=(e.hitZ||0)*e.hitT; }
         e.t+=dt*(e.mv>0?e.mv*2.2:0); animate(m,e.t,e.mv>0?.8:.05);
         const dd=Math.hypot(m.position.x-player.position.x,m.position.z-player.position.z);
         if(dd<16&&Math.random()<dt*.12)sfx('groan',(1-dd/16)*.6);
@@ -2473,7 +2478,7 @@ function runGame(THREE){
         if(f.t<=0){ if(f.m)scene.remove(f.m); if(f.line){scene.remove(f.line);f.line.geometry.dispose();} fxList.splice(i,1); }
       }
       if(flashT>0){ flashT-=dt; if(flashT<=0)flash.intensity=0; }
-      st.hm=Math.max(0,st.hm-dt*4); st.hurt=Math.max(0,st.hurt-dt*1.5);
+      st.hm=Math.max(0,st.hm-dt*4); st.hurt=Math.max(0,st.hurt-dt*1.5); shakeT=Math.max(0,shakeT-dt*2.2);
       if(noticeT>0){ noticeT-=dt; if(noticeT<=0)E('msg').style.opacity=0; }
       saveT+=dt; if(saveT>10){ saveT=0; save(); }
       hud();
@@ -2569,7 +2574,7 @@ function runGame(THREE){
     v.wheels.forEach(w=>w.rotation.x+=v.speed*dt/w.userData.wr);
     if(Math.abs(v.speed)>4){
       const now=performance.now();
-      G.enemies.forEach(e=>{ if((e.ramT||0)>now)return; if(v.cols.some(c=>Math.hypot((c.x1+c.x2)/2-e.mesh.position.x,(c.z1+c.z2)/2-e.mesh.position.z)<v.r+.8)){ e.ramT=now+600; G.ram(e); v.speed*=.9; } });
+      G.enemies.forEach(e=>{ if((e.ramT||0)>now)return; if(v.cols.some(c=>Math.hypot((c.x1+c.x2)/2-e.mesh.position.x,(c.z1+c.z2)/2-e.mesh.position.z)<v.r+.8)){ e.ramT=now+600; G.ram(e,v); v.speed*=.9; } });
     }
     player.position.set(v.g.position.x,0,v.g.position.z); player.rotation.y=v.g.rotation.y;
     if(camPtr===null&&v.speed>.5){ let d=v.g.rotation.y+Math.PI-camYaw; d=Math.atan2(Math.sin(d),Math.cos(d)); camYaw+=d*Math.min(1,dt*3); }
@@ -2664,6 +2669,7 @@ function runGame(THREE){
     aimOff+=(shoulder-aimOff)*Math.min(1,dt*8);
     camTarget.set(player.position.x+Math.sin(camYaw)*Math.cos(camPitch)*dist+crx*aimOff, player.position.y+1.7+Math.sin(camPitch)*dist, player.position.z+Math.cos(camYaw)*Math.cos(camPitch)*dist+crz*aimOff);
     camera.position.lerp(camTarget,Math.min(1,dt*12));
+    if(shakeT>0){ const sk=shakeT*shakeT; camera.position.x+=(Math.random()-.5)*.14*sk; camera.position.y+=(Math.random()-.5)*.14*sk; camera.position.z+=(Math.random()-.5)*.14*sk; }
     camera.position.y=Math.max(.4,camera.position.y);
     if(!drv){   // الكاميرا ما تطلع ورا الجدار أو فوق السقف
       rayH.set(pp.x,pp.y+1.6,pp.z); rayD.copy(camera.position).sub(rayH); const len=rayD.length(); rayD.divideScalar(len||1);
