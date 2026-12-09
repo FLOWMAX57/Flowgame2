@@ -889,9 +889,13 @@ const UPDATE_FILES=['update.json','index.html','net.js','chars.js','music.js','l
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
 const CTYPE=f=>f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.js')?'text/javascript':'application/octet-stream';
+async function ghRaw(f){   // احتياطي لما يخلص حد طلبات GitHub API (60 في الساعة)
+  const r=await fetch('https://raw.githubusercontent.com/FLOWMAX57/Flowgame2/main/www/'+f+'?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok) throw new Error('HTTP_'+r.status); return new Uint8Array(await r.arrayBuffer());
+}
 async function ghFile(f){
-  const r=await fetch(GH_API+f+'?ref=main&t='+Date.now(),{cache:'no-store'});
-  if(!r.ok) throw new Error('HTTP_'+r.status);
+  let r; try{ r=await fetch(GH_API+f+'?ref=main&t='+Date.now(),{cache:'no-store'}); }catch{ return ghRaw(f); }
+  if(!r.ok){ if(r.status===403||r.status===429||r.status>=500) return ghRaw(f); throw new Error('HTTP_'+r.status); }
   const j=await r.json();
   if(j.encoding!=='base64'||typeof j.content!=='string') throw new Error('BAD_RESPONSE');
   const bin=atob(j.content.replace(/\n/g,'')), bytes=new Uint8Array(bin.length);
@@ -903,7 +907,7 @@ async function ghFile(f){
   catch{ $('ver').textContent='الإصدار: غير معروف'; }
 })();
 // يحدّث الملفات من GitHub؛ ملفات lib ما بتكون في المستودع فغيابها عادي. update.json بيتخزن أخيراً ولو نجحت كل الملفات بس.
-async function runUpdate(say,prog){
+async function runUpdate(say,prog,remObj){
   if(!navigator.onLine){ say('وصّل بالإنترنت أولاً للتحديث.'); return false; }
   if(!('caches' in window)){ say('التحديث غير مدعوم في هذا العارض.'); return false; }
   say('جاري تنزيل التحديث…');
@@ -918,9 +922,10 @@ async function runUpdate(say,prog){
     }
     if(!ok) throw new Error('fail');
     if(failed.length){ say('فشل تنزيل '+failed.length+' ملف — جرّب تاني لما النت يكون أقوى.'); return false; }
-    try{ meta=await ghFile('update.json'); await c.put('./update.json',new Response(meta,{headers:{'Content-Type':'application/json'}})); }catch{}
+    // علامة الإصدار: نكتبها من البيانات اللي عندنا أصلاً (بدون طلب إضافي للإنترنت، لأن حد طلبات GitHub ممكن يكون خلص) + نسخة احتياطية في التخزين المحلي
     let v='محدَّثة_'+new Date().toISOString().slice(0,16).replace('T','_');
-    try{ const j=JSON.parse(new TextDecoder().decode(meta)); v='تحديث '+j.v; }catch{}
+    try{ if(!remObj){ remObj=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); } }catch{}
+    if(remObj&&remObj.v){ try{ localStorage.ls_upd_v=String(remObj.v); }catch{} try{ await c.put('./update.json',new Response(JSON.stringify(remObj),{headers:{'Content-Type':'application/json'}})); }catch{} v='تحديث '+remObj.v; }
     await c.put('./version.json',new Response(JSON.stringify({v,bundled:false}),{headers:{'Content-Type':'application/json'}}));
     prog&&prog(1); logEvent('⬇️ تحديث اللعبة: '+ok+' ملف');
     return true;
@@ -930,7 +935,7 @@ async function runUpdate(say,prog){
   }
 }
 const reloadNew=()=>setTimeout(()=>location.href=location.pathname+'?u='+Date.now(),700);
-$('upd').onclick=async()=>{ if(await runUpdate(t=>$('ver').textContent=t)){ $('ver').textContent='تم التحديث بالكامل — يعاد التشغيل…'; reloadNew(); } };
+$('upd').onclick=async()=>{ let ro=null; try{ ro=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); }catch{} if(await runUpdate(t=>$('ver').textContent=t,null,ro)){ $('ver').textContent='تم التحديث بالكامل — يعاد التشغيل…'; reloadNew(); } };
 
 /* ---- فحص التحديث الجديد: لو في إصدار أحدث، تسجيل خروج + صفحة التحديث بالصور ---- */
 let updShown=false;
@@ -941,7 +946,8 @@ async function checkUpdate(manual){
   let loc=null, rem=null;
   try{ loc=await (await fetch('./update.json?'+Date.now(),{cache:'no-store'})).json(); }catch{}
   try{ rem=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); }catch{ say('ما قدرنا نفحص التحديث — جرب تاني.'); return false; }
-  if(!rem||!(rem.v>((loc&&loc.v)||0))){ say('أنت على آخر إصدار ✔'); return false; }
+  let lv=(loc&&loc.v)||0; try{ lv=Math.max(lv,+localStorage.ls_upd_v||0); }catch{}
+  if(!rem||!(rem.v>lv)){ say('أنت على آخر إصدار ✔'); return false; }
   showUpdatePage(rem); return true;
 }
 async function showUpdatePage(rem){
@@ -960,7 +966,7 @@ async function showUpdatePage(rem){
   const go=$('upGo'), msg=t=>$('upMsg').textContent=t;
   go.onclick=async()=>{
     go.disabled=true; $('upBarW').style.display='block'; $('upSkip').style.display='none';
-    const ok=await runUpdate(msg,k=>$('upBar').style.width=Math.round(k*100)+'%');
+    const ok=await runUpdate(msg,k=>$('upBar').style.width=Math.round(k*100)+'%',rem);
     if(ok){ msg('✔ تم التنزيل — يعاد التشغيل…'); reloadNew(); }
     else { go.disabled=false; go.textContent='🔁 حاول تاني'; $('upSkip').style.display='block'; }
   };
