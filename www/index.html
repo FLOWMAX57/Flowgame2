@@ -1987,6 +1987,17 @@ function runGame(THREE){
   car('sedan',{x:9,z:-158,rot:2.4,color:0x5a5a5a,rust:true});
   car('pickup',{x:192,z:168,rot:.3,color:0x6a4a2a,rust:true});
   car('suv',{x:150,z:188,rot:1.57,color:0x3a3a3a,rust:true});
+  // فورد رينجر رابتور 2019 (موديل حقيقي GLB) قريب من نقطة البداية.
+  // تتسجل كبوكس عادي (نفس التصادم والسواقة)، ولو الموديل اتحمّل يختفي الشكل الإجرائي ويظهر الموديل.
+  // الموديل: "2019 Ford Ranger Raptor CIVIL (Cities Skylines)" by TSB3DMODELS — CC-BY-4.0 — sketchfab.com/3d-models/c2d4113e6acd401cb1999f81bb318325
+  { const g=car('pickup',{x:-2.6,z:17,rot:.08,color:0x1e4f9a}), v=cars.find(c=>c.g===g); v.name='فورد رابتور'; v.max=20;
+    loadModel('./models/ford_raptor.glb').then(m=>{
+      if(!m)return;
+      m.updateMatrixWorld(true); let bx=new THREE.Box3().setFromObject(m); const sz=bx.getSize(new THREE.Vector3());
+      m.scale.multiplyScalar(5.3/Math.max(sz.z,.001)); m.updateMatrixWorld(true); bx=new THREE.Box3().setFromObject(m);
+      const ctr=bx.getCenter(new THREE.Vector3()); m.position.x-=ctr.x; m.position.z-=ctr.z; m.position.y-=bx.min.y;
+      g.children.forEach(c=>c.visible=false); g.add(m);
+    }).catch(()=>{}); }
   /* ---------- السوق الشعبي (أم درمان): منطقة آمنة فيها تجار ---------- */
   const SOUQ={x:-70,z:-120,R:24}, vendors=[];
   {
