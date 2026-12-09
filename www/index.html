@@ -446,8 +446,10 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <h3>SETTINGS · الإعدادات<button class="pclose">✕</button></h3>
     <label>جودة الرسوم (تُطبّق عند الدخول للعبة)</label>
     <div class="seg" id="sQ"><button data-v="0">منخفضة</button><button data-v="1">متوسطة</button><button data-v="2">عالية</button></div>
-    <label>الإطارات المستهدفة (FPS) — الدقة بتتعدّل تلقائياً عشان توصلها</label>
+    <label>الإطارات المستهدفة (FPS)</label>
     <div class="seg" id="sFps"><button data-v="30">30</button><button data-v="60">60</button><button data-v="90">90</button></div>
+    <label>التكيّف — يقلل الدقة تلقائياً لما الإطارات تنزل (ممكن الصورة تبقى مغبشة)</label>
+    <div class="seg" id="sAdapt"><button data-v="0">مقفول</button><button data-v="1">شغّال</button></div>
     <label>وقت اللعبة</label>
     <div class="seg" id="sTime"><button data-v="auto">🔄 تلقائي</button><button data-v="day">☀️ نهار</button><button data-v="night">🌙 ليل</button></div>
     <label>صوت الموسيقى</label><input type="range" id="sMus" min="0" max="100">
@@ -553,7 +555,7 @@ import * as Shop from './shop.js';
 const $ = id => document.getElementById(id);
 let selected = localStorage.getItem('ls_char'); if(!CHARS[selected]) selected='rmox';
 /* ---- إعدادات + بيانات اللاعب ---- */
-const SET=(()=>{ const d={q:1,fps:60,time:'auto',music:.5,sfx:1,sens:1,mute:0}; try{ return Object.assign(d,JSON.parse(localStorage.ls_set||'{}')); }catch{ return d; } })();
+const SET=(()=>{ const d={q:1,fps:60,adapt:0,time:'auto',music:.5,sfx:1,sens:1,mute:0}; try{ return Object.assign(d,JSON.parse(localStorage.ls_set||'{}')); }catch{ return d; } })();
 const saveSet=()=>{ try{ localStorage.ls_set=JSON.stringify(SET); }catch{} };
 const readSave=()=>{ try{ return JSON.parse(localStorage.ls_save||'null')||{}; }catch{ return {}; } };
 const getCoins=()=>+localStorage.ls_coins||0;
@@ -1374,9 +1376,11 @@ function applySetUI(){
   $('bTime').textContent=TIMES[SET.time];
   document.querySelectorAll('#sQ button').forEach(b=>b.classList.toggle('on',+b.dataset.v===SET.q));
   document.querySelectorAll('#sFps button').forEach(b=>b.classList.toggle('on',+b.dataset.v===(SET.fps||60)));
+  document.querySelectorAll('#sAdapt button').forEach(b=>b.classList.toggle('on',+b.dataset.v===(SET.adapt?1:0)));
   $('sMus').value=SET.music*100; $('sSfx').value=SET.sfx*100; $('sSens').value=SET.sens*100;
 }
 document.querySelectorAll('#sFps button').forEach(b=>b.onclick=()=>{ SET.fps=+b.dataset.v; saveSet(); applySetUI(); });
+document.querySelectorAll('#sAdapt button').forEach(b=>b.onclick=()=>{ SET.adapt=+b.dataset.v; saveSet(); applySetUI(); });
 document.querySelectorAll('#sQ button').forEach(b=>b.onclick=()=>{ SET.q=+b.dataset.v; saveSet(); applySetUI(); });
 document.querySelectorAll('#sTime button').forEach(b=>b.onclick=()=>setTimeMode(b.dataset.v));
 $('sMus').oninput=e=>{ SET.music=e.target.value/100; saveSet(); Music.setVol(SET.music); Media.Songs.vol=SET.music; Media.Songs.apply(); };
@@ -2927,9 +2931,10 @@ function runGame(THREE){
     drawRadar();
     fpsAcc+=dt;fpsN++; if(fpsAcc>.5){
       fps=Math.round(fpsN/fpsAcc); fpsAcc=0;fpsN=0;
-      // دقة متكيّفة: لو الإطارات تحت الهدف، نقلل الدقة تدريجياً. ولو فوقه نرجعها.
+      // التكيّف (اختياري من الإعدادات، مقفول افتراضياً): لو الإطارات تحت الهدف، نقلل الدقة تدريجياً. ولو فوقه نرجعها.
       { const tg=SET.fps||60; let r=prNow;
-        if(fps<tg*.88)r=Math.max(.5,prNow-.12); else if(fps>=tg*.97&&prNow<PR_MAX)r=Math.min(PR_MAX,prNow+.06);
+        if(!SET.adapt)r=PR_MAX;
+        else if(fps<tg*.88)r=Math.max(.5,prNow-.12); else if(fps>=tg*.97&&prNow<PR_MAX)r=Math.min(PR_MAX,prNow+.06);
         if(Math.abs(r-prNow)>.01){ prNow=r; renderer.setPixelRatio(r); renderer.setSize(innerWidth,innerHeight); } }
       const st={solo:'',connecting:' | جاري الاتصال…',online:(net&&net.mode==='online-rtc'?' | أونلاين 🌍':' | أونلاين محلي ✓'),reconnecting:' | إعادة الاتصال…',error:' | خطأ اتصال',full:' | الغرفة ممتلئة'}[netState];
       $('info').innerHTML=`${CHARS[selected].name} | FPS ${fps} | ${h>0.02?'DAY':'NIGHT'}${net?' | لاعبون '+(remotes.size+1):''}${st}${net?'<br>'+net.label:''}`;
