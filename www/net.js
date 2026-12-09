@@ -194,8 +194,36 @@ class OnlineClientTransport {
   close() { try { this.rtc && this.rtc.leave(); } catch {} }
 }
 
+/* ---------- أونلاين عبر الإنترنت: WebRTC بين اللاعبين (الإشارات عبر Firestore) بنفس واجهة النقل ---------- */
+class RtcTransport {
+  constructor(cfg) { this.cfg = cfg; this.r = null; this.known = new Set(); this.dead = false; }
+  async start() {
+    if (this.r) { queueMicrotask(() => this.onopen && this.onopen()); return; }
+    try {
+      const { IslandRTC } = await import('./rtc.js');
+      const c = this.cfg, emit = m => this.onmessage && this.onmessage(m);
+      const r = this.r = new IslandRTC({ room: c.room, name: c.name, char: c.char, outfit: {}, ice: c.ice || [], voice: !!c.voice, on: {
+        peer: (pid, info, ok, why) => {
+          const id = +pid;
+          if (ok && !this.known.has(id)) { this.known.add(id); emit({ t: 'join', p: { id, name: info.name, char: info.char === 'flow' ? 'flow' : 'rmox', s: null } }); }
+          else if (!ok && this.known.has(id) && (why === 'failed' || why === 'closed')) { this.known.delete(id); emit({ t: 'leave', id }); }
+        },
+        left: pid => { const id = +pid; if (this.known.delete(id)) emit({ t: 'leave', id }); },
+        msg: (pid, m) => { if (!m || m.t === 'hi') return; const id = +pid; if (m.t === 's') m.id = id; else m.from = id; emit(m); }
+      } });
+      const pid = await r.join();
+      if (this.dead) { r.leave(); return; }
+      this.onopen && this.onopen();
+      emit({ t: 'welcome', id: +pid, players: [], rtc: true });
+    } catch (e) { if (!this.dead) this.onclose && this.onclose('RTC_FAIL'); }
+  }
+  send(o) { if (!this.r || o.t === 'join') return; if (o.t === 's' || o.t === 'e') this.r.send(o); else this.r.reliable(o); }
+  close() { this.dead = true; const r = this.r; this.r = null; r && r.leave().catch(() => {}); }
+}
+
 export function makeTransport(cfg) {
   if (cfg._tr) return cfg._tr;
+  if (cfg.mode === 'online-rtc') return (cfg._tr = new RtcTransport(cfg));
   if (cfg.mode === 'nearby-host') return (cfg._tr = new NearbyHostTransport(cfg));
   if (cfg.mode === 'nearby-client') return (cfg._tr = new NearbyClientTransport(cfg));
   if (cfg.mode === 'online-host') return (cfg._tr = new OnlineHostTransport(cfg));

@@ -7,11 +7,11 @@ const sid = () => Math.random().toString(36).slice(2, 8);
 const finite = (...v) => v.every(Number.isFinite);
 
 export class IslandRTC {
-  constructor(o) { Object.assign(this, { room: String(o.room), name: o.name, char: o.char, outfit: o.outfit || {}, ice: o.ice || [], on: o.on || {} }); this.peers = new Map(); this.timers = []; this.dead = false; this.micOn = true; this.fails = 0; this.busy = {}; this.lastSig = 0; }
+  constructor(o) { Object.assign(this, { voice: o.voice, room: String(o.room), name: o.name, char: o.char, outfit: o.outfit || {}, ice: o.ice || [], on: o.on || {} }); this.peers = new Map(); this.timers = []; this.dead = false; this.micOn = true; this.fails = 0; this.busy = {}; this.lastSig = 0; }
 
   async join() {
     const { uid, pid } = await me(); this.uid = uid; this.pid = pid;
-    await this.mic();
+    if (this.voice !== false) await this.mic();
     await this.beat();
     // حلقات ذاتية الجدولة (ما تتداخل) وبفترات متكيّفة لتقليل قراءات Firestore
     const loop = (key, fn, ms) => { const tick = async () => { if (this.dead) return; if (!this.busy[key]) { this.busy[key] = 1; try { await fn(); } catch {} this.busy[key] = 0; } if (!this.dead) this.timers.push(setTimeout(tick, ms())); }; this.timers.push(setTimeout(tick, 0)); };

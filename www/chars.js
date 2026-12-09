@@ -162,6 +162,25 @@ export function buildCharacter(THREE, cfg) {
   box(.03, .01, .01, M(0x0a0a0c, .15, .4), acc.shades, 0, .006, 0);
   acc.cap.visible = acc.mask.visible = acc.shades.visible = false;
 
+  /* ---------- عتاد تكتيكي: درع صدر، جيوب ذخيرة، كتافات، حزام ومسدس، ركبيات، رباط الجزم ---------- */
+  const gear = M(0x2e3328, .85), gear2 = M(0x3d4434, .85), strap = M(0x1a1c18, .9), brass = M(0xb08a3a, .35, .8);
+  box(.4, .3, .055, gear, torso, 0, .45, .17, true);                                  // لوح الصدر
+  box(.4, .05, .06, gear2, torso, 0, .61, .165);
+  box(.14, .045, .065, strap, torso, -.1, .55, .175); box(.14, .045, .065, strap, torso, .1, .55, .175);
+  for (const x of [-.13, 0, .13]) { box(.1, .12, .06, gear2, torso, x, .24, .185, true); box(.1, .022, .066, strap, torso, x, .295, .186); box(.012, .03, .02, brass, torso, x, .278, .22); }   // جيوب الذخيرة
+  for (const s of [-1, 1]) { box(.05, .3, .02, strap, torso, s * .17, .52, .147); box(.05, .3, .02, strap, torso, s * .17, .52, -.155); }                                          // أحزمة الكتف
+  box(.44, .06, .3, strap, pelvis, 0, .09, 0).scale.z = .78;                          // الحزام
+  box(.05, .04, .02, brass, pelvis, 0, .09, .2);
+  const hol = group(pelvis, .225, -.04, .02);                                         // جراب المسدس
+  box(.055, .17, .1, strap, hol, 0, 0, 0); box(.03, .05, .06, M(0x1d2024, .5, .6), hol, 0, .1, -.01);
+  box(.07, .1, .05, gear2, pelvis, -.225, .01, 0);                                    // جيب جانبي
+  for (let i = 0; i < 2; i++) {                                                       // كتافات + ركبيات
+    const s = i ? 1 : -1, pad = ball(.105, gear, arms[i], 0, .03, 0, true); pad.scale.set(1.05, .55, 1.05);
+    box(.1, .1, .05, gear, knees[i], 0, -.01, .095, true);
+    box(.075, .015, .03, strap, arms[i], s * .02, -.2, 0);
+  }
+  for (const f of feet) for (let i = 0; i < 4; i++) box(.1, .01, .016, sole, f, 0, .076, .06 + i * .03);   // رباط الجزمة
+
   root.userData = { THREE, legs, knees, feet, arms, elbows, hands, torso, pelvis, head, acc, mats: { jacket, pants, shoeA, shoeB } }; root.scale.setScalar(1.05);
   return root;
 }
@@ -183,10 +202,39 @@ export function buildWeapon(THREE, key) {
   const b = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: .4, metalness: .85 });
   const w = new THREE.MeshStandardMaterial({ color: 0x5a3d26, roughness: .8 });
   const box = (sx, sy, sz, x, y, z, m = a, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); };
-  if (key === 'knife') { box(.035, .04, .12, 0, 0, 0, w); box(.08, .02, .025, 0, 0, .07, b); box(.012, .05, .24, 0, .005, .2, new THREE.MeshStandardMaterial({ color: 0xc4c9cf, roughness: .25, metalness: .95 })); }
-  else if (key === 'rifle') { box(.065, .1, .42, 0, .075, .12); box(.035, .035, .3, 0, .09, .47, b); box(.075, .08, .2, 0, .06, .35, w); box(.05, .12, .06, 0, -.01, 0, a, .3); box(.045, .17, .08, 0, -.05, .16, b, -.25); box(.06, .11, .22, 0, .05, -.19, w); box(.03, .04, .12, 0, .15, .12, b); }
-  else if (key === 'sniper') { box(.06, .085, .5, 0, .07, .14); box(.028, .028, .55, 0, .085, .66, b); box(.05, .12, .06, 0, -.01, 0, a, .3); box(.065, .12, .27, 0, .045, -.23, w); box(.065, .065, .28, 0, .17, .12, b); box(.085, .085, .04, 0, .17, .28); box(.07, .06, .22, 0, .045, .42, w); }
-  else { box(.055, .07, .23, 0, .075, .07); box(.048, .035, .2, 0, .025, .06, b); box(.045, .13, .065, 0, -.025, -.005, a, .28); box(.02, .018, .02, 0, .12, .17, b); }
+  const m2 = new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .45, metalness: .7 });
+  const glassM = new THREE.MeshStandardMaterial({ color: 0x4aa8ff, roughness: .1, metalness: .3, emissive: 0x0a3a66, emissiveIntensity: .8 });
+  const dot = new THREE.MeshBasicMaterial({ color: 0xff3030 });
+  const cyl = (r, h, x, y, z, m = b, rx = Math.PI / 2) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); return o; };
+  const steel = new THREE.MeshStandardMaterial({ color: 0xc4c9cf, roughness: .22, metalness: .95 });
+  if (key === 'knife') { box(.035, .04, .12, 0, 0, 0, w); for (let i = 0; i < 3; i++) box(.038, .042, .008, 0, 0, -.03 + i * .03, m2); box(.08, .02, .025, 0, 0, .07, b); box(.012, .052, .24, 0, .005, .2, steel); box(.004, .02, .2, 0, .02, .2, new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: .1, metalness: 1 })); }
+  else if (key === 'rifle') {
+    box(.065, .1, .42, 0, .075, .12); box(.07, .02, .3, 0, .13, .13, m2);                       // الجسم + سكة علوية
+    cyl(.016, .32, 0, .09, .5, b); cyl(.024, .06, 0, .09, .66, m2);                              // السبطانة + كاتم الوميض
+    box(.075, .085, .24, 0, .06, .38, w); for (let i = 0; i < 4; i++) box(.078, .012, .02, 0, .06, .3 + i * .045, m2);  // الغطاء الخشبي
+    box(.05, .12, .06, 0, -.01, 0, a, .3);                                                        // المقبض
+    box(.045, .2, .085, 0, -.08, .17, b, -.18); box(.047, .03, .09, 0, -.18, .185, m2, -.18);     // الخزنة المنحنية
+    box(.06, .11, .24, 0, .05, -.2, w); box(.062, .02, .06, 0, .0, -.31, m2);                      // الكعب
+    box(.012, .05, .016, 0, .165, .27, b); box(.012, .04, .016, 0, .16, -.02, b);                  // الشعيرة والمنظار الخلفي
+    box(.03, .012, .08, 0, .045, .08, m2);                                                         // حارس الزناد
+    box(.014, .014, .02, .04, .09, .02, brass);                                                    // طارد الظروف
+  }
+  else if (key === 'sniper') {
+    box(.06, .085, .5, 0, .07, .14); cyl(.014, .6, 0, .085, .74, b); cyl(.02, .08, 0, .085, 1.04, m2);
+    box(.05, .12, .06, 0, -.01, 0, a, .3); box(.065, .12, .28, 0, .045, -.24, w); box(.07, .06, .22, 0, .045, .42, w);
+    cyl(.034, .3, 0, .17, .14, a); cyl(.045, .05, 0, .17, .3, b); cyl(.04, .05, 0, .17, -.02, b);  // المنظار
+    cyl(.036, .006, 0, .17, .326, glassM); cyl(.036, .006, 0, .17, -.046, glassM);                   // عدسات
+    box(.022, .05, .03, 0, .12, .05, b); box(.022, .05, .03, 0, .12, .24, b);                        // حوامل
+    for (const s of [-1, 1]) { const lg = box(.012, .16, .012, s * .045, -.03, .64, b); lg.rotation.set(0, 0, s * .35); }   // ركيزة ثنائية
+    box(.03, .1, .05, 0, -.045, .2, b, -.2); box(.02, .012, .05, 0, .06, .06, m2);                   // خزنة + مسمار
+  }
+  else {
+    box(.055, .07, .23, 0, .075, .07); box(.058, .016, .2, 0, .115, .07, m2); for (let i = 0; i < 5; i++) box(.06, .07, .006, 0, .077, -.02 + i * .012, m2);  // الغطاء + تخريم
+    box(.048, .035, .2, 0, .025, .06, b); cyl(.011, .05, 0, .078, .21, m2);
+    box(.045, .13, .065, 0, -.025, -.005, a, .28); box(.047, .012, .067, 0, -.095, .02, m2, .28);
+    box(.02, .018, .02, 0, .12, .17, b); box(.02, .02, .02, 0, .12, -.02, b); box(.006, .006, .006, 0, .13, .17, dot);
+    box(.012, .04, .03, 0, .012, .105, m2); box(.03, .012, .06, 0, .035, .1, m2);
+  }
   return g;
 }
 export function setWeapon(ch, key) {
@@ -297,7 +345,7 @@ function animBase(ch, walkT, amp) {
     let hip = Math.sin(p) * amp * (1 + run * .15), knee = Math.max(0, -Math.cos(p)) * amp * (1.35 + run * .75) + .05 + .1 * move;
     hip -= .05 * move + cr * .85 + air * (i ? .15 : .75); knee += cr * 1.55 + air * (i ? .65 : 1.25);
     u.legs[i].rotation.x = hip; u.knees[i].rotation.x = knee;
-    if (u.feet) u.feet[i].rotation.x = Math.max(-.7, Math.min(.5, -(hip + knee) * .8));
+    if (u.feet) u.feet[i].rotation.x = Math.max(-.75, Math.min(.6, -(hip + knee) * .8 + Math.max(0, Math.sin(p - .8)) * amp * .5 - Math.max(0, Math.cos(p - 2.6)) * amp * .25));   // دحرجة القدم: كعب ثم أصابع
     low = Math.max(low, THIGH * Math.cos(hip) + SHIN * Math.cos(hip + knee));
   }
   // الجسم ينزل ويطلع حسب الرجل المرتكزة (القدم تفضل في الأرض)
@@ -305,8 +353,10 @@ function animBase(ch, walkT, amp) {
   for (const l of u.legs) l.position.y = HIPY - drop;
   if (u.pelvis) u.pelvis.position.y = HIPY - drop;
   u.torso.position.y = TORSOY - drop;
-  u.torso.rotation.x = .04 * move + .17 * run + .3 * cr + (u.zombie ? .22 : 0);
-  u.torso.rotation.y = Math.sin(walkT) * amp * (u.armed ? .07 : .14);
+  const bnc = (1 - air) * (u.zombie ? 0 : amp * (.012 + run * .028) * (.5 + .5 * Math.cos(walkT * 2)));
+  u.torso.position.y += bnc; if (u.pelvis) u.pelvis.position.y += bnc;
+  u.torso.rotation.x = .04 * move + .26 * run + .3 * cr + (u.zombie ? .22 : 0);
+  u.torso.rotation.y = Math.sin(walkT) * amp * (u.armed ? .07 + run * .03 : .14 + run * .08);
   u.torso.rotation.z = u.zombie ? Math.sin(walkT * .5) * .09 : Math.cos(walkT) * amp * .035;
   if (!u.zombie) {   // حركة أحقّ: ميلان الحوض وتمايل الوزن، وتنفّس وهو واقف
     const sway = Math.cos(walkT) * amp;
@@ -325,8 +375,8 @@ function animBase(ch, walkT, amp) {
   if (!u.armed) {
     for (let i = 0; i < 2; i++) {
       const sw = -Math.sin(walkT + i * Math.PI) * amp;
-      u.arms[i].rotation.set(sw * (.75 + run * .35), 0, (i ? .1 : -.1));
-      u.elbows[i].rotation.set(-(.18 + run * 1.1 + Math.max(0, -sw) * .6), 0, 0);
+      u.arms[i].rotation.set(sw * (.75 + run * .5), 0, (i ? .1 : -.1) + run * (i ? .06 : -.06));
+      u.elbows[i].rotation.set(-(.18 + run * 1.25 + Math.max(0, -sw) * .7 + Math.max(0, Math.sin(walkT + i * Math.PI + 1)) * amp * .25), 0, 0);
     }
     return;
   }
