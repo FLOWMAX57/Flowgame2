@@ -39,10 +39,10 @@ export class RelayCore {
     if (m.t === 'join') {
       const tok = String(m.token || Math.random());
       let p = this.players.get(tok);
-      if (p) { clearTimeout(p.timer); if (p.key && p.key !== key) this.conns.delete(p.key); p.key = key; p.name = String(m.name || p.name).slice(0, 12); p.char = m.char === 'flow' ? 'flow' : 'rmox'; }
+      if (p) { clearTimeout(p.timer); if (p.key && p.key !== key) this.conns.delete(p.key); p.key = key; p.name = String(m.name || p.name).slice(0, 12); p.char = (/^[a-z]{2,10}$/.test(m.char) ? m.char : 'rmox'); }
       else {
         if (this.players.size >= this.max) { this.sendFn(key, { t: 'full' }); return; }
-        p = { id: this.next++, name: String(m.name || 'Survivor').slice(0, 12), char: m.char === 'flow' ? 'flow' : 'rmox', key, state: null };
+        p = { id: this.next++, name: String(m.name || 'Survivor').slice(0, 12), char: (/^[a-z]{2,10}$/.test(m.char) ? m.char : 'rmox'), key, state: null };
         this.players.set(tok, p);
         this.broadcast({ t: 'join', p: this.pub(p) }, p.id);
       }
@@ -205,7 +205,7 @@ class RtcTransport {
       const r = this.r = new IslandRTC({ room: c.room, name: c.name, char: c.char, outfit: {}, ice: c.ice || [], voice: !!c.voice, on: {
         peer: (pid, info, ok, why) => {
           const id = +pid;
-          if (ok && !this.known.has(id)) { this.known.add(id); emit({ t: 'join', p: { id, name: info.name, char: info.char === 'flow' ? 'flow' : 'rmox', s: null } }); }
+          if (ok && !this.known.has(id)) { this.known.add(id); emit({ t: 'join', p: { id, name: info.name, char: (/^[a-z]{2,10}$/.test(info.char) ? info.char : 'rmox'), s: null } }); }
           else if (!ok && this.known.has(id) && (why === 'failed' || why === 'closed')) { this.known.delete(id); emit({ t: 'leave', id }); }
         },
         left: pid => { const id = +pid; if (this.known.delete(id)) emit({ t: 'leave', id }); },
