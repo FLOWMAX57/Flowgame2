@@ -55,7 +55,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #hud.driving :is(#bFire,#bAim,#bReload,#bCrouch,#bJump,#bRun,#bSwap,#crosshair,#ammo){display:none}
 #bSwap{right:14px;top:10px;width:76px;height:40px;border-radius:12px;font-size:13px}
 #bExit{left:12px;top:8px;width:38px;height:38px;border-radius:12px;font-size:11px;background:#00000066;border:1px solid #ffffff33}
-#radar{position:absolute;left:12px;top:84px;right:auto;bottom:auto;width:98px;height:98px;border-radius:50%;background:#00000066;border:2px solid #ffffff33;pointer-events:none}
+#radar{position:absolute;left:12px;top:84px;right:auto;bottom:auto;width:98px;height:98px;border-radius:50%;background:#00000066;border:2px solid #ffffff55;pointer-events:auto;box-shadow:0 0 10px #0008}
 #bTime{left:96px;top:8px;width:78px;height:38px;border-radius:12px;font-size:11px;background:#00000066;border:1px solid #ffffff33}
 #exitConfirm{position:absolute;inset:0;background:#000000cc;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;pointer-events:auto}
 #exitConfirm button{font-size:15px;padding:10px 26px}
@@ -322,6 +322,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <input id="addr" placeholder="192.168.x.x:8080">
     <button class="pbtn alt sm" id="join">انضمام</button>
     <button class="pbtn alt sm" id="scan">بحث عن غرف قريبة</button>
+    <button class="pbtn sm" id="pubMap" style="margin-top:8px">🌍 الخريطة العامة (أونلاين)</button>
     <div id="rooms"></div>
     <div style="margin-top:14px;border-top:1px solid #ffffff14;padding-top:10px">
       <label>🌐 أونلاين (عبر الإنترنت — بدون حاجة لنفس الشبكة)</label>
@@ -442,13 +443,20 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <h3>SETTINGS · الإعدادات<button class="pclose">✕</button></h3>
     <label>جودة الرسوم (تُطبّق عند الدخول للعبة)</label>
     <div class="seg" id="sQ"><button data-v="0">منخفضة</button><button data-v="1">متوسطة</button><button data-v="2">عالية</button></div>
+    <label>الإطارات المستهدفة (FPS) — الدقة بتتعدّل تلقائياً عشان توصلها</label>
+    <div class="seg" id="sFps"><button data-v="30">30</button><button data-v="60">60</button><button data-v="90">90</button></div>
     <label>وقت اللعبة</label>
     <div class="seg" id="sTime"><button data-v="auto">🔄 تلقائي</button><button data-v="day">☀️ نهار</button><button data-v="night">🌙 ليل</button></div>
     <label>صوت الموسيقى</label><input type="range" id="sMus" min="0" max="100">
     <label>صوت المؤثرات (داخل اللعبة)</label><input type="range" id="sSfx" min="0" max="100">
     <label>حساسية الكاميرا</label><input type="range" id="sSens" min="40" max="200">
-    <div class="sub" style="margin-top:12px"><span id="ver"></span></div>
-    <button class="pbtn alt sm" id="upd">تحديث اللعبة</button>
+    <div class="sub" style="margin-top:14px;padding:10px;border:1px solid #ffffff2a;border-radius:12px;background:#ffffff0d">
+      <b style="font-size:15px">⬇️ تنزيل ملفات اللعبة</b>
+      <div style="opacity:.75;font-size:12px;margin:4px 0 8px">تحديثات خفيفة: بتنزل ملفات اللعبة الجديدة بدون تثبيت APK جديد</div>
+      <span id="ver"></span>
+      <button class="pbtn alt sm" id="upd" style="margin-top:6px">⬇️ تنزيل التحديث</button>
+      <button class="pbtn alt sm" id="updCheck" style="margin-top:6px">🔍 فحص وجود تحديث جديد</button>
+    </div>
     <button class="pbtn alt sm" id="guideBtn" style="margin-top:6px">دليل اللعبة</button>
   </div>
   <div class="panel glass" id="pg-guide">
@@ -542,7 +550,7 @@ import * as Shop from './shop.js';
 const $ = id => document.getElementById(id);
 let selected = localStorage.getItem('ls_char'); if(!CHARS[selected]) selected='rmox';
 /* ---- إعدادات + بيانات اللاعب ---- */
-const SET=(()=>{ const d={q:1,time:'auto',music:.5,sfx:1,sens:1,mute:0}; try{ return Object.assign(d,JSON.parse(localStorage.ls_set||'{}')); }catch{ return d; } })();
+const SET=(()=>{ const d={q:1,fps:60,time:'auto',music:.5,sfx:1,sens:1,mute:0}; try{ return Object.assign(d,JSON.parse(localStorage.ls_set||'{}')); }catch{ return d; } })();
 const saveSet=()=>{ try{ localStorage.ls_set=JSON.stringify(SET); }catch{} };
 const readSave=()=>{ try{ return JSON.parse(localStorage.ls_save||'null')||{}; }catch{ return {}; } };
 const getCoins=()=>+localStorage.ls_coins||0;
@@ -818,6 +826,21 @@ $('host').onclick=async()=>{
   }
 };
 let stopScan=null;
+// الخريطة العامة أونلاين: غرف map-1..10 (6 لاعبين لكل غرفة)، تدخل أقرب غرفة للامتلاء
+$('pubMap').onclick=async()=>{
+  const info=$('roomInfo'), btn=$('pubMap'); btn.disabled=true; info.textContent='🌐 نتأكد من الإنترنت…';
+  try{
+    if(!await hasNet()){ info.textContent='🌐 محتاج إنترنت للخريطة العامة'; return; }
+    await Cloud.myId();
+    info.textContent='نبحث عن غرفة…'; let rooms=null; try{ rooms=await Social.publicRooms('map-'); }catch{}
+    const pick=rooms?rooms.filter(r=>r.n<Social.PUB_MAX).sort((a,b)=>b.n-a.n)[0]:{room:'map-1',n:0};
+    if(!pick){ info.textContent='كل الغرف مليانة، جرب بعد شوية'; return; }
+    closeRoom();
+    net={mode:'online-rtc',room:pick.room,name:getName(),char:selected,ice:Media.config.ice||[],voice:false,label:'الخريطة العامة • غرفة '+pick.room.slice(4)};
+    enterGame();
+  }catch(e){ info.textContent=e&&e.message==='DENIED'?'قاعدة البيانات رافضة — انشر قواعد Firestore':'تعذّر الدخول — جرب تاني'; }
+  finally{ btn.disabled=false; }
+};
 $('scan').onclick=async()=>{
   const box=$('rooms');
   wifiHint();
@@ -861,7 +884,7 @@ $('joinOnline').onclick=async()=>{
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const UPDATE_FILES=['index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','rtc.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js'];
+const UPDATE_FILES=['update.json','index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','rtc.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js'];
 // GitHub Pages/raw ما بيرجعوا ترويسة CORS، فما نقدر نقرأ محتواهم من جوا تطبيق مثبّت.
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
@@ -879,31 +902,72 @@ async function ghFile(f){
   try{ const j=await (await fetch('./version.json?'+Date.now(),{cache:'no-store'})).json(); $('ver').textContent='الإصدار '+j.v+(j.bundled?' (مدمجة)':''); }
   catch{ $('ver').textContent='الإصدار: غير معروف'; }
 })();
-$('upd').onclick=async()=>{
-  if(!navigator.onLine){ $('ver').textContent='وصّل بالإنترنت أولاً للتحديث.'; return; }
-  if(!('caches' in window)){ $('ver').textContent='التحديث غير مدعوم في هذا العارض.'; return; }
-  $('ver').textContent='جاري تنزيل التحديث…';
+// يحدّث الملفات من GitHub؛ ملفات lib ما بتكون في المستودع فغيابها عادي. update.json بيتخزن أخيراً ولو نجحت كل الملفات بس.
+async function runUpdate(say,prog){
+  if(!navigator.onLine){ say('وصّل بالإنترنت أولاً للتحديث.'); return false; }
+  if(!('caches' in window)){ say('التحديث غير مدعوم في هذا العارض.'); return false; }
+  say('جاري تنزيل التحديث…');
   try{ await navigator.serviceWorker.register('./sw.js').catch(()=>{}); }catch{}
   try{
-    const c=await caches.open('ls-cache-v3');
-    let ok=0, failed=[];
-    for(const f of UPDATE_FILES){
+    const c=await caches.open('ls-cache-v3'), files=UPDATE_FILES.filter(f=>f!=='update.json');
+    let ok=0, failed=[], i=0, meta=null;
+    for(const f of files){
       try{ const bytes=await ghFile(f); await c.put('./'+f,new Response(bytes,{headers:{'Content-Type':CTYPE(f)}})); ok++; }
-      catch{ failed.push(f); }
+      catch{ if(!f.startsWith('lib/'))failed.push(f); }
+      prog&&prog(++i/(files.length+1));
     }
     if(!ok) throw new Error('fail');
-    const v='محدَّثة_'+new Date().toISOString().slice(0,16).replace('T','_');
+    if(failed.length){ say('فشل تنزيل '+failed.length+' ملف — جرّب تاني لما النت يكون أقوى.'); return false; }
+    try{ meta=await ghFile('update.json'); await c.put('./update.json',new Response(meta,{headers:{'Content-Type':'application/json'}})); }catch{}
+    let v='محدَّثة_'+new Date().toISOString().slice(0,16).replace('T','_');
+    try{ const j=JSON.parse(new TextDecoder().decode(meta)); v='تحديث '+j.v; }catch{}
     await c.put('./version.json',new Response(JSON.stringify({v,bundled:false}),{headers:{'Content-Type':'application/json'}}));
-    logEvent('⬇️ تحديث اللعبة: '+ok+'/'+UPDATE_FILES.length+' ملف');
-    $('ver').textContent=failed.length?('تم تحديث '+ok+'/'+UPDATE_FILES.length+' ملف (بعضها فشل) — يعاد التشغيل…'):'تم التحديث بالكامل — يعاد التشغيل…';
+    prog&&prog(1); logEvent('⬇️ تحديث اللعبة: '+ok+' ملف');
+    return true;
   }catch(e){
-    $('ver').textContent=Net.isNative()
-      ?'تعذّر التحديث هنا — جرّب لما يكون نتك أقوى، أو اطلب مني أجهّز لك APK جديد.'
-      :'تعذّر التحديث. تأكد من الإنترنت وحاول مرة أخرى.';
-    return;
+    say(Net.isNative()?'تعذّر التحديث هنا — جرّب لما يكون نتك أقوى، أو اطلب مني APK جديد.':'تعذّر التحديث. تأكد من الإنترنت وحاول مرة أخرى.');
+    return false;
   }
-  setTimeout(()=>location.href=location.pathname+'?u='+Date.now(),700);
-};
+}
+const reloadNew=()=>setTimeout(()=>location.href=location.pathname+'?u='+Date.now(),700);
+$('upd').onclick=async()=>{ if(await runUpdate(t=>$('ver').textContent=t)){ $('ver').textContent='تم التحديث بالكامل — يعاد التشغيل…'; reloadNew(); } };
+
+/* ---- فحص التحديث الجديد: لو في إصدار أحدث، تسجيل خروج + صفحة التحديث بالصور ---- */
+let updShown=false;
+async function checkUpdate(manual){
+  if(updShown)return false;
+  const say=t=>{ if(manual)$('ver').textContent=t; };
+  if(!navigator.onLine){ say('وصّل بالإنترنت أولاً.'); return false; }
+  let loc=null, rem=null;
+  try{ loc=await (await fetch('./update.json?'+Date.now(),{cache:'no-store'})).json(); }catch{}
+  try{ rem=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); }catch{ say('ما قدرنا نفحص التحديث — جرب تاني.'); return false; }
+  if(!rem||!(rem.v>((loc&&loc.v)||0))){ say('أنت على آخر إصدار ✔'); return false; }
+  showUpdatePage(rem); return true;
+}
+async function showUpdatePage(rem){
+  updShown=true;
+  try{ Cloud.signOut(); accUI(); }catch{}                       // الإصدار القديم يسجّل خروجه
+  if(isl){ try{ await closeIsland(); }catch{} }
+  const pg=$('updPage'); pg.style.display='block';
+  $('upTitle').textContent=rem.title||'تحديث جديد';
+  $('upMeta').textContent='الإصدار '+rem.v+(rem.date?' • '+rem.date:'');
+  const ul=$('upNotes'); ul.innerHTML=''; for(const n of (rem.notes||[])){ const li=document.createElement('li'); li.textContent=n; ul.appendChild(li); }
+  const box=$('upImgs'); box.innerHTML='';
+  for(const f of (rem.images||[])){                              // الصور بتتنزل من GitHub API (CORS شغال)
+    const im=document.createElement('img'); im.style.cssText='height:190px;border-radius:12px;scroll-snap-align:center;flex:0 0 auto;background:#ffffff14;min-width:260px'; box.appendChild(im);
+    ghFile(f).then(b=>{ im.src=URL.createObjectURL(new Blob([b],{type:'image/jpeg'})); }).catch(()=>im.remove());
+  }
+  const go=$('upGo'), msg=t=>$('upMsg').textContent=t;
+  go.onclick=async()=>{
+    go.disabled=true; $('upBarW').style.display='block'; $('upSkip').style.display='none';
+    const ok=await runUpdate(msg,k=>$('upBar').style.width=Math.round(k*100)+'%');
+    if(ok){ msg('✔ تم التنزيل — يعاد التشغيل…'); reloadNew(); }
+    else { go.disabled=false; go.textContent='🔁 حاول تاني'; $('upSkip').style.display='block'; }
+  };
+  $('upSkip').onclick=()=>{ pg.style.display='none'; updShown=false; };
+}
+$('updCheck').onclick=()=>{ $('ver').textContent='جاري الفحص…'; checkUpdate(true); };
+setTimeout(()=>checkUpdate(false),2500); setInterval(()=>{ if(!isl&&!started)checkUpdate(false); },30*60*1000);
 
 let started=false;
 let _three=null;
@@ -1288,8 +1352,10 @@ function applySetUI(){
   document.querySelectorAll('#sTime button').forEach(b=>b.classList.toggle('on',b.dataset.v===SET.time));
   $('bTime').textContent=TIMES[SET.time];
   document.querySelectorAll('#sQ button').forEach(b=>b.classList.toggle('on',+b.dataset.v===SET.q));
+  document.querySelectorAll('#sFps button').forEach(b=>b.classList.toggle('on',+b.dataset.v===(SET.fps||60)));
   $('sMus').value=SET.music*100; $('sSfx').value=SET.sfx*100; $('sSens').value=SET.sens*100;
 }
+document.querySelectorAll('#sFps button').forEach(b=>b.onclick=()=>{ SET.fps=+b.dataset.v; saveSet(); applySetUI(); });
 document.querySelectorAll('#sQ button').forEach(b=>b.onclick=()=>{ SET.q=+b.dataset.v; saveSet(); applySetUI(); });
 document.querySelectorAll('#sTime button').forEach(b=>b.onclick=()=>setTimeMode(b.dataset.v));
 $('sMus').oninput=e=>{ SET.music=e.target.value/100; saveSet(); Music.setVol(SET.music); Media.Songs.vol=SET.music; Media.Songs.apply(); };
@@ -1371,10 +1437,11 @@ document.addEventListener('visibilitychange',()=>setTimeout(cloudSync,300));
 
 /* ============ اللعبة ============ */
 function runGame(THREE){
-  const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,[1,1.25,1.5][SET.q]||1.25));
+  const renderer=new THREE.WebGLRenderer({antialias:SET.q>1,powerPreference:'high-performance'});
+  const PR_MAX=Math.min(devicePixelRatio,[1,1.25,1.5][SET.q]||1.25); let prNow=PR_MAX;
+  renderer.setPixelRatio(PR_MAX);
   renderer.setSize(innerWidth,innerHeight);
-  renderer.shadowMap.enabled=SET.q>0; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled=SET.q>0; renderer.shadowMap.type=SET.q>1?THREE.PCFSoftShadowMap:THREE.PCFShadowMap; renderer.shadowMap.autoUpdate=false; renderer.shadowMap.needsUpdate=true; let shF=0;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.0;
   document.body.prepend(renderer.domElement);
@@ -1837,6 +1904,23 @@ function runGame(THREE){
     const bf=cs(new THREE.Mesh(new THREE.BoxGeometry(c.W+.04,.16,.22),plastic)); bf.position.set(0,.52,c.hl-.02); g.add(bf);
     const br=bf.clone(); br.position.z=c.tl+.02; g.add(br);
     const grill=new THREE.Mesh(new THREE.BoxGeometry(c.W*.5,.2,.05),plastic); grill.position.set(0,c.body[2][1]-.12,c.hl+.04); g.add(grill);
+    {   // تفاصيل: مرايا، أبواب، مقابض، لوحات، شريط جانبي، عادم، حماية أمامية
+      const zc=(z0+z1)/2, zf=c.cab[3][0], yb=c.body[2][1];
+      const seam=new THREE.MeshStandardMaterial({color:0x0b0b0b,roughness:.9}), pl=new THREE.MeshStandardMaterial({color:0xf2f2ea,roughness:.5});
+      for(const s of[-1,1]){
+        const mr=cs(new THREE.Mesh(new THREE.BoxGeometry(.1,.12,.2),pm)); mr.position.set(s*(c.W/2+.1),top-.42,zf-.25); g.add(mr);
+        const ms=new THREE.Mesh(new THREE.BoxGeometry(.12,.05,.03),chrome); ms.position.set(s*(c.W/2+.03),top-.48,zf-.25); g.add(ms);
+        for(const dz of[zc-.35,zc+.5]){ const sm=new THREE.Mesh(new THREE.BoxGeometry(.012,.5,.012),seam); sm.position.set(s*(c.W/2+.003),c.body[0][1]+.55,dz); g.add(sm); }
+        for(const dz of[zc-.12,zc+.7]){ const hd=new THREE.Mesh(new THREE.BoxGeometry(.03,.03,.16),chrome); hd.position.set(s*(c.W/2+.012),c.body[0][1]+.7,dz); g.add(hd); }
+        const st=new THREE.Mesh(new THREE.BoxGeometry(.012,.05,(z1-z0)+1.4),new THREE.MeshStandardMaterial({color:0xe8e4d8,roughness:.5})); st.position.set(s*(c.W/2+.004),c.body[0][1]+.4,zc); g.add(st);
+      }
+      const fp=new THREE.Mesh(new THREE.BoxGeometry(.5,.12,.02),pl); fp.position.set(0,.6,c.hl+.1); g.add(fp);
+      const rp=fp.clone(); rp.position.z=c.tl-.1; g.add(rp);
+      const ex=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.3,10),chrome); ex.rotation.x=Math.PI/2; ex.position.set(c.W/2-.4,.36,c.tl-.18); g.add(ex);
+      if(type!=='sedan'){ const bb=cs(new THREE.Mesh(new THREE.BoxGeometry(c.W-.3,.08,.08),chrome)); bb.position.set(0,.85,c.hl+.14); g.add(bb); for(const s of[-1,1]){ const bp=new THREE.Mesh(new THREE.BoxGeometry(.06,.4,.06),chrome); bp.position.set(s*(c.W/2-.3),.68,c.hl+.1); g.add(bp); } }
+      if(type==='suv'){ for(const dz of[-.9,0,.9]){ const rk=new THREE.Mesh(new THREE.BoxGeometry(c.W-.3,.04,.05),rubber); rk.position.set(0,top+.12,zc+dz*.6); g.add(rk); } for(const s of[-1,1]){ const rr=new THREE.Mesh(new THREE.BoxGeometry(.04,.05,(z1-z0)+.2),rubber); rr.position.set(s*(c.W/2-.18),top+.1,zc); g.add(rr); } }
+      const wp=new THREE.Mesh(new THREE.BoxGeometry(c.W*.62,.02,.02),rubber); wp.position.set(0,c.cab[3][1]+.06,zf+.02); wp.rotation.x=.55; g.add(wp);
+    }
     if(c.bed){
       for(const s of[-1,1]){const side=cs(new THREE.Mesh(new THREE.BoxGeometry(.08,.42,2.35),pm)); side.position.set(s*(c.W/2-.06),1.4,-1.35); g.add(side);}
       const tg=cs(new THREE.Mesh(new THREE.BoxGeometry(c.W,.42,.08),pm)); tg.position.set(0,1.4,-2.5); g.add(tg);
@@ -1917,12 +2001,13 @@ function runGame(THREE){
     const sg=new THREE.Mesh(new THREE.BoxGeometry(5,.9,.1),new THREE.MeshStandardMaterial({color:0x2a1c12,roughness:.9})); sg.position.set(SOUQ.x,3.6,SOUQ.z-12.5); scene.add(sg);
     for(const dx of [-2.2,2.2]){ const pl=cs(new THREE.Mesh(new THREE.BoxGeometry(.18,3.6,.18),wood)); pl.position.set(SOUQ.x+dx,1.8,SOUQ.z-12.5); scene.add(pl); }
   }
+  let mapTrees=[];
   const housesCenters=houses.map(c=>({x:(c.x1+c.x2)/2,z:(c.z1+c.z2)/2}));
 
   /* ---------- أشجار وصخور (Instancing) ---------- */
   progress(80,'زراعة الغابة…');
   {
-    const N=420, pts=[];
+    const N=420, pts=[]; mapTrees=pts;
     while(pts.length<N){
       const x=(rnd()-.5)*680, z=(rnd()-.5)*680;
       if(Math.abs(x)<9||Math.abs(z)<9||Math.hypot(x,z)<16) continue;
@@ -1974,7 +2059,7 @@ function runGame(THREE){
   }
   function removeRemote(id){const r=remotes.get(id); if(r){scene.remove(r.ch);remotes.delete(id);}}
   function handleMsg(m){
-    if(m.t==='welcome'){ if(myId===null&&m.id>1&&Math.hypot(player.position.x,player.position.z-8)<.5){ const n=m.id-1; player.position.x=(n%2?1:-1)*Math.ceil(n/2)*1.8; }   // ما نظهر فوق بعض
+    if(m.t==='welcome'){ if(!m.rtc&&myId===null&&m.id>1&&Math.hypot(player.position.x,player.position.z-8)<.5){ const n=m.id-1; player.position.x=(n%2?1:-1)*Math.ceil(n/2)*1.8; }   // ما نظهر فوق بعض
       myId=m.id; netState='online'; [...remotes.keys()].forEach(removeRemote); m.players.forEach(addRemote); }
     else if(m.t==='join'){ addRemote(m.p); logEvent('👋 '+(m.p.name||'لاعب')+' انضم للغرفة'); }
     else if(m.t==='leave'){ removeRemote(m.id); logEvent('🚪 لاعب غادر الغرفة'); }
@@ -1992,7 +2077,9 @@ function runGame(THREE){
     const t=Net.makeTransport(net); tr=t;
     t.onopen=()=>{ retry=0; t.send({t:'join',token,name:net.name,char:selected}); };
     t.onmessage=handleMsg;
-    t.onclose=()=>{ if(tr!==t||netState==='full')return; netState='reconnecting'; retry++; setTimeout(netConnect,Math.min(5000,800*retry)); };
+    t.onclose=()=>{ if(tr!==t||netState==='full')return; retry++;
+      if(net.mode==='online-rtc'&&retry>=3){ net=null; netState='solo'; remotes.forEach((_,id)=>removeRemote(id)); try{t.close();}catch{} notice('🌐 الأونلاين ما اشتغل — كملت لعب فردي'); return; }
+      netState='reconnecting'; setTimeout(netConnect,Math.min(5000,800*retry)); };
     t.start();
   }
   netConnect();
@@ -2503,8 +2590,11 @@ function runGame(THREE){
         else { const k=Math.min(1,dt*8); m.position.x+=(e.tx-m.position.x)*k; m.position.z+=(e.tz-m.position.z)*k;
           let d=e.tr-m.rotation.y; d=Math.atan2(Math.sin(d),Math.cos(d)); m.rotation.y+=d*k; e.x=m.position.x; e.z=m.position.z; }
         if(e.hitT>0){ e.hitT=Math.max(0,e.hitT-dt*3.2); m.position.x+=(e.hitX||0)*e.hitT; m.position.z+=(e.hitZ||0)*e.hitT; }
-        e.t+=dt*(e.mv>0?e.mv*2.2:0); animate(m,e.t,e.mv>0?.8:.05);
         const dd=Math.hypot(m.position.x-player.position.x,m.position.z-player.position.z);
+        // مستوى التفاصيل: بعيد = ما يتحرك، أبعد = مخفي، وكمان بدون ظل (يوفر رسم كتير)
+        const vis=dd<120; if(m.visible!==vis)m.visible=vis;
+        const sh=dd<40; if(e.sh!==sh){ e.sh=sh; m.traverse(o=>{ if(o.isMesh)o.castShadow=sh; }); }
+        if(vis&&(dd<60||(e.lodF=(e.lodF||0)+1)%3===0)){ e.t+=dt*(dd<60?1:3)*(e.mv>0?e.mv*2.2:0); animate(m,e.t,e.mv>0?.8:.05); }
         if(dd<16&&Math.random()<dt*.12)sfx('groan',(1-dd/16)*.6);
       });
       remotes.forEach(r=>{
@@ -2640,18 +2730,16 @@ function runGame(THREE){
   function fmLabel(ctx,p,txt,size){ ctx.fillStyle='#fff'; ctx.font=size+'px sans-serif'; ctx.textAlign='center'; ctx.fillText(txt,p.x,p.y-10); }
   function drawFullMap(){
     if(!fmCx)return; const ctx=fmCx, W=fmCv.width,H=fmCv.height, fs=Math.max(10,W*.026);
-    ctx.clearRect(0,0,W,H); ctx.fillStyle='#17202b'; ctx.fillRect(0,0,W,H);
-    ctx.strokeStyle='#30384a'; ctx.lineWidth=Math.max(2,W*.012);
-    let a=worldToFm(-MAP_R,0), b=worldToFm(MAP_R,0); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
-    a=worldToFm(0,-MAP_R); b=worldToFm(0,MAP_R); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
-    a=worldToFm(5,180); b=worldToFm(237,180); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
-    ctx.fillStyle='#8d94a6'; housesCenters.forEach(h=>{ const p=worldToFm(h.x,h.z); ctx.fillRect(p.x-3,p.y-3,6,6); });
+    ctx.drawImage(ensureMap(),0,0,W,H);   // خريطة واقعية: أرض وأشجار وطرق وبيوت
+    ctx.fillStyle='rgba(61,220,132,.12)'; { const q=worldToFm(SOUQ.x,SOUQ.z); ctx.beginPath(); ctx.arc(q.x,q.y,SOUQ.R*W/(MAP_R*2),0,7); ctx.fill(); }
     let p=worldToFm(SOUQ.x,SOUQ.z); ctx.fillStyle='#e8b23d'; ctx.beginPath(); ctx.arc(p.x,p.y,6,0,7); ctx.fill(); fmLabel(ctx,p,'🛒 السوق',fs);
     p=worldToFm(225,195); ctx.fillStyle='#6b7280'; ctx.fillRect(p.x-9,p.y-7,18,14); fmLabel(ctx,p,'🏭 صناعية',fs);
     p=worldToFm(14,-150); ctx.fillStyle='#b3121a'; ctx.beginPath(); ctx.arc(p.x,p.y,5,0,7); ctx.fill(); fmLabel(ctx,p,'🪖 تفتيش',fs);
     if(G.beacon&&G.beacon.visible){ p=worldToFm(G.beacon.position.x,G.beacon.position.z); ctx.fillStyle='#ffb020'; ctx.beginPath(); ctx.moveTo(p.x,p.y-8); ctx.lineTo(p.x+7,p.y+6); ctx.lineTo(p.x-7,p.y+6); ctx.closePath(); ctx.fill(); }
     if(waypoint){ p=worldToFm(waypoint.x,waypoint.z); ctx.fillStyle='#3ddc84'; ctx.beginPath(); ctx.arc(p.x,p.y,7,0,7); ctx.fill(); ctx.strokeStyle='#0d3f23'; ctx.lineWidth=2; ctx.stroke(); }
     if(fmPin){ p=worldToFm(fmPin.x,fmPin.z); ctx.fillStyle='#3da8ff'; ctx.beginPath(); ctx.arc(p.x,p.y,8,0,7); ctx.fill(); }
+    ctx.fillStyle='#ff3b3b'; G.enemies.forEach(e=>{ const q=worldToFm(e.x,e.z); ctx.beginPath(); ctx.arc(q.x,q.y,Math.max(3,W*.007),0,7); ctx.fill(); });
+    remotes.forEach(rm=>{ if(rm.down)return; const q=worldToFm(rm.ch.position.x,rm.ch.position.z); ctx.fillStyle='#3da8ff'; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(q.x,q.y,Math.max(5,W*.01),0,7); ctx.fill(); ctx.stroke(); if(rm.name)fmLabel(ctx,q,rm.name,fs*.9); });
     const pp=worldToFm(player.position.x,player.position.z);
     ctx.save(); ctx.translate(pp.x,pp.y); ctx.rotate(camYaw);
     ctx.fillStyle='#3ddc84'; ctx.beginPath(); ctx.moveTo(0,-9); ctx.lineTo(7,7); ctx.lineTo(-7,7); ctx.closePath(); ctx.fill();
@@ -2676,15 +2764,40 @@ function runGame(THREE){
   $('fmClearWp').onclick=()=>{ waypoint=null; updFmButtons(); };
 
   const radarCv=document.getElementById('radar'), radarCx=radarCv&&radarCv.getContext?radarCv.getContext('2d'):null, RR=95, RPX=58;
+  /* ---------- الخريطة: صورة واقعية للعالم تتولّد مرة واحدة، تُستخدم في الرادار الصغير والخريطة الكاملة ---------- */
+  const MAPR=340, MAPS=900/(MAPR*2);
+  const PLACES=[['القاعدة',-28,-15,'#3ddc84'],['السوق الشعبي',SOUQ.x,SOUQ.z,'#ffcf6a'],['المنطقة الصناعية',225,188,'#c9c9c9'],['نقطة التفتيش',14,-150,'#ff8a6a'],['الطريق السريع',0,-250,'#ffffff']];
+  let worldMapCv=null;
+  function ensureMap(){
+    if(worldMapCv)return worldMapCv;
+    const c=document.createElement('canvas'); c.width=c.height=900; const g=c.getContext('2d'), S=MAPS, X=x=>(x+MAPR)*S, Z=z=>(z+MAPR)*S;
+    let sd=77; const r=()=>{ sd=(sd*16807)%2147483647; return sd/2147483647; };
+    g.fillStyle='#6f8a4a'; g.fillRect(0,0,900,900);
+    for(let i=0;i<260;i++){ g.fillStyle=`rgba(${70+r()*50|0},${95+r()*60|0},${40+r()*30|0},.25)`; g.beginPath(); g.ellipse(r()*900,r()*900,20+r()*60,14+r()*40,r()*3,0,7); g.fill(); }
+    for(let i=0;i<90;i++){ g.fillStyle=`rgba(${150+r()*40|0},${130+r()*30|0},${80+r()*30|0},.16)`; g.beginPath(); g.ellipse(r()*900,r()*900,10+r()*40,8+r()*25,r()*3,0,7); g.fill(); }   // بقع رملية
+    for(const [x,z] of mapTrees){ g.fillStyle='rgba(30,70,30,.8)'; g.beginPath(); g.arc(X(x),Z(z),2.6,0,7); g.fill(); }
+    const road=(x1,z1,x2,z2,w)=>{ g.lineCap='butt'; g.strokeStyle='#2b2d31'; g.lineWidth=w*S+3; g.beginPath(); g.moveTo(X(x1),Z(z1)); g.lineTo(X(x2),Z(z2)); g.stroke();
+      g.strokeStyle='#4a4d54'; g.lineWidth=w*S; g.stroke(); g.setLineDash([8,10]); g.strokeStyle='#d8d27a'; g.lineWidth=1.2; g.stroke(); g.setLineDash([]); };
+    road(0,-MAPR,0,MAPR,10); road(-MAPR,0,MAPR,0,10); road(5,180,262,180,8);
+    // المنطقة الصناعية (ساحة مسوّرة) ونقطة التفتيش
+    g.fillStyle='#8c8c84'; g.fillRect(X(186),Z(150),(270-186)*S,(216-150)*S); g.strokeStyle='#555'; g.lineWidth=2; g.strokeRect(X(186),Z(150),(270-186)*S,(216-150)*S);
+    g.fillStyle='#74736d'; g.fillRect(X(2),Z(-160),24*S,20*S);
+    // السوق: ساحة وسجادة ورواكيب
+    g.fillStyle='#b29b6a'; g.beginPath(); g.arc(X(SOUQ.x),Z(SOUQ.z),SOUQ.R*S*.8,0,7); g.fill(); g.fillStyle='#8a2a2a'; g.fillRect(X(SOUQ.x-5),Z(SOUQ.z-3),10*S,6*S);
+    for(const v of vendors){ g.fillStyle=['#b8322c','#2f8a4a','#2c5fb8'][vendors.indexOf(v)%3]; g.fillRect(X(v.x)-5,Z(v.z)-4,10,8); }
+    // البيوت والمستودعات: ظل + سقف
+    for(const h of houses){ const w=(h.x2-h.x1)*S, d=(h.z2-h.z1)*S; g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(X(h.x1)+2,Z(h.z1)+2,w,d); g.fillStyle='#b8aa94'; g.fillRect(X(h.x1),Z(h.z1),w,d); g.fillStyle='#7a4a3a'; g.fillRect(X(h.x1)+2,Z(h.z1)+2,w-4,d-4); }
+    g.strokeStyle='rgba(255,255,255,.07)'; g.lineWidth=1; for(let i=-300;i<=300;i+=100){ g.beginPath(); g.moveTo(X(i),0); g.lineTo(X(i),900); g.moveTo(0,Z(i)); g.lineTo(900,Z(i)); g.stroke(); }
+    worldMapCv=c; return c;
+  }
   function drawRadar(){
     if(!radarCx)return; const ctx=radarCx, px=player.position.x, pz=player.position.z, k=RPX/RR;
     ctx.clearRect(0,0,120,120);
-    ctx.fillStyle='#ffffff8c';
-    for(const h of housesCenters){ const dx=h.x-px, dz=h.z-pz; if(Math.hypot(dx,dz)>RR)continue; ctx.fillRect(60+dx*k-2,60+dz*k-2,4,4); }
+    ctx.drawImage(ensureMap(),(px+MAPR-RR)*MAPS,(pz+MAPR-RR)*MAPS,RR*2*MAPS,RR*2*MAPS,2,2,116,116);   // قصّ الخريطة حوالين اللاعب
     ctx.fillStyle='#ff3b3b';
     G.enemies.forEach(e=>{ const dx=e.x-px, dz=e.z-pz; if(Math.hypot(dx,dz)>RR)return; ctx.beginPath(); ctx.arc(60+dx*k,60+dz*k,3,0,7); ctx.fill(); });
     ctx.fillStyle='#3da8ff';
-    remotes.forEach(r=>{ if(r.down)return; const dx=r.ch.position.x-px, dz=r.ch.position.z-pz; if(Math.hypot(dx,dz)>RR)return; ctx.beginPath(); ctx.arc(60+dx*k,60+dz*k,3,0,7); ctx.fill(); });
+    remotes.forEach(r=>{ if(r.down)return; const dx=r.ch.position.x-px, dz=r.ch.position.z-pz; if(Math.hypot(dx,dz)>RR)return; ctx.beginPath(); ctx.arc(60+dx*k,60+dz*k,3.5,0,7); ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1; ctx.stroke(); });
     if(G.beacon&&G.beacon.visible){
       const dx=G.beacon.position.x-px, dz=G.beacon.position.z-pz, d=Math.max(Math.hypot(dx,dz),1), c=Math.min(1,RR/d);
       ctx.fillStyle='#ffb020'; ctx.beginPath(); ctx.arc(60+dx*c*k,60+dz*c*k,4,0,7); ctx.fill();
@@ -2698,11 +2811,12 @@ function runGame(THREE){
       }
     } else $('wpInfo').classList.add('hidden');
     ctx.save(); ctx.translate(60,60); ctx.rotate(camYaw);
-    ctx.fillStyle='#3ddc84'; ctx.beginPath(); ctx.moveTo(0,-7); ctx.lineTo(5,6); ctx.lineTo(-5,6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#3ddc84'; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(0,-7); ctx.lineTo(5,6); ctx.lineTo(0,3); ctx.lineTo(-5,6); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
   function loop(now){
     requestAnimationFrame(loop);
+    if(SET.fps===30&&now-last<29)return;   // سقف 30 إطار لتوفير البطارية
     const dt=Math.min(.05,(now-last)/1000); last=now;
     // ---- الحركة (نسبة لاتجاه الكاميرا) ----
     let ix=joy.x, iy=joy.y;
@@ -2787,11 +2901,16 @@ function runGame(THREE){
     torch.position.set(player.position.x,player.position.y+1.6,player.position.z);
     torch.target.position.set(player.position.x+Math.sin(player.rotation.y)*10,.5,player.position.z+Math.cos(player.rotation.y)*10);
 
+    if(++shF>=(fps>=75?3:2)){ shF=0; renderer.shadowMap.needsUpdate=true; }   // الظل ما يتحدث كل إطار
     renderer.render(scene,camera);
     drawRadar();
     fpsAcc+=dt;fpsN++; if(fpsAcc>.5){
       fps=Math.round(fpsN/fpsAcc); fpsAcc=0;fpsN=0;
-      const st={solo:'',connecting:' | جاري الاتصال…',online:' | أونلاين محلي ✓',reconnecting:' | إعادة الاتصال…',error:' | خطأ اتصال',full:' | الغرفة ممتلئة'}[netState];
+      // دقة متكيّفة: لو الإطارات تحت الهدف، نقلل الدقة تدريجياً. ولو فوقه نرجعها.
+      { const tg=SET.fps||60; let r=prNow;
+        if(fps<tg*.88)r=Math.max(.5,prNow-.12); else if(fps>=tg*.97&&prNow<PR_MAX)r=Math.min(PR_MAX,prNow+.06);
+        if(Math.abs(r-prNow)>.01){ prNow=r; renderer.setPixelRatio(r); renderer.setSize(innerWidth,innerHeight); } }
+      const st={solo:'',connecting:' | جاري الاتصال…',online:(net&&net.mode==='online-rtc'?' | أونلاين 🌍':' | أونلاين محلي ✓'),reconnecting:' | إعادة الاتصال…',error:' | خطأ اتصال',full:' | الغرفة ممتلئة'}[netState];
       $('info').innerHTML=`${CHARS[selected].name} | FPS ${fps} | ${h>0.02?'DAY':'NIGHT'}${net?' | لاعبون '+(remotes.size+1):''}${st}${net?'<br>'+net.label:''}`;
     }
   }
@@ -2801,5 +2920,17 @@ function runGame(THREE){
   setTimeout(()=>{ $('loading').classList.add('hidden'); $('hud').classList.remove('hidden'); applyHudLayout(); requestAnimationFrame(loop); },250);
 }
 </script>
+<div id="updPage" style="display:none;position:fixed;inset:0;z-index:500;background:radial-gradient(ellipse at top,#1d2a44 0%,#07080c 80%);color:#fff;overflow:auto;direction:rtl;font-family:inherit">
+  <div style="max-width:560px;margin:0 auto;padding:22px 16px 40px;text-align:center">
+    <div style="font-size:42px">🚀</div>
+    <h2 id="upTitle" style="margin:6px 0">فيه تحديث جديد</h2>
+    <div id="upMeta" style="opacity:.7;font-size:13px;margin-bottom:12px"></div>
+    <div id="upImgs" style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px"></div>
+    <ul id="upNotes" style="text-align:right;line-height:1.9;font-size:15px;margin:10px 0 18px;padding-right:20px"></ul>
+    <div style="background:#ffffff22;border-radius:8px;height:10px;overflow:hidden;display:none" id="upBarW"><div id="upBar" style="height:100%;width:0;background:#4ad06a;transition:width .3s"></div></div>
+    <div id="upMsg" style="min-height:22px;margin:8px 0;font-size:14px"></div>
+    <button id="upGo" style="width:100%;padding:14px;font-size:18px;border-radius:14px;border:0;background:#2f9e55;color:#fff;font-family:inherit">⬇️ تنزيل التحديث الآن</button>
+    <button id="upSkip" style="display:none;width:100%;padding:10px;margin-top:8px;border-radius:12px;border:1px solid #ffffff44;background:transparent;color:#fff;font-family:inherit">متابعة بالنسخة الحالية</button>
+  </div></div>
 </body>
 </html>
