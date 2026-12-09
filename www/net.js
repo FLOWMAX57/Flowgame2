@@ -142,9 +142,63 @@ class NearbyHostTransport {
   close() { this.subs.forEach(s => s && s.remove && s.remove()); this.subs = []; this.started = false; const P = plugin(); P && P.stop().catch(() => {}); }
 }
 
+/* ---------- أونلاين عبر الإنترنت (نفس محرّك WebRTC لجزيرة الأصدقاء) ----------
+   كل اللاعبين متصلين ببعض مباشرة (mesh)، بدون سيرفر وسيط، فنحاكي "مضيف/عميل" فوقها:
+   كل رسالة توجَّه برقم (pid) مستلِمها المقصود فقط عشان نفس منطق الغرفة المحلي (RelayCore) يشتغل بدون تعديل. */
+let _rtcMod = null;
+async function loadRTC() { return _rtcMod || (_rtcMod = import('./rtc.js')); }
+
+class OnlineHostTransport {
+  constructor(cfg) {
+    this.cfg = cfg; this.rtc = null; this.pid = null;
+    this.core = new RelayCore((key, o) => {
+      if (key === 'local') { queueMicrotask(() => this.onmessage && this.onmessage(o)); return; }
+      if (this.rtc) { const w = { to: key, ...o }; (o.t === 's' ? this.rtc.send(w) : this.rtc.reliable(w)); }
+    });
+  }
+  async start() {
+    try {
+      const { IslandRTC } = await loadRTC();
+      this.rtc = new IslandRTC({
+        room: this.cfg.room, name: this.cfg.name, char: this.cfg.char, outfit: this.cfg.outfit || {}, ice: this.cfg.ice || [],
+        on: {
+          msg: (pid, m) => { if (m.to && m.to !== this.pid) return; const { to, ...rest } = m; this.core.handle(pid, rest); },
+          left: (pid) => this.core.closed(pid),
+        }
+      });
+      this.pid = await this.rtc.join();
+      this.onopen && this.onopen();
+    } catch (e) { this.onclose && this.onclose('ONLINE_FAIL'); }
+  }
+  send(o) { this.core.handle('local', o); }
+  close() { try { this.rtc && this.rtc.leave(); } catch {} }
+}
+
+class OnlineClientTransport {
+  constructor(cfg) { this.cfg = cfg; this.rtc = null; this.pid = null; }
+  async start() {
+    try {
+      const { IslandRTC } = await loadRTC();
+      this.rtc = new IslandRTC({
+        room: this.cfg.room, name: this.cfg.name, char: this.cfg.char, outfit: this.cfg.outfit || {}, ice: this.cfg.ice || [],
+        on: {
+          msg: (pid, m) => { if (pid !== this.cfg.hostPid) return; if (m.to && m.to !== this.pid) return; const { to, ...rest } = m; this.onmessage && this.onmessage(rest); },
+          left: (pid) => { if (pid === this.cfg.hostPid) this.onclose && this.onclose('HOST_LEFT'); },
+        }
+      });
+      this.pid = await this.rtc.join();
+      this.onopen && this.onopen();
+    } catch (e) { this.onclose && this.onclose('ONLINE_FAIL'); }
+  }
+  send(o) { if (this.rtc) { const w = { to: this.cfg.hostPid, ...o }; (o.t === 's' ? this.rtc.send(w) : this.rtc.reliable(w)); } }
+  close() { try { this.rtc && this.rtc.leave(); } catch {} }
+}
+
 export function makeTransport(cfg) {
   if (cfg._tr) return cfg._tr;
   if (cfg.mode === 'nearby-host') return (cfg._tr = new NearbyHostTransport(cfg));
   if (cfg.mode === 'nearby-client') return (cfg._tr = new NearbyClientTransport(cfg));
+  if (cfg.mode === 'online-host') return (cfg._tr = new OnlineHostTransport(cfg));
+  if (cfg.mode === 'online-client') return (cfg._tr = new OnlineClientTransport(cfg));
   return (cfg._tr = new WsTransport(cfg));
 }

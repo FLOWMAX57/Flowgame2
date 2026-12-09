@@ -323,6 +323,13 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <button class="pbtn alt sm" id="join">انضمام</button>
     <button class="pbtn alt sm" id="scan">بحث عن غرف قريبة</button>
     <div id="rooms"></div>
+    <div style="margin-top:14px;border-top:1px solid #ffffff14;padding-top:10px">
+      <label>🌐 أونلاين (عبر الإنترنت — بدون حاجة لنفس الشبكة)</label>
+      <button class="pbtn alt sm" id="hostOnline">إنشاء غرفة أونلاين</button>
+      <div class="sub" id="onlineCode"></div>
+      <input id="joinCode" placeholder="رقم غرفة صاحبك (6 أرقام)" maxlength="8" style="direction:ltr;text-align:center">
+      <button class="pbtn alt sm" id="joinOnline">انضمام أونلاين</button>
+    </div>
     <div id="wifiHint" class="sub hidden" style="color:#ffcf6a">📶 الواي فاي مقفول — شغّلو عشان اللعب يكون سريع وثابت (أو شغّل الهوتسبوت).<button class="pbtn alt sm" id="wifiOpen" style="margin-top:6px">تشغيل الواي فاي</button></div>
     <div id="roomInfo" class="sub"></div>
     <div id="roomWait" class="hidden">
@@ -834,6 +841,22 @@ $('scan').onclick=async()=>{
   catch(err){ $('roomInfo').textContent='تعذّر البحث: '+((err&&err.message)||err); }
 };
 $('retry').onclick=()=>start();
+$('hostOnline').onclick=async()=>{
+  if(!navigator.onLine){ $('onlineCode').textContent='لازم اتصال إنترنت.'; return; }
+  $('onlineCode').textContent='جاري تجهيز الغرفة…';
+  try{
+    const pid=await Cloud.myId(); if(!pid)throw new Error('OFFLINE');
+    $('onlineCode').textContent='رقم غرفتك: '+pid+' — أعطيه لأصحابك عشان ينضموا';
+    net={mode:'online-host',room:String(pid),name:getName(),char:selected,outfit:buildOutfitObj(),ice:Media.config.ice||[],label:'غرفتك الأونلاين: '+pid};
+    connectRoom(net);
+  }catch(e){ $('onlineCode').textContent='تعذّر إنشاء الغرفة: '+Social.errText(e); }
+};
+$('joinOnline').onclick=async()=>{
+  const code=$('joinCode').value.trim(); if(!code){ $('onlineCode').textContent='اكتب رقم الغرفة.'; return; }
+  if(!navigator.onLine){ $('onlineCode').textContent='لازم اتصال إنترنت.'; return; }
+  net={mode:'online-client',room:code,hostPid:code,name:getName(),char:selected,outfit:buildOutfitObj(),ice:Media.config.ice||[],label:'غرفة أونلاين: '+code};
+  connectRoom(net);
+};
 
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
