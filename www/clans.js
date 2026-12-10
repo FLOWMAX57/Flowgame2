@@ -95,7 +95,7 @@ export const Clan = {
 /* ---------------- المشهد ---------------- */
 import { garageHTML, buyVehicle, GARAGE_CSS } from './garage.js';
 export function createClans(THREE, o) {
-  const { CHARS, buildCharacter, applyOutfit, animateCharacter } = o;
+  const { CHARS, buildCharacter, applyOutfit, animateCharacter, ownedModel } = o;
   const root = document.createElement('div'); root.id = 'isl'; root.className = 'cln';
   root.innerHTML = `<canvas></canvas>
   <style>
@@ -326,7 +326,12 @@ export function createClans(THREE, o) {
       const tint = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), new THREE.MeshBasicMaterial({ color: new THREE.Color(data.color || '#888'), transparent: true, opacity: .16, depthWrite: false }));
       tint.rotation.x = -Math.PI / 2; tint.position.y = .03; g.add(tint);
       const tg = sprite('[' + (data.tag || '') + '] ' + (data.name || ''), data.color || '#fff'); tg.scale.set(5, 1.25, 1); tg.position.set(0, 8.5, 0); g.add(tg);
-      for (const [type, bx, bz, r] of data.b || []) {
+      for (const [type, bx, bz, r, ex] of data.b || []) {
+        if (type === 'car') {   // عربية لاعب من المعرض: برا السور، وكل اللاعبين بيشوفوها
+          const cm = ownedModel && ownedModel(String(ex || '').split('|')[1]);
+          if (cm) { cm.position.set(bx, 0, bz); g.add(cm); }
+          continue;
+        }
         if (!BUILDS[type]) continue; const m = buildMesh(type, data.color, data.flag); m.position.set(bx, 0, bz); m.rotation.y = (r | 0) * Math.PI / 2; g.add(m);
         const f = footprint(type, c.x + bx, c.z + bz, r); if (type !== 'flag') rec.cols.push(f);
         if (type === 'tower') rec.towers.push({ x: c.x + bx, z: c.z + bz }); if (type === 'store') rec.stores.push({ x: c.x + bx, z: c.z + bz });
@@ -525,7 +530,7 @@ export function createClans(THREE, o) {
         ${clan.leader === ids.uid ? `<input class="cin" id="cMsg" maxlength="80" placeholder="إعلان الكلان في اللوحة (مثلاً: نبحث عن بنّايين)" value="${esc(clan.msg || '')}">
         <label class="csub" style="display:block"><input type="checkbox" id="cOpen" ${clan.open === '1' ? 'checked' : ''}> باب الانضمام مفتوح</label>
         <div class="csub">علم الكلان</div>${flagPicker(panel.dataset.flag)}<button class="cb" data-p="saveInfo">💾 حفظ</button>` : `<div class="csub">${esc(clan.msg || '')}</div>`}
-        <button class="cb" data-p="home">🚩 وديني أرضنا</button><button class="cb red" data-p="leave">${clan.leader === ids.uid ? '🗑 حل الكلان' : '🚪 اطلع من الكلان'}</button>
+        <button class="cb" data-p="home">🚩 وديني أرضنا</button><button class="cb" data-p="parkCar">🚗 حط عربيتي برا السور</button><button class="cb red" data-p="leave">${clan.leader === ids.uid ? '🗑 حل الكلان' : '🚪 اطلع من الكلان'}</button>
         <h3 style="margin-top:12px">الأعضاء</h3><div id="cMem" class="csub">جاري التحميل…</div>`);
       Clan.members(clan.id).then(ms => { const el = panel.querySelector('#cMem'); if (el) el.innerHTML = ms.map(m => `<div class="crow"><div class="tx"><b>${m.role === 'leader' ? '👑 ' : ''}${esc(m.name)}</b><small>#${esc(m.pid)}</small></div></div>`).join('') || 'ما في أعضاء'; }).catch(() => {});
       return;
@@ -588,6 +593,7 @@ export function createClans(THREE, o) {
     const vb = e.target.closest('[data-veh]');
     if (vb) { const r = buyVehicle(vb.dataset.veh, o.garage); if (r.ok) boardUI('garage'); else { const m = panel.querySelector('#gMsg'); if (m) m.textContent = '❌ ' + r.msg; } return; }
     const b = e.target.closest('[data-p],[data-col],[data-flag]'); if (!b) return;
+    if (b.dataset.p === 'parkCar') { parkCar(); return; }
     if (b.dataset.flag !== undefined && !b.dataset.p) { panel.dataset.flag = b.dataset.flag; panel.querySelectorAll('[data-flag]').forEach(x => x.classList.toggle('on', x === b)); return; }
     if (b.dataset.col) { panel.dataset.col = b.dataset.col; panel.querySelectorAll('[data-col]').forEach(x => (x.style.outline = x === b ? '3px solid #fff' : '')); return; }
     const p = b.dataset.p;
@@ -701,6 +707,20 @@ export function createClans(THREE, o) {
     for (const q of others.values()) if (q.got) { mx.fillStyle = q.enemy ? '#ff4a3a' : '#ffd24a'; mx.beginPath(); mx.arc(X(q.x), Z(q.z), 4.5, 0, 7); mx.fill(); }
     mx.translate(120, 120); mx.rotate(-me.ry + Math.PI); mx.fillStyle = '#fff'; mx.strokeStyle = '#e02b2b'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(0, -9); mx.lineTo(6, 6); mx.lineTo(0, 3); mx.lineTo(-6, 6); mx.closePath(); mx.fill(); mx.stroke();
     mx.restore();
+  }
+
+  /* عربية اللاعب: بتنحط برا السور جنب القطعة (عند الحد الجنوبي)، واحدة لكل لاعب */
+  async function parkCar() {
+    let own = {}; try { own = JSON.parse(localStorage.ls_garage || '{}'); } catch {}
+    const mid = ['corolla', 'hilux', 'moto_red', 'moto_sand'].find(k => own[k]);
+    if (!mid) { say('ما عندك عربية من المعرض — اشتري واحدة الأول', 2500); return; }
+    try {
+      const d = await Clan.builds(clan.id); if (!d) throw new Error('GONE');
+      d.b = d.b.filter(b => !(b[0] === 'car' && String(b[4] || '').startsWith(ids.pid + '|')));
+      d.b.push(['car', 0, HALF + 3, 0, ids.pid + '|' + mid]);
+      await Clan.saveBuilds(clan.id, d, d.ut); clanB = d; renderPlot(clan.id, d);
+      say('🚗 العربية اتحطت برا السور', 2500); rtc && rtc.reliable({ t: 'bld', c: clan.id });
+    } catch (e) { say('تعذّر الحفظ: ' + e.message, 2500); }
   }
 
   /* ---- الحلقة ---- */
