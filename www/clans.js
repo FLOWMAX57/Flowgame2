@@ -328,7 +328,8 @@ export function createClans(THREE, o) {
       const tg = sprite('[' + (data.tag || '') + '] ' + (data.name || ''), data.color || '#fff'); tg.scale.set(5, 1.25, 1); tg.position.set(0, 8.5, 0); g.add(tg);
       for (const [type, bx, bz, r, ex] of data.b || []) {
         if (type === 'car') {   // عربية لاعب من المعرض: برا السور، وكل اللاعبين بيشوفوها
-          const cm = ownedModel && ownedModel(String(ex || '').split('|')[1]);
+          const mid = String(ex || '').split('|')[1];
+          const cm = (ownedModel && ownedModel(mid)) || simpleCar(THREE, mid);
           if (cm) { cm.position.set(bx, 0, bz); g.add(cm); }
           continue;
         }
@@ -709,6 +710,26 @@ export function createClans(THREE, o) {
     mx.restore();
   }
 
+  /* عربية بسيطة للماب (تشتغل حتى لو فتحته من الشاشة الرئيسية): هيكل + كابينة + 4 عجلات بلون حسب الموديل */
+  function simpleCar(T, mid) {
+    const col = { corolla: 0xf1f1f3, hilux: 0xcdb687, moto_red: 0xc4222b, moto_sand: 0xc9b48a }[mid] || 0x888888;
+    const g = new T.Group(), body = new T.MeshStandardMaterial({ color: col, roughness: .5, metalness: .2 });
+    const dark = new T.MeshStandardMaterial({ color: 0x222228, roughness: .8 });
+    const add = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    if (mid && mid.startsWith('moto')) {
+      add(new T.BoxGeometry(.5, .6, 1.6), body, 0, .6, 0);
+      add(new T.BoxGeometry(.3, .3, .3), dark, 0, 1.1, -.2);
+      add(new T.CylinderGeometry(.35, .35, .12, 10).rotateZ(Math.PI / 2), dark, 0, .35, .6);
+      add(new T.CylinderGeometry(.35, .35, .12, 10).rotateZ(Math.PI / 2), dark, 0, .35, -.6);
+    } else {
+      add(new T.BoxGeometry(1.8, .6, 3.6), body, 0, .7, 0);
+      add(new T.BoxGeometry(1.5, .55, 1.8), body, 0, 1.25, -.2);
+      add(new T.BoxGeometry(1.55, .42, 1.5), dark, 0, 1.25, -.2);
+      for (const [x, z] of [[-.85, 1.2], [.85, 1.2], [-.85, -1.2], [.85, -1.2]])
+        add(new T.CylinderGeometry(.4, .4, .3, 12).rotateZ(Math.PI / 2), dark, x, .4, z);
+    }
+    return g;
+  }
   /* عربية اللاعب: بتنحط برا السور جنب القطعة (عند الحد الجنوبي)، واحدة لكل لاعب */
   async function parkCar() {
     let own = {}; try { own = JSON.parse(localStorage.ls_garage || '{}'); } catch {}
