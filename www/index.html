@@ -582,6 +582,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 import * as Net from './net.js';
 import {CHARS,buildCharacter,animateCharacter,setWeapon,applyOutfit} from './chars.js';
 import {loadModel} from './gltf.js';
+import {garageHTML,buyVehicle,GARAGE_CSS} from './garage.js';
 import {Music} from './music.js';
 import {createLobby} from './lobby.js';
 import * as Cloud from './cloud.js';
@@ -747,7 +748,9 @@ async function renderShop(){
   const box=$('shopBody'); box.innerHTML='جاري التحميل…';
   try{ await Shop.refresh(); }catch(e){ box.innerHTML='<div class="empty">'+Shop.errText(e)+'</div>'; return; }
   const list=Shop.published();
-  if(!list.length){ box.innerHTML='<div class="empty">ما في عروض حالياً — تابع بعدين</div>'; return; }
+  const gx=document.createElement('div'); gx.innerHTML='<style>'+GARAGE_CSS+'</style><h4 style="margin:8px 0">🚗 المعرض — عربيات وموترات</h4>'+garageHTML();
+  gx.onclick=e=>{ const b=e.target.closest('[data-veh]'); if(!b)return; const r=buyVehicle(b.dataset.veh,{coins:getCoins,add:addCoins,log:logEvent,refresh:refreshTop}); if(!r.ok)$('shopMsg').textContent='❌ '+r.msg; renderShop(); };
+  if(!list.length){ box.innerHTML=''; box.appendChild(gx); return; }
   const gr=document.createElement('div'); gr.className='grid';
   const owned=readCosOwned(), eq=readEquip();
   list.forEach(it=>{
@@ -767,7 +770,7 @@ async function renderShop(){
     };
     gr.appendChild(d);
   });
-  box.innerHTML=''; box.appendChild(gr);
+  box.innerHTML=''; box.appendChild(gx); box.appendChild(gr);
 }
 async function renderMyId(){
   $('myId').textContent='…جاري الجلب';
@@ -1512,7 +1515,7 @@ async function openClans(){
     islStep(70,'بناء الأرض…'); await new Promise(r=>setTimeout(r,30));
     const nm=(localStorage.ls_name||$('pname').value||'لاعب').slice(0,12);
     $('menu').classList.add('hidden'); if(lobby)lobby.pause(); try{Media.Songs.scale=.3; Media.Songs.apply();}catch{}
-    isl=createClans(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,quality:SET.q,myPid,ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
+    isl=createClans(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,garage:{coins:getCoins,add:addCoins,log:logEvent,refresh:refreshTop},quality:SET.q,myPid,ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
     isl.onExit=closeIsland; isl.onLost=m=>{ closeIsland().then(()=>islToast(m)); };
     islStep(88,'تحميل الكلانات…');
     await isl.ready;

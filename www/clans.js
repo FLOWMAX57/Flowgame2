@@ -93,11 +93,14 @@ export const Clan = {
 };
 
 /* ---------------- المشهد ---------------- */
+import { garageHTML, buyVehicle, GARAGE_CSS } from './garage.js';
 export function createClans(THREE, o) {
   const { CHARS, buildCharacter, applyOutfit, animateCharacter } = o;
   const root = document.createElement('div'); root.id = 'isl'; root.className = 'cln';
   root.innerHTML = `<canvas></canvas>
   <style>
+  ${GARAGE_CSS}
+  #isl.cln .vcard{color:#fff}
   #isl.cln .cres{position:absolute;top:calc(54px + env(safe-area-inset-top));right:10px;display:flex;flex-direction:column;gap:5px;align-items:flex-end;direction:rtl;pointer-events:none}
   #isl.cln .cres span{background:rgba(10,12,18,.7);color:#fff;border-radius:14px;padding:4px 10px;font-size:14px;border:1px solid #ffffff22}
   #isl.cln .chp{position:absolute;bottom:calc(166px + env(safe-area-inset-bottom));left:22px;width:130px;height:10px;border-radius:6px;background:#0008;border:1px solid #fff5;overflow:hidden;pointer-events:none}
@@ -499,7 +502,7 @@ export function createClans(THREE, o) {
   function closePanel() { panel.classList.add('hidden'); panel.innerHTML = ''; }
   function openPanel(html) { panel.innerHTML = `<h3><span>${html.title}</span><button class="cb gry" data-p="close">✕</button></h3>` + html.body; panel.classList.remove('hidden'); }
   async function boardUI(tab = clan ? 'clan' : 'list') {
-    const tabs = `<div style="display:flex;flex-wrap:wrap;margin-bottom:6px">${clan ? `<button class="cb ${tab === 'clan' ? '' : 'gry'}" data-p="t:clan">🛡 كلاني</button><button class="cb ${tab === 'war' ? '' : 'gry'}" data-p="t:war">⚔️ الحرب</button>` : `<button class="cb ${tab === 'new' ? '' : 'gry'}" data-p="t:new">➕ أنشئ كلان</button>`}<button class="cb ${tab === 'list' ? '' : 'gry'}" data-p="t:list">📜 الكلانات</button><button class="cb ${tab === 'build' ? '' : 'gry'}" data-p="t:build">🔨 البناء</button></div>`;
+    const tabs = `<div style="display:flex;flex-wrap:wrap;margin-bottom:6px">${clan ? `<button class="cb ${tab === 'clan' ? '' : 'gry'}" data-p="t:clan">🛡 كلاني</button><button class="cb ${tab === 'war' ? '' : 'gry'}" data-p="t:war">⚔️ الحرب</button>` : `<button class="cb ${tab === 'new' ? '' : 'gry'}" data-p="t:new">➕ أنشئ كلان</button>`}<button class="cb ${tab === 'list' ? '' : 'gry'}" data-p="t:list">📜 الكلانات</button><button class="cb ${tab === 'build' ? '' : 'gry'}" data-p="t:build">🔨 البناء</button><button class="cb ${tab === 'garage' ? '' : 'gry'}" data-p="t:garage">🚗 المعرض</button></div>`;
     const show = body => openPanel({ title: '📜 لوحة الكلانات', body: tabs + body });
     if (tab === 'new') {
       show(`<div class="csub">الكلان بياخد قطعة أرض فاضية (${PLOT}×${PLOT} متر) وبيكون فيها علمكم. أنت القائد.</div>
@@ -527,6 +530,7 @@ export function createClans(THREE, o) {
       Clan.members(clan.id).then(ms => { const el = panel.querySelector('#cMem'); if (el) el.innerHTML = ms.map(m => `<div class="crow"><div class="tx"><b>${m.role === 'leader' ? '👑 ' : ''}${esc(m.name)}</b><small>#${esc(m.pid)}</small></div></div>`).join('') || 'ما في أعضاء'; }).catch(() => {});
       return;
     }
+    if (tab === 'garage') { show(`<div class="csub" id="gMsg">اشترِ بعملاتك: <b id="gCoins">${o.garage.coins()}</b> ⬤</div>${garageHTML()}`); return; }
     if (tab === 'war' && clan) {
       show(`<div id="wNow" class="csub">جاري التحميل…</div>${clan.leader === ids.uid ? `<h3 style="margin-top:10px">أعلن حرب</h3><div class="csub">اكتب اسم الكلان بالضبط. الحرب 30 دقيقة، والأعضاء من الطرفين بيتنقلوا لساحة حرب واحدة. اقتل أعداءك وارفع عدّاد كلانك — وبرج الحراسة بيضرب الأعداء الجوة أرضكم.</div>
         <input class="cin" id="wName" maxlength="14" placeholder="اسم الكلان العدو"><button class="cb red" data-p="declare">⚔️ أعلن الحرب</button><div class="csub" id="wMsg"></div>` : '<div class="csub">القائد بس البيعلن الحرب.</div>'}`);
@@ -548,6 +552,8 @@ export function createClans(THREE, o) {
   }
   function afterClanChange() { clanB = null; war = null; resUI(); warUI(); loadWar(); connect().catch(() => {}); if (clan) refreshNear(clan.id); }
   panel.addEventListener('click', async e => {
+    const vb = e.target.closest('[data-veh]');
+    if (vb) { const r = buyVehicle(vb.dataset.veh, o.garage); if (r.ok) boardUI('garage'); else { const m = panel.querySelector('#gMsg'); if (m) m.textContent = '❌ ' + r.msg; } return; }
     const b = e.target.closest('[data-p],[data-col],[data-flag]'); if (!b) return;
     if (b.dataset.flag !== undefined && !b.dataset.p) { panel.dataset.flag = b.dataset.flag; panel.querySelectorAll('[data-flag]').forEach(x => x.classList.toggle('on', x === b)); return; }
     if (b.dataset.col) { panel.dataset.col = b.dataset.col; panel.querySelectorAll('[data-col]').forEach(x => (x.style.outline = x === b ? '3px solid #fff' : '')); return; }
