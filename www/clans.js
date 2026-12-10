@@ -28,6 +28,19 @@ export const BUILDS = {
   flag: { n: 'علم الكلان', ic: '🚩', w: 3, i: 2, sx: .6, sz: .6, hp: 100 },
 };
 const MAX_BUILDS = 80, WAR_MS = 30 * 60 * 1000, TOWER_R = 14, CLINIC_R = 6, TRAP_R = 2.4, HIT_R = 2.8, MAX_HP = 100;
+// أعلام الكلانات: لوحة واحدة flags.png (16 عمود × 64 بكسل) — Kenney Flag Pack (CC0)
+export const FLAGS = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AZ BA BB BD BE BF BG BH BI BJ BM BN BO BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FM FO FR GA GB GB_ENG GB_SCT GB_WLS GD GE GH GI GL GM GN GQ GR GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IQ IQ_KR IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MO MR MS MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PF PG PH PK PL PR PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG UN US UY UZ VA VC VE VG VN VU WS YE ZA ZM ZW special_checkered special_skull'.split(' ');
+export const FLAG_COLS = 16, FLAG_ROWS = Math.ceil(FLAGS.length / FLAG_COLS);
+const FLAG_ORDER = ['SD', 'special_skull', 'special_checkered', ...FLAGS.filter(f => !['SD', 'special_skull', 'special_checkered'].includes(f))];
+export const okFlag = f => typeof f === 'string' && FLAGS.includes(f);
+export function flagIc(f, s = 22) {
+  if (!okFlag(f)) return '';
+  const n = FLAGS.indexOf(f);
+  return `<i class="cflag" style="width:${s}px;height:${s}px;background-size:${FLAG_COLS * s}px ${FLAG_ROWS * s}px;background-position:-${(n % FLAG_COLS) * s}px -${(n / FLAG_COLS | 0) * s}px"></i>`;
+}
+export function flagPicker(cur) {
+  return `<div class="cflags"><button class="cfb ${cur ? '' : 'on'}" data-flag="" title="بدون علم">🎨</button>${FLAG_ORDER.map(f => `<button class="cfb ${f === cur ? 'on' : ''}" data-flag="${f}">${flagIc(f, 30)}</button>`).join('')}</div>`;
+}
 export const CLAN_COLORS = ['#e0453a', '#2f8fe0', '#2fbf5a', '#e0b42f', '#9b4ae0', '#e07a2f', '#2fd0c8', '#e04a9b'];
 const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 
@@ -42,18 +55,19 @@ export const Clan = {
     const o = fromDoc(d); return { ...o, b: J(o.b, []), bank: { w: 0, i: 0, ...J(o.bank, {}) }, ut: d.updateTime };
   },
   async saveBuilds(cid, o, ut) {
-    const doc = toDoc({ name: o.name, tag: o.tag, color: o.color, b: JSON.stringify(o.b), bank: JSON.stringify(o.bank), ts: Date.now() });
+    const doc = toDoc({ name: o.name, tag: o.tag, color: o.color, flag: okFlag(o.flag) ? o.flag : '', b: JSON.stringify(o.b), bank: JSON.stringify(o.bank), ts: Date.now() });
     return call('PATCH', '/clan_builds/' + cid + (ut ? '?currentDocument.updateTime=' + encodeURIComponent(ut) : ''), doc);
   },
-  async create(uid, pid, myName, name, tag, color, open) {
+  async create(uid, pid, myName, name, tag, color, open, flag = '') {
+    if (!okFlag(flag)) flag = '';
     for (let k = 0; k < 10; k++) {
       // نفضّل القطع القريبة من الساحة، وبعداك أي قطعة
       const ring = Math.min(9, 2 + k), c = 12 + ((Math.random() * 2 - 1) * ring | 0), r = 9 + ((Math.random() * 2 - 1) * ring * .8 | 0);
       const plot = Math.max(0, Math.min(ROWS - 1, r)) * COLS + Math.max(0, Math.min(COLS - 1, c)), cid = 'p' + plot;
-      try { await call('PATCH', '/clans/' + cid + '?currentDocument.exists=false', toDoc({ name, tag, color, leader: uid, lpid: pid, lname: myName, open: open ? '1' : '0', msg: '', ts: Date.now() })); }
+      try { await call('PATCH', '/clans/' + cid + '?currentDocument.exists=false', toDoc({ name, tag, color, flag, leader: uid, lpid: pid, lname: myName, open: open ? '1' : '0', msg: '', ts: Date.now() })); }
       catch (e) { if (/EXISTS|HTTP_400|HTTP_412|DENIED/.test(e.message)) { if (e.message === 'DENIED' && k > 2) throw e; continue; } throw e; }
       await this.join(uid, pid, myName, cid, 'leader');
-      await this.saveBuilds(cid, { name, tag, color, b: [['flag', 0, 0, 0, Date.now() % 1e6]], bank: { w: 0, i: 0 } });
+      await this.saveBuilds(cid, { name, tag, color, flag, b: [['flag', 0, 0, 0, Date.now() % 1e6]], bank: { w: 0, i: 0 } });
       return cid;
     }
     throw new Error('NO_PLOT');
@@ -97,6 +111,11 @@ export function createClans(THREE, o) {
   #isl.cln .cb.red{background:linear-gradient(#c3242b,#8a161b)}#isl.cln .cb.gry{background:#ffffff18}#isl.cln .cb:disabled{opacity:.45}
   #isl.cln .crow{display:flex;gap:8px;align-items:center;background:#ffffff0d;border:1px solid #ffffff1a;border-radius:12px;padding:8px 10px;margin:6px 0}
   #isl.cln .crow .tx{flex:1;min-width:0}#isl.cln .crow small{display:block;color:#9aa3b5;font-size:11px}
+  #isl.cln .cflag{display:inline-block;vertical-align:middle;background-image:url(flags.png);border-radius:3px;margin-left:6px;image-rendering:auto}
+  #isl.cln .cflags{display:flex;flex-wrap:wrap;gap:4px;max-height:150px;overflow-y:auto;padding:4px;background:#0003;border-radius:8px;margin:4px 0}
+  #isl.cln .cfb{width:36px;height:36px;padding:2px;border:2px solid transparent;border-radius:6px;background:#fff1;font-size:18px;line-height:1}
+  #isl.cln .cfb .cflag{margin:0}
+  #isl.cln .cfb.on{border-color:#fff;background:#fff3}
   #isl.cln .cdot{width:14px;height:14px;border-radius:50%;display:inline-block;vertical-align:middle;margin-left:6px;border:1px solid #fff8}
   #isl.cln .cin{width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #ffffff33;background:#ffffff12;color:#fff;font-family:inherit;font-size:14px;margin:4px 0}
   #isl.cln .csub{color:#9aa3b5;font-size:12px;margin:4px 0}
@@ -214,7 +233,7 @@ export function createClans(THREE, o) {
   function resUI() {
     $('.rw').textContent = '🪵 ' + inv.w + (clanB ? ' • مخزن ' + clanB.bank.w : '');
     $('.ri').textContent = '⛓ ' + inv.i + (clanB ? ' • مخزن ' + clanB.bank.i : '');
-    $('.rc').innerHTML = clan ? `<i class="cdot" style="background:${esc(clan.color)}"></i>[${esc(clan.tag)}] ${esc(clan.name)}` : 'بدون كلان — افتح 📜';
+    $('.rc').innerHTML = clan ? `<i class="cdot" style="background:${esc(clan.color)}"></i>${flagIc(clan.flag, 16)}[${esc(clan.tag)}] ${esc(clan.name)}` : 'بدون كلان — افتح 📜';
     $('.chp i').style.width = Math.max(0, hp) + '%';
   }
 
@@ -240,7 +259,25 @@ export function createClans(THREE, o) {
 
   /* ---- المباني في المشهد (تتحمّل للقطع القريبة بس) ---- */
   const plots = new Map();   // cid → {g, data, t, cols:[{x,z,hx,hz,gate,own}], towers:[]}
-  function buildMesh(type, color) {
+  // تكستشر الأعلام بيتحمّل مرة وحدة؛ كل علم نسخة بتقطع مربعه من اللوحة
+  let flagImg = null; const flagWait = [];
+  function flagTexture(code, cb) {
+    if (!okFlag(code)) return;
+    const mk = () => {
+      const n = FLAGS.indexOf(code), t = flagImg.clone(), e = .5 / 64;
+      t.repeat.set(1 / FLAG_COLS - 2 * e / FLAG_COLS, 1 / FLAG_ROWS - 2 * e / FLAG_ROWS);
+      t.offset.set((n % FLAG_COLS + e) / FLAG_COLS, 1 - ((n / FLAG_COLS | 0) + 1 - e) / FLAG_ROWS);
+      t.needsUpdate = true; cb(t);
+    };
+    if (flagImg && flagImg.image) return mk();
+    flagWait.push(mk);
+    if (!flagImg) {
+      flagImg = new THREE.TextureLoader().load('flags.png', () => { flagWait.splice(0).forEach(f => f()); }, undefined, () => { flagWait.length = 0; });
+      flagImg.minFilter = THREE.LinearFilter; flagImg.generateMipmaps = false;
+      if ('colorSpace' in flagImg && THREE.SRGBColorSpace) flagImg.colorSpace = THREE.SRGBColorSpace;
+    }
+  }
+  function buildMesh(type, color, flag) {
     const g = new THREE.Group(), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = SH; m.receiveShadow = SH; g.add(m); return m; };
     const cm = new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#888'), roughness: .8 });
     if (type === 'house') {
@@ -270,7 +307,9 @@ export function createClans(THREE, o) {
       add(new THREE.ConeGeometry(.1, .5, 5), ironM, 0, .3, 0);
     } else if (type === 'flag') {
       add(new THREE.CylinderGeometry(.08, .1, 6, 6), ironM, 0, 3, 0);
-      const f = add(new THREE.PlaneGeometry(2, 1.2, 6, 1), new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#888'), side: THREE.DoubleSide, roughness: .9 }), 1, 5.3, 0); g.userData.cloth = f;
+      const fm = new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#888'), side: THREE.DoubleSide, roughness: .9 });
+      const f = add(new THREE.PlaneGeometry(okFlag(flag) ? 1.7 : 2, okFlag(flag) ? 1.5 : 1.2, 6, 1), fm, okFlag(flag) ? .85 : 1, 5.3, 0); g.userData.cloth = f;
+      flagTexture(flag, t => { fm.map = t; fm.color.set(0xffffff); fm.needsUpdate = true; });
     }
     return g;
   }
@@ -285,7 +324,7 @@ export function createClans(THREE, o) {
       tint.rotation.x = -Math.PI / 2; tint.position.y = .03; g.add(tint);
       const tg = sprite('[' + (data.tag || '') + '] ' + (data.name || ''), data.color || '#fff'); tg.scale.set(5, 1.25, 1); tg.position.set(0, 8.5, 0); g.add(tg);
       for (const [type, bx, bz, r] of data.b || []) {
-        if (!BUILDS[type]) continue; const m = buildMesh(type, data.color); m.position.set(bx, 0, bz); m.rotation.y = (r | 0) * Math.PI / 2; g.add(m);
+        if (!BUILDS[type]) continue; const m = buildMesh(type, data.color, data.flag); m.position.set(bx, 0, bz); m.rotation.y = (r | 0) * Math.PI / 2; g.add(m);
         const f = footprint(type, c.x + bx, c.z + bz, r); if (type !== 'flag') rec.cols.push(f);
         if (type === 'tower') rec.towers.push({ x: c.x + bx, z: c.z + bz }); if (type === 'store') rec.stores.push({ x: c.x + bx, z: c.z + bz });
         if (type === 'clinic') rec.clinics.push({ x: c.x + bx, z: c.z + bz }); if (type === 'trap') rec.traps.push({ x: c.x + bx, z: c.z + bz, cd: 0 });
@@ -466,9 +505,10 @@ export function createClans(THREE, o) {
       show(`<div class="csub">الكلان بياخد قطعة أرض فاضية (${PLOT}×${PLOT} متر) وبيكون فيها علمكم. أنت القائد.</div>
         <input class="cin" id="cnName" maxlength="14" placeholder="اسم الكلان"><input class="cin" id="cnTag" maxlength="4" placeholder="الاختصار (حتى 4 حروف)">
         <div class="csub">اللون</div><div id="cnCol" style="display:flex;gap:8px;flex-wrap:wrap">${CLAN_COLORS.map((c, n) => `<button class="cdot" data-col="${c}" style="width:34px;height:34px;background:${c};${n ? '' : 'outline:3px solid #fff'}"></button>`).join('')}</div>
+        <div class="csub">علم الكلان (اختياري — بيترفرف في أرضكم)</div>${flagPicker('')}
         <label class="csub" style="display:block;margin:8px 0"><input type="checkbox" id="cnOpen" checked> باب الانضمام مفتوح (يظهر في اللوحة)</label>
         <button class="cb" data-p="create">🚩 أنشئ الكلان</button><div class="csub" id="cnMsg"></div>`);
-      panel.dataset.col = CLAN_COLORS[0]; return;
+      panel.dataset.col = CLAN_COLORS[0]; panel.dataset.flag = ''; return;
     }
     if (tab === 'build') {
       const inside = inMyPlot();
@@ -477,9 +517,11 @@ export function createClans(THREE, o) {
         <div class="csub">💡 الخشب من الشجر والحديد من الخردة في الممرات بين الأراضي. المخزن بيخلي الكلان يجمع موارده سوا.</div>`); return;
     }
     if (tab === 'clan' && clan) {
-      show(`<div class="crow"><i class="cdot" style="background:${esc(clan.color)}"></i><div class="tx"><b>[${esc(clan.tag)}] ${esc(clan.name)}</b><small>قطعة رقم ${+clan.id.slice(1) + 1} • القائد: ${esc(clan.lname || '')}</small></div></div>
+      panel.dataset.flag = okFlag(clan.flag) ? clan.flag : '';
+      show(`<div class="crow"><i class="cdot" style="background:${esc(clan.color)}"></i>${flagIc(clan.flag)}<div class="tx"><b>[${esc(clan.tag)}] ${esc(clan.name)}</b><small>قطعة رقم ${+clan.id.slice(1) + 1} • القائد: ${esc(clan.lname || '')}</small></div></div>
         ${clan.leader === ids.uid ? `<input class="cin" id="cMsg" maxlength="80" placeholder="إعلان الكلان في اللوحة (مثلاً: نبحث عن بنّايين)" value="${esc(clan.msg || '')}">
-        <label class="csub" style="display:block"><input type="checkbox" id="cOpen" ${clan.open === '1' ? 'checked' : ''}> باب الانضمام مفتوح</label><button class="cb" data-p="saveInfo">💾 حفظ</button>` : `<div class="csub">${esc(clan.msg || '')}</div>`}
+        <label class="csub" style="display:block"><input type="checkbox" id="cOpen" ${clan.open === '1' ? 'checked' : ''}> باب الانضمام مفتوح</label>
+        <div class="csub">علم الكلان</div>${flagPicker(panel.dataset.flag)}<button class="cb" data-p="saveInfo">💾 حفظ</button>` : `<div class="csub">${esc(clan.msg || '')}</div>`}
         <button class="cb" data-p="home">🚩 وديني أرضنا</button><button class="cb red" data-p="leave">${clan.leader === ids.uid ? '🗑 حل الكلان' : '🚪 اطلع من الكلان'}</button>
         <h3 style="margin-top:12px">الأعضاء</h3><div id="cMem" class="csub">جاري التحميل…</div>`);
       Clan.members(clan.id).then(ms => { const el = panel.querySelector('#cMem'); if (el) el.innerHTML = ms.map(m => `<div class="crow"><div class="tx"><b>${m.role === 'leader' ? '👑 ' : ''}${esc(m.name)}</b><small>#${esc(m.pid)}</small></div></div>`).join('') || 'ما في أعضاء'; }).catch(() => {});
@@ -495,7 +537,7 @@ export function createClans(THREE, o) {
       return;
     }
     show(`<div style="display:flex;gap:6px"><input class="cin" id="fName" maxlength="14" placeholder="ابحث باسم الكلان"><button class="cb" data-p="find">🔍</button></div><div id="bList" class="csub">جاري تحميل الكلانات الفاتحة باب الانضمام…</div>`);
-    const fill = list => { const el = panel.querySelector('#bList'); if (!el) return; el.innerHTML = list.length ? '' : 'ما في كلانات هنا لسه — كن أول واحد ينشئ كلان!'; for (const c of list) { const d = document.createElement('div'); d.className = 'crow'; d.innerHTML = `<i class="cdot" style="background:${esc(c.color)}"></i><div class="tx"><b>[${esc(c.tag)}] ${esc(c.name)}</b><small>${esc(c.msg || 'القائد: ' + (c.lname || ''))}${c.open === '1' ? '' : ' • 🔒 مقفول'}</small></div>`; const b = document.createElement('button'); b.className = 'cb'; b.textContent = clan ? (clan.id === c.id ? 'كلانك' : '👀 زيارة') : c.open === '1' ? '➕ انضم' : '👀 زيارة'; b.onclick = () => (clan || c.open !== '1' ? visit(c) : joinClan(c)); d.appendChild(b); el.appendChild(d); } };
+    const fill = list => { const el = panel.querySelector('#bList'); if (!el) return; el.innerHTML = list.length ? '' : 'ما في كلانات هنا لسه — كن أول واحد ينشئ كلان!'; for (const c of list) { const d = document.createElement('div'); d.className = 'crow'; d.innerHTML = `<i class="cdot" style="background:${esc(c.color)}"></i>${flagIc(c.flag)}<div class="tx"><b>[${esc(c.tag)}] ${esc(c.name)}</b><small>${esc(c.msg || 'القائد: ' + (c.lname || ''))}${c.open === '1' ? '' : ' • 🔒 مقفول'}</small></div>`; const b = document.createElement('button'); b.className = 'cb'; b.textContent = clan ? (clan.id === c.id ? 'كلانك' : '👀 زيارة') : c.open === '1' ? '➕ انضم' : '👀 زيارة'; b.onclick = () => (clan || c.open !== '1' ? visit(c) : joinClan(c)); d.appendChild(b); el.appendChild(d); } };
     Clan.board().then(fill).catch(e => { const el = panel.querySelector('#bList'); if (el) el.textContent = errText(e); });
     panel._fill = fill;
   }
@@ -506,7 +548,8 @@ export function createClans(THREE, o) {
   }
   function afterClanChange() { clanB = null; war = null; resUI(); warUI(); loadWar(); connect().catch(() => {}); if (clan) refreshNear(clan.id); }
   panel.addEventListener('click', async e => {
-    const b = e.target.closest('[data-p],[data-col]'); if (!b) return;
+    const b = e.target.closest('[data-p],[data-col],[data-flag]'); if (!b) return;
+    if (b.dataset.flag !== undefined && !b.dataset.p) { panel.dataset.flag = b.dataset.flag; panel.querySelectorAll('[data-flag]').forEach(x => x.classList.toggle('on', x === b)); return; }
     if (b.dataset.col) { panel.dataset.col = b.dataset.col; panel.querySelectorAll('[data-col]').forEach(x => (x.style.outline = x === b ? '3px solid #fff' : '')); return; }
     const p = b.dataset.p;
     if (p === 'close') closePanel();
@@ -520,11 +563,12 @@ export function createClans(THREE, o) {
       b.disabled = true; out.textContent = 'بنبحث عن أرض فاضية…';
       try {
         if ((await Clan.find(name)).length) { out.textContent = 'الاسم ده مستخدم — اختار اسم تاني'; b.disabled = false; return; }
-        const cid = await Clan.create(ids.uid, ids.pid, o.me.name, name, tag, panel.dataset.col, panel.querySelector('#cnOpen').checked);
+        const cid = await Clan.create(ids.uid, ids.pid, o.me.name, name, tag, panel.dataset.col, panel.querySelector('#cnOpen').checked, panel.dataset.flag || '');
         clan = await Clan.get(cid); big('🚩 كلان ' + name + ' اتأسس!', 2200); afterClanChange(); visit(clan);
       } catch (err) { out.textContent = 'تعذّر: ' + errText(err); b.disabled = false; }
     }
-    else if (p === 'saveInfo') { try { const c = { ...clan, msg: panel.querySelector('#cMsg').value.trim().slice(0, 80), open: panel.querySelector('#cOpen').checked ? '1' : '0' }; delete c.id; await Clan.setInfo(clan.id, c); Object.assign(clan, c); say('✔ اتحفظ', 1500); } catch (err) { say(errText(err), 2500); } }
+    else if (p === 'saveInfo') { try { const c = { ...clan, msg: panel.querySelector('#cMsg').value.trim().slice(0, 80), open: panel.querySelector('#cOpen').checked ? '1' : '0', flag: okFlag(panel.dataset.flag) ? panel.dataset.flag : '' }; delete c.id; const flagChanged = (clan.flag || '') !== c.flag; await Clan.setInfo(clan.id, c); Object.assign(clan, c);
+        if (flagChanged) { const d = await Clan.builds(clan.id); if (d) { d.flag = c.flag; await Clan.saveBuilds(clan.id, d, d.ut); clanB = d; renderPlot(clan.id, d); resUI(); rtc && rtc.reliable({ t: 'bld', c: clan.id }); } } say('✔ اتحفظ', 1500); } catch (err) { say(errText(err), 2500); } }
     else if (p === 'leave') {
       if (!confirm(clan.leader === ids.uid ? 'متأكد؟ الكلان وكل مبانيه بيتحذفوا.' : 'تطلع من الكلان؟')) return;
       try { if (clan.leader === ids.uid) await Clan.disband(clan.id, ids.uid); else await Clan.leave(ids.uid); const old = clan.id; clan = null; plots.delete(old); refreshNear(old); closePanel(); say('طلعت من الكلان', 2000); afterClanChange(); }
