@@ -50,7 +50,9 @@ export class IslandRTC {
     if (this.busy || this.dead) return;
     this.busy = true;
     try {
+      const t0 = performance.now();
       const room = await this.req('GET', 'rt/' + this.room);
+      globalThis.__ping = Math.round(performance.now() - t0);   // زمن الرد من الخادم (ms) — يظهر في شريط الحالة
       const now = Date.now();
       const seen = new Set();
       for (const [pid, p] of Object.entries(room || {})) {

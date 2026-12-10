@@ -3283,6 +3283,8 @@ function runGame(THREE){
     ctx.fillStyle='#3ddc84'; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(0,-7); ctx.lineTo(5,6); ctx.lineTo(0,3); ctx.lineTo(-5,6); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
+  // علامة البنق: أخضر ≤150ms، أصفر ≤300ms، أحمر غير كده
+  const pingTag=ms=>{ const c=ms<=150?'#3ddc84':ms<=300?'#f5c542':'#ff5a5a'; return ` | <span style="color:${c}">📶 ${ms} ms</span>`; };
   function loop(now){
     requestAnimationFrame(loop);
     if(SET.fps===30&&now-last<29)return;   // سقف 30 إطار لتوفير البطارية
@@ -3381,7 +3383,7 @@ function runGame(THREE){
         if(!SET.adapt)r=PR_MAX;
         else if(fps<tg*.88)r=Math.max(.5,prNow-.12); else if(fps>=tg*.97&&prNow<PR_MAX)r=Math.min(PR_MAX,prNow+.06);
         if(Math.abs(r-prNow)>.01){ prNow=r; renderer.setPixelRatio(r); renderer.setSize(innerWidth,innerHeight); } }
-      const st={solo:'',connecting:' | جاري الاتصال…',online:(net&&net.mode==='online-rtc'?' | أونلاين 🌍':' | أونلاين محلي ✓'),reconnecting:' | إعادة الاتصال…',error:' | خطأ اتصال',full:' | الغرفة ممتلئة'}[netState];
+      const st={solo:'',connecting:' | جاري الاتصال…',online:(net&&net.mode==='online-rtc'?' | أونلاين 🌍':' | أونلاين محلي ✓'),reconnecting:' | إعادة الاتصال…',error:' | خطأ اتصال',full:' | الغرفة ممتلئة'}[netState]+(netState==='online'&&globalThis.__ping!=null?pingTag(globalThis.__ping):'');
       $('info').innerHTML=`${CHARS[selected].name} | FPS ${fps} | ${h>0.02?'DAY':'NIGHT'}${net?' | لاعبون '+(remotes.size+1):''}${st}${net?'<br>'+net.label:''}`;
     }
   }

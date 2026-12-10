@@ -363,7 +363,7 @@ export function createClans(THREE, o) {
     const box = $('.ipeers'); if (!rtc) { box.innerHTML = ''; return; }
     const rows = [o.me.name + ' (أنا)']; for (const [pid, p] of rtc.peers) rows.push((p.connected ? '👤 ' : '… ') + p.info.name + (others.get(pid) && others.get(pid).enemy ? ' ⚔️' : ''));
     box.innerHTML = rows.map(t => `<span>${esc(t)}</span>`).join('');
-    $('.ttl').textContent = '⚔️ ' + roomName + ' • ' + (rtc.connectedCount() + 1) + ' لاعب';
+    $('.ttl').textContent = '⚔️ ' + roomName + ' • ' + (rtc.connectedCount() + 1) + ' لاعب' + (globalThis.__ping != null ? ' • 📶 ' + globalThis.__ping + ' ms' : '');
   }
   const gone = pid => { const r = others.get(pid); if (!r) return; scene.remove(r.a); others.delete(pid); chips(); };
   async function connect() {
