@@ -32,8 +32,8 @@ export function buildCharacter(THREE, cfg) {
   const M = (c, r = .8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
   const add = (geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = shadow; parent.add(o); return o; };
   const box = (w, h, d, mat, p, x, y, z, sh = false) => add(new THREE.BoxGeometry(w, h, d), mat, p, x, y, z, sh);
-  const ball = (r, mat, p, x, y, z, sh = false) => add(new THREE.SphereGeometry(r, 16, 12), mat, p, x, y, z, sh);
-  const tube = (r1, r2, h, mat, p, x, y, z, sh = true) => add(new THREE.CylinderGeometry(r1, r2, h, 16), mat, p, x, y, z, sh);
+  const ball = (r, mat, p, x, y, z, sh = false) => add(new THREE.SphereGeometry(r, 26, 18), mat, p, x, y, z, sh);
+  const tube = (r1, r2, h, mat, p, x, y, z, sh = true) => add(new THREE.CylinderGeometry(r1, r2, h, 28, 2), mat, p, x, y, z, sh);
   const group = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
 
   // نسيج القماش: خشونة دقيقة بتكسر لمعة البلاستيك وتدّي إحساس القماش الحقيقي
@@ -213,7 +213,7 @@ export function buildWeapon(THREE, key) {
   const m2 = new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .45, metalness: .7 });
   const glassM = new THREE.MeshStandardMaterial({ color: 0x4aa8ff, roughness: .1, metalness: .3, emissive: 0x0a3a66, emissiveIntensity: .8 });
   const dot = new THREE.MeshBasicMaterial({ color: 0xff3030 });
-  const cyl = (r, h, x, y, z, m = b, rx = Math.PI / 2) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); return o; };
+  const cyl = (r, h, x, y, z, m = b, rx = Math.PI / 2) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); return o; };
   const steel = new THREE.MeshStandardMaterial({ color: 0xc4c9cf, roughness: .22, metalness: .95 });
   const brass = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: .3, metalness: .9 });   // نحاس طارد الظروف
   if (key === 'knife') { box(.035, .04, .12, 0, 0, 0, w); for (let i = 0; i < 3; i++) box(.038, .042, .008, 0, 0, -.03 + i * .03, m2); box(.08, .02, .025, 0, 0, .07, b); box(.012, .052, .24, 0, .005, .2, steel); box(.004, .02, .2, 0, .02, .2, new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: .1, metalness: 1 })); }
