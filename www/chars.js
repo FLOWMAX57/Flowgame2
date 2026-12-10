@@ -209,12 +209,13 @@ export function buildWeapon(THREE, key) {
   const a = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: .5, metalness: .6 });
   const b = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: .4, metalness: .85 });
   const w = new THREE.MeshStandardMaterial({ color: 0x5a3d26, roughness: .8 });
-  const box = (sx, sy, sz, x, y, z, m = a, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); };
+  const box = (sx, sy, sz, x, y, z, m = a, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); return o; };
   const m2 = new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .45, metalness: .7 });
   const glassM = new THREE.MeshStandardMaterial({ color: 0x4aa8ff, roughness: .1, metalness: .3, emissive: 0x0a3a66, emissiveIntensity: .8 });
   const dot = new THREE.MeshBasicMaterial({ color: 0xff3030 });
   const cyl = (r, h, x, y, z, m = b, rx = Math.PI / 2) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); return o; };
   const steel = new THREE.MeshStandardMaterial({ color: 0xc4c9cf, roughness: .22, metalness: .95 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: .3, metalness: .9 });   // نحاس طارد الظروف
   if (key === 'knife') { box(.035, .04, .12, 0, 0, 0, w); for (let i = 0; i < 3; i++) box(.038, .042, .008, 0, 0, -.03 + i * .03, m2); box(.08, .02, .025, 0, 0, .07, b); box(.012, .052, .24, 0, .005, .2, steel); box(.004, .02, .2, 0, .02, .2, new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: .1, metalness: 1 })); }
   else if (key === 'rifle') {
     box(.065, .1, .42, 0, .075, .12); box(.07, .02, .3, 0, .13, .13, m2);                       // الجسم + سكة علوية
