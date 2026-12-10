@@ -61,7 +61,7 @@ service cloud.firestore {
       allow delete: if request.auth != null && (resource.data.toUid == request.auth.uid || resource.data.fromUid == request.auth.uid);
     }
     match /wallets/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
       allow write: if (request.auth != null && request.auth.uid == uid) || isAdmin();
     }
     match /shop/{id} {
