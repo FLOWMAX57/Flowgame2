@@ -234,8 +234,10 @@ export function createClans(THREE, o) {
   const saveInv = () => { try { localStorage[INV_KEY] = JSON.stringify(inv); } catch {} resUI(); };
   let ids = null, clan = null, clanB = null, war = null, hp = MAX_HP, dead = 0;
   function resUI() {
-    $('.rw').textContent = '🪵 ' + inv.w + (clanB ? ' • مخزن ' + clanB.bank.w : '');
-    $('.ri').textContent = '⛓ ' + inv.i + (clanB ? ' • مخزن ' + clanB.bank.i : '');
+    $('.rw').textContent = '🪵 ' + inv.w + (clanB ? ' (مخزن الكلان: ' + clanB.bank.w + ')' : '');
+    $('.rw').title = 'خشب معاك — ومخزن الكلان';
+    $('.ri').textContent = '⛓ ' + inv.i + (clanB ? ' (مخزن الكلان: ' + clanB.bank.i + ')' : '');
+    $('.ri').title = 'حديد معاك — ومخزن الكلان';
     $('.rc').innerHTML = clan ? `<i class="cdot" style="background:${esc(clan.color)}"></i>${flagIc(clan.flag, 16)}[${esc(clan.tag)}] ${esc(clan.name)}` : 'بدون كلان — افتح 📜';
     $('.chp i').style.width = Math.max(0, hp) + '%';
   }
