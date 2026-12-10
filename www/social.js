@@ -1,5 +1,6 @@
 // الملفات الشخصية + الأصدقاء + اللاعبين المتصلين (Firestore عبر REST، نفس هوية الحساب/المجهول)
 import { identity, myId } from './cloud.js';
+export const idToken = async () => (await identity()).token;
 const BASE = 'https://firestore.googleapis.com/v1/projects/last-signal-ba7da/databases/(default)/documents';
 const ONLINE_MS = 150000;
 

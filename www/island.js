@@ -1,5 +1,5 @@
 // جزيرة الأصدقاء الكبيرة: عالم 3D + فعاليات (صيد سمك، رماية، صيد بالقوس، خيل، سباق، غروب من المنارة) + شبكة WebRTC وصوت قريبين
-import { IslandRTC } from './rtc.js';
+import { IslandRTC } from './rtdb.js';
 import { DANCES } from './chars.js';
 import { buildWorld, groundH, slopeAt, onLand, buildHorse, animateHorse, TRACK, MT, R_LAND } from './world.js';
 
