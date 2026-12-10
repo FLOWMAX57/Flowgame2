@@ -259,7 +259,13 @@ export function createClans(THREE, o) {
   }
   const home = () => clan ? plotCenter(+clan.id.slice(1)) : HUB;
   const sp0 = home();
-  const me = { x: sp0.x + 2, z: sp0.z + 3, ry: Math.PI, vx: 0, vz: 0, v: 0, a: avatar(o.me.char, o.me.outfit, o.me.name), swing: 0 };
+  const me = { x: sp0.x + 2, y: 0, z: sp0.z + 3, ry: Math.PI, vx: 0, vz: 0, v: 0, a: avatar(o.me.char, o.me.outfit, o.me.name), swing: 0 };
+  // صعود البرج + المنظار: up.on = فوق البرج، up.scope = وضع المنظار
+  const up = { on: false, scope: false, tx: 0, tz: 0 };
+  const scopeEl = document.createElement('div');
+  scopeEl.style.cssText = 'position:absolute;inset:0;pointer-events:none;display:none;background:radial-gradient(circle at 50% 50%,transparent 36%,rgba(0,0,0,.94) 37%)';
+  scopeEl.innerHTML = '<div style="position:absolute;left:50%;top:50%;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;border:2px solid rgba(255,255,255,.55)"></div><div style="position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(255,255,255,.5)"></div><div style="position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(255,255,255,.5)"></div>';
+  cv.insertAdjacentElement('afterend', scopeEl);   // بعد الكانفس، عشان الـHUD يفضل فوق الفلتر
   const others = new Map();
 
   /* ---- المباني في المشهد (تتحمّل للقطع القريبة بس) ---- */
@@ -426,6 +432,14 @@ export function createClans(THREE, o) {
   /* ---- البناء ---- */
   let ghost = null;
   const inMyPlot = () => clan && plotAt(me.x, me.z) === +clan.id.slice(1);
+  // أقرب برج حراسة لأرضك وانتَ قريب منه
+  const nearOwnTower = () => { const rec = clan && plots.get(clan.id); if (!rec || !rec.towers) return null; return rec.towers.find(t => Math.hypot(t.x - me.x, t.z - me.z) < 3.2) || null; };
+  function climbUp() {
+    const t = nearOwnTower(); if (!t) return;
+    up.on = true; up.tx = t.x; up.tz = t.z; me.x = t.x; me.z = t.z; me.vx = me.vz = 0;
+    say('🗼 طلعت البرج — تقدر تستخدم المنظار', 1800);
+  }
+  function climbDown() { up.on = false; up.scope = false; say('⬇️ نزلت من البرج', 1200); }
   function startBuild(type) {
     closePanel(); if (!inMyPlot()) { say('🏗 البناء بس جوة أرض كلانك', 2500); return; }
     if (ghost) cancelGhost();
@@ -647,6 +661,9 @@ export function createClans(THREE, o) {
     if (dead) list.push(['', '💀 ' + Math.ceil(dead)]);
     else {
       if (ghost) { actsEl.innerHTML = ''; actSig = 'g'; return; }
+      if (up.on) list.push(['scope', up.scope ? '🔙 رجّع النظر' : '🔭 منظار'], ['down', '⬇️ نزول']);
+      else {
+      if (nearOwnTower()) list.push(['climb', '🪜 اطلع البرج']);
       if (nearNode()) list.push(['gather', nearNode().t === 'w' ? '🪓 اقطع' : '⛏ اجمع حديد']);
       if (Math.hypot(me.x - HUB.x, me.z - HUB.z) < 5) list.push(['board', '📜 اللوحة']);
       if (inMyPlot()) list.push(['build', '🔨 ابني']);
@@ -656,6 +673,7 @@ export function createClans(THREE, o) {
       if (war) list.push(['atk', '⚔️ اضرب']);
       if (clan && !inMyPlot()) list.push(['home', '🚩 أرضنا']);
       if (!clan && Math.hypot(me.x - HUB.x, me.z - HUB.z) > 30) list.push(['hub', '📜 للساحة']);
+      }
     }
     const sig = list.map(x => x.join()).join('|'); if (sig === actSig) return; actSig = sig;
     actsEl.innerHTML = list.map(([id, t]) => `<button data-z="${id}">${t}</button>`).join('');
@@ -672,7 +690,8 @@ export function createClans(THREE, o) {
     else if (d.g === 'ok') confirmBuild(); else if (d.g === 'rot') { if (ghost) ghost.r = (ghost.r + 1) & 3; } else if (d.g === 'no') cancelGhost();
     else if (d.z) {
       const z = d.z;
-      if (z === 'gather') gather(); else if (z === 'board') boardUI(); else if (z === 'build') boardUI('build'); else if (z === 'atk') attack();
+      if (z === 'climb') climbUp(); else if (z === 'down') climbDown(); else if (z === 'scope') { if (up.on) up.scope = !up.scope; }
+      else if (z === 'gather') gather(); else if (z === 'board') boardUI(); else if (z === 'build') boardUI('build'); else if (z === 'atk') attack();
       else if (z === 'dep') bank(1); else if (z === 'wd') bank(-1); else if (z === 'home') visit(clan); else if (z === 'hub') gpsTo({ x: HUB.x, z: HUB.z + 4 }, 'الساحة المركزية');
       else if (z.startsWith('demo:')) { if (confirm('تهدم المبنى؟ نص موارده بترجع للمخزن.')) demolish(clan.id, +z.slice(5)); }
       actSig = '';
@@ -681,7 +700,7 @@ export function createClans(THREE, o) {
 
   /* ---- تحكم (نفس الجزيرة) ---- */
   const keys = {}; let jx = 0, jy = 0, yaw = Math.PI, pitch = .42, joyId = null, lookId = null, lx = 0, ly = 0;
-  const kd = e => { keys[e.code] = e.type === 'keydown'; if (e.type === 'keydown' && e.code === 'KeyF') { if (nearNode()) gather(); else if (war) attack(); } };
+  const kd = e => { keys[e.code] = e.type === 'keydown'; if (e.type === 'keydown' && e.code === 'KeyF' && !up.on) { if (nearNode()) gather(); else if (war) attack(); } };
   addEventListener('keydown', kd); addEventListener('keyup', kd);
   const joy = $('.ijoy'), knob = joy.firstChild;
   const mv = e => { const r = joy.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } jx = dx; jy = dy; knob.style.transform = `translate(${dx * 38}px,${dy * 38}px)`; };
@@ -763,16 +782,22 @@ export function createClans(THREE, o) {
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     let ix = jx + ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0), iy = jy + ((keys.KeyS || keys.ArrowDown) ? 1 : 0) - ((keys.KeyW || keys.ArrowUp) ? 1 : 0);
     const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
-    if (dead > 0) { dead -= dt; ix = iy = 0; if (dead <= 0) { dead = 0; hp = MAX_HP; const h = home(); me.x = h.x + 2; me.z = h.z + 3; cam.on = 0; resUI(); say('رجعت لأرضكم', 1500); } }
-    const amp = Math.min(1, l), want = amp < .08 ? 0 : amp < .55 ? amp / .55 * 2.2 : 2.2 + (amp - .55) / .45 * 3.6;
+    if (dead > 0) { dead -= dt; ix = iy = 0; up.on = false; up.scope = false; if (dead <= 0) { dead = 0; hp = MAX_HP; const h = home(); me.x = h.x + 2; me.z = h.z + 3; cam.on = 0; resUI(); say('رجعت لأرضكم', 1500); } }
+    // لو اتحركت من البرج بأي طريقة (زيارة/تيليبورت) نزّلك
+    if (up.on && (Math.abs(me.x - up.tx) > .6 || Math.abs(me.z - up.tz) > .6)) climbDown();
+    // فوق البرج وقت الصعود/النزول: ما تتحرك
+    const tgtY = up.on ? 7.15 : 0; me.y += (tgtY - me.y) * Math.min(1, dt * 6); if (Math.abs(tgtY - me.y) < .01) me.y = tgtY;
+    if (up.on || me.y > .5) { ix = iy = 0; }
+    if (up.scope && !up.on) up.scope = false;
+    const amp = (up.on || me.y > .5) ? 0 : Math.min(1, l), want = amp < .08 ? 0 : amp < .55 ? amp / .55 * 2.2 : 2.2 + (amp - .55) / .45 * 3.6;
     const sy = Math.sin(yaw), cy = Math.cos(yaw), dx = ix * cy + iy * sy, dz = -ix * sy + iy * cy, dl = Math.hypot(dx, dz) || 1;
     const k = Math.min(1, dt * 14); me.vx += (dx / dl * want - me.vx) * k; me.vz += (dz / dl * want - me.vz) * k;
-    let [nx, nz] = collide(me.x + me.vx * dt, me.z + me.vz * dt);
-    if (inMap(nx, nz)) { me.x = nx; me.z = nz; }
+    if (up.on || me.y > .05) { me.x += me.vx * dt; me.z += me.vz * dt; }   // فوق/طالع البرج: بدون تصادم مع جسمه
+    else { const [nx, nz] = collide(me.x + me.vx * dt, me.z + me.vz * dt); if (inMap(nx, nz)) { me.x = nx; me.z = nz; } }
     const spd = Math.hypot(me.vx, me.vz); me.v += (spd - me.v) * Math.min(1, dt * 12);
     if (spd > .35) { let d = Math.atan2(me.vx, me.vz) - me.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); me.ry += d * Math.min(1, dt * 11); }
     const u = me.a.userData; u.walkT += me.v * dt * 3.6; me.swing = Math.max(0, me.swing - dt);
-    me.a.position.set(me.x, 0, me.z); me.a.rotation.y = me.ry; me.a.visible = !dead;
+    me.a.position.set(me.x, me.y, me.z); me.a.rotation.y = me.ry; me.a.visible = !dead;
     animateCharacter(me.a, u.walkT, Math.min(1, me.v / 5.2)); gpsUpdate(now / 1000);
     if (me.swing > 0 && u.arms) u.arms[1].rotation.x = -2.2 * Math.sin(me.swing / .3 * Math.PI);
     if (clan) setTag(me.a, o.me.name, clan.tag, clan.color);
@@ -806,9 +831,18 @@ export function createClans(THREE, o) {
     if ((uiT += dt) > .2) { uiT = 0; actions(); if (war) { warUI(); if (Date.now() > war.ends) { const w = war; loadWar().then(() => { if (!war) big(w.ka === w.kb ? '🤝 الحرب انتهت تعادل' : ((w.a === clan.id) === (w.ka > w.kb) ? '🏆 فزتوا بالحرب!' : '💀 خسرتوا الحرب'), 3500); }); war = null; } } }
     if ((warT += dt) > 20) { warT = 0; loadWar(); }
     if ((mapT += dt) > .3) { mapT = 0; drawMap(); }
-    const dist = 6, cx = me.x + Math.sin(yaw) * dist * Math.cos(pitch), cz = me.z + Math.cos(yaw) * dist * Math.cos(pitch), ty = 1.4, cy2 = ty + .1 + dist * Math.sin(pitch);
+    const dist = 6, cx = me.x + Math.sin(yaw) * dist * Math.cos(pitch), cz = me.z + Math.cos(yaw) * dist * Math.cos(pitch), ty = 1.4 + me.y, cy2 = ty + .1 + dist * Math.sin(pitch);
     if (!cam.on) { cam.on = 1; cam.p.set(cx, cy2, cz); cam.t.set(me.x, ty, me.z); }
     const ck = Math.min(1, dt * 9); cam.p.lerp(tmp.set(cx, cy2, cz), ck); cam.t.lerp(tmp.set(me.x, ty, me.z), ck);
+    const scoping = up.on && up.scope && me.y > 6;
+    if (scoping) {   // المنظار: العين فوق البرج، والاتجاه حسب السحب
+      const e = -(pitch - .25) * .8, ce = Math.cos(e);   // السحب لتحت = تبص لتحت أكتر
+      const eye = me.y + 3.3;   // فوق سقف البرج (القمة عند +2.75) عشان العين ما تبقى جوّاه
+      cam.p.set(me.x, eye, me.z); cam.t.set(me.x - Math.sin(yaw) * ce * 40, eye + Math.sin(e) * 40, me.z - Math.cos(yaw) * ce * 40);
+    }
+    const fovT = scoping ? 16 : 60;
+    if (Math.abs(camera.fov - fovT) > .05) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 8); camera.updateProjectionMatrix(); }
+    scopeEl.style.display = scoping ? 'block' : 'none';
     camera.position.copy(cam.p); camera.lookAt(cam.t);
     sun.position.set(me.x + SUN.x * 80, SUN.y * 80, me.z + SUN.z * 80); sun.target.position.set(me.x, 0, me.z);
     renderer.render(scene, camera);
