@@ -545,9 +545,42 @@ export function createClans(THREE, o) {
     Clan.board().then(fill).catch(e => { const el = panel.querySelector('#bList'); if (el) el.textContent = errText(e); });
     panel._fill = fill;
   }
-  function visit(c) { const p = plotCenter(+c.id.slice(1)), own = clan && c.id === clan.id; me.x = p.x + (own ? 2 : 0); me.z = p.z + (own ? 6 : HALF + 3); me.ry = Math.PI; cam.on = 0; closePanel(); refreshNear(c.id); say('🚶 وصلت أرض ' + c.name, 2000); }
+  /* ---------- GPS: أسهم على الأرض في الشوارع لحدي الوجهة (بدل النقل الفوري) ---------- */
+  const gpsHud = document.createElement('div'); gpsHud.style.cssText = 'position:absolute;top:calc(92px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(10,12,18,.85);color:#fff;border:1px solid #e0b42f;border-radius:14px;padding:6px 12px;font-size:14px;display:none;z-index:6;gap:8px;align-items:center;direction:rtl';
+  gpsHud.innerHTML = '<span>🧭</span><b id="gpsT"></b><button style="background:#ffffff22;color:#fff;border:0;border-radius:8px;padding:3px 9px;font:inherit">✕</button>'; root.appendChild(gpsHud);
+  const chev = new THREE.Shape(); chev.moveTo(0, .9); chev.lineTo(.8, -.5); chev.lineTo(0, -.1); chev.lineTo(-.8, -.5); chev.closePath();
+  const gpsMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .95, side: THREE.DoubleSide, depthWrite: false });
+  const gpsMeshes = []; for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(new THREE.ShapeGeometry(chev), gpsMat); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 5; scene.add(m); gpsMeshes.push(m); }
+  const nearLine = (v, off, step) => Math.round((v - off) / step) * step + off;   // شوارع الخريطة: x = 40k+20 , z = 40m
+  let nav = null;
+  function gpsTo(T, label) {
+    const sx0 = nearLine(me.x, 20, CELL), sz0 = nearLine(me.z, 0, CELL), sz1 = nearLine(T.z, 0, CELL), sx1 = nearLine(T.x, 20, CELL);
+    const W = [{ x: me.x, z: sz0 }, { x: sx1, z: sz0 }, { x: sx1, z: sz1 }, { x: T.x, z: sz1 }, { x: T.x, z: T.z }];
+    nav = { W, T, label, i: 0 }; cam.on = 0; closePanel(); say('🧭 اتبع الأسهم الصفراء لـ ' + label, 2500);
+  }
+  function gpsStop() { nav = null; gpsHud.style.display = 'none'; gpsMeshes.forEach(m => (m.visible = false)); }
+  gpsHud.querySelector('button').onclick = gpsStop;
+  function gpsUpdate(t) {
+    if (!nav) return;
+    const dT = Math.hypot(nav.T.x - me.x, nav.T.z - me.z);
+    if (dT < 4) { say('✅ وصلت ' + nav.label, 2500); gpsStop(); return; }
+    while (nav.i < nav.W.length - 1 && Math.hypot(nav.W[nav.i].x - me.x, nav.W[nav.i].z - me.z) < 3.5) nav.i++;
+    const pts = [{ x: me.x, z: me.z }, ...nav.W.slice(nav.i)]; let rest = 0; for (let i = 1; i < pts.length; i++) rest += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    gpsHud.style.display = 'flex'; gpsHud.querySelector('#gpsT').textContent = nav.label + ' — ' + Math.round(rest) + ' م';
+    let n = 0, seg = 0, off = 2.5 + (t * 3 % 3.5);   // الأسهم بتتحرك للأمام
+    while (n < gpsMeshes.length && seg < pts.length - 1) {
+      const a = pts[seg], b = pts[seg + 1], L = Math.hypot(b.x - a.x, b.z - a.z);
+      if (off > L) { off -= L; seg++; continue; }
+      const k = off / L, m = gpsMeshes[n++]; m.position.set(a.x + (b.x - a.x) * k, .12, a.z + (b.z - a.z) * k);
+      m.rotation.z = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI; m.visible = true; off += 3.5;
+    }
+    for (; n < gpsMeshes.length; n++) gpsMeshes[n].visible = false;
+  }
+  function visit(c, force) {
+    if (!force) { const p = plotCenter(+c.id.slice(1)), own = clan && c.id === clan.id; return gpsTo({ x: p.x + (own ? 2 : 0), z: p.z + (own ? 6 : HALF + 3) }, own ? 'أرض الكلان' : 'كلان ' + c.name); }
+ const p = plotCenter(+c.id.slice(1)), own = clan && c.id === clan.id; me.x = p.x + (own ? 2 : 0); me.z = p.z + (own ? 6 : HALF + 3); me.ry = Math.PI; cam.on = 0; closePanel(); refreshNear(c.id); say('🚶 وصلت أرض ' + c.name, 2000); }
   async function joinClan(c) {
-    try { await Clan.join(ids.uid, ids.pid, o.me.name, c.id); clan = c; big('🛡 انضميت لـ ' + c.name, 1800); afterClanChange(); visit(c); }
+    try { await Clan.join(ids.uid, ids.pid, o.me.name, c.id); clan = c; big('🛡 انضميت لـ ' + c.name, 1800); afterClanChange(); visit(c, true); }
     catch (e) { say('تعذّر الانضمام: ' + errText(e), 3000); }
   }
   function afterClanChange() { clanB = null; war = null; resUI(); warUI(); loadWar(); connect().catch(() => {}); if (clan) refreshNear(clan.id); }
@@ -570,7 +603,7 @@ export function createClans(THREE, o) {
       try {
         if ((await Clan.find(name)).length) { out.textContent = 'الاسم ده مستخدم — اختار اسم تاني'; b.disabled = false; return; }
         const cid = await Clan.create(ids.uid, ids.pid, o.me.name, name, tag, panel.dataset.col, panel.querySelector('#cnOpen').checked, panel.dataset.flag || '');
-        clan = await Clan.get(cid); big('🚩 كلان ' + name + ' اتأسس!', 2200); afterClanChange(); visit(clan);
+        clan = await Clan.get(cid); big('🚩 كلان ' + name + ' اتأسس!', 2200); afterClanChange(); visit(clan, true);
       } catch (err) { out.textContent = 'تعذّر: ' + errText(err); b.disabled = false; }
     }
     else if (p === 'saveInfo') { try { const c = { ...clan, msg: panel.querySelector('#cMsg').value.trim().slice(0, 80), open: panel.querySelector('#cOpen').checked ? '1' : '0', flag: okFlag(panel.dataset.flag) ? panel.dataset.flag : '' }; delete c.id; const flagChanged = (clan.flag || '') !== c.flag; await Clan.setInfo(clan.id, c); Object.assign(clan, c);
@@ -631,7 +664,7 @@ export function createClans(THREE, o) {
     else if (d.z) {
       const z = d.z;
       if (z === 'gather') gather(); else if (z === 'board') boardUI(); else if (z === 'build') boardUI('build'); else if (z === 'atk') attack();
-      else if (z === 'dep') bank(1); else if (z === 'wd') bank(-1); else if (z === 'home') visit(clan); else if (z === 'hub') { me.x = HUB.x; me.z = HUB.z + 4; cam.on = 0; }
+      else if (z === 'dep') bank(1); else if (z === 'wd') bank(-1); else if (z === 'home') visit(clan); else if (z === 'hub') gpsTo({ x: HUB.x, z: HUB.z + 4 }, 'الساحة المركزية');
       else if (z.startsWith('demo:')) { if (confirm('تهدم المبنى؟ نص موارده بترجع للمخزن.')) demolish(clan.id, +z.slice(5)); }
       actSig = '';
     }
@@ -697,7 +730,7 @@ export function createClans(THREE, o) {
     if (spd > .35) { let d = Math.atan2(me.vx, me.vz) - me.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); me.ry += d * Math.min(1, dt * 11); }
     const u = me.a.userData; u.walkT += me.v * dt * 3.6; me.swing = Math.max(0, me.swing - dt);
     me.a.position.set(me.x, 0, me.z); me.a.rotation.y = me.ry; me.a.visible = !dead;
-    animateCharacter(me.a, u.walkT, Math.min(1, me.v / 5.2));
+    animateCharacter(me.a, u.walkT, Math.min(1, me.v / 5.2)); gpsUpdate(now / 1000);
     if (me.swing > 0 && u.arms) u.arms[1].rotation.x = -2.2 * Math.sin(me.swing / .3 * Math.PI);
     if (clan) setTag(me.a, o.me.name, clan.tag, clan.color);
     if (ghost) ghostPlace();
