@@ -951,7 +951,9 @@ async function runUpdate(say,prog,remObj){
   say('جاري تنزيل التحديث…');
   try{ await navigator.serviceWorker.register('./sw.js').catch(()=>{}); }catch{}
   try{
-    const c=await caches.open('ls-cache-v3'), files=UPDATE_FILES.filter(f=>f!=='update.json');
+    try{ if(!remObj){ remObj=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); } }catch{}
+    const extra=(remObj&&Array.isArray(remObj.files)?remObj.files:[]).filter(f=>typeof f==='string'&&/^[\w./-]+$/.test(f)&&!f.includes('..'));
+    const c=await caches.open('ls-cache-v3'), files=[...new Set([...UPDATE_FILES,...extra])].filter(f=>f!=='update.json');
     let ok=0, failed=[], i=0, meta=null;
     for(const f of files){
       try{ const bytes=await ghFile(f); await c.put('./'+f,new Response(bytes,{headers:{'Content-Type':CTYPE(f)}})); ok++; }
@@ -1462,6 +1464,11 @@ async function openIsland(room,roomName,title){
   }
   islBusy=false;
 }
+// ملف جديد ممكن ما يكون في الكاش (التحديث من نسخة قديمة بينزّل قايمتها هي): ننزّله من GitHub ونخزّنه
+async function ensureFile(f){
+  try{ const r=await fetch('./'+f,{method:'HEAD',cache:'no-store'}); if(r.ok)return; }catch{}
+  try{ const c=await caches.open('ls-cache-v3'); if(await c.match('./'+f))return; const bytes=await ghFile(f); await c.put('./'+f,new Response(bytes,{headers:{'Content-Type':CTYPE(f)}})); }catch{}
+}
 // ماب الكلانات (عام للكل): نفس طريقة فتح الجزيرة
 async function openClans(){
   if(isl||islBusy)return; islBusy=true;
@@ -1470,6 +1477,7 @@ async function openClans(){
   try{
     if(!await hasNet()){ fail('🌐 ماب الكلانات محتاج إنترنت — اتصل وجرب تاني'); islBusy=false; return; }
     islStep(25,'تحميل محرك 3D…');
+    await ensureFile('clans.js');   // اللي حدّث من نسخة قديمة ما نزّل clans.js لأن قايمة ملفات النسخة القديمة ما فيها
     const [THREE,{createClans}]=await Promise.all([loadThree(),import('./clans.js')]);
     islStep(55,'جاري تجهيز الحساب…');
     const myPid=await Cloud.myId(); if(!myPid)throw new Error('OFFLINE');
