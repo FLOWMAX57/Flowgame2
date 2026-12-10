@@ -928,15 +928,23 @@ const UPDATE_FILES=['update.json','index.html','net.js','chars.js','music.js','l
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
 const CTYPE=f=>f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.js')?'text/javascript':f.endsWith('.png')?'image/png':'application/octet-stream';
-async function ghRaw(f){   // احتياطي لما يخلص حد طلبات GitHub API (60 في الساعة)
+// raw.githubusercontent.com ما بيرجع CORS، فما نقدر نقرأ محتواه من جوا تطبيق مثبّت — نسيبو كمحاولة أخيرة بس.
+// jsDelivr (cdn.jsdelivr.net) بيعكس نفس ملفات GitHub وبيرجع CORS كامل، وما محدود بـ 60 طلب/ساعة زي GitHub API —
+// فهو الاحتياطي الحقيقي لما حد API يوصل حده (بيصير كتير لما كذا جهاز ع نفس شبكة/IP).
+async function ghRaw(f){
   const r=await fetch('https://raw.githubusercontent.com/FLOWMAX57/Flowgame2/main/www/'+f+'?t='+Date.now(),{cache:'no-store'});
   if(!r.ok) throw new Error('HTTP_'+r.status); return new Uint8Array(await r.arrayBuffer());
 }
+async function ghCdn(f){
+  const r=await fetch('https://cdn.jsdelivr.net/gh/FLOWMAX57/Flowgame2@main/www/'+f,{cache:'no-store'});
+  if(!r.ok) throw new Error('HTTP_'+r.status); return new Uint8Array(await r.arrayBuffer());
+}
+async function ghFallback(f){ try{ return await ghCdn(f); }catch{ return ghRaw(f); } }
 async function ghFile(f){
-  let r; try{ r=await fetch(GH_API+f+'?ref=main&t='+Date.now(),{cache:'no-store'}); }catch{ return ghRaw(f); }
-  if(!r.ok){ if(r.status===403||r.status===429||r.status>=500) return ghRaw(f); throw new Error('HTTP_'+r.status); }
+  let r; try{ r=await fetch(GH_API+f+'?ref=main&t='+Date.now(),{cache:'no-store'}); }catch{ return ghFallback(f); }
+  if(!r.ok){ if(r.status===403||r.status===429||r.status>=500) return ghFallback(f); throw new Error('HTTP_'+r.status); }
   const j=await r.json();
-  if(j.encoding!=='base64'||typeof j.content!=='string'||!j.content) return ghRaw(f);   // ملفات أكبر من 1MB الـ API ما بيرجع محتواها
+  if(j.encoding!=='base64'||typeof j.content!=='string'||!j.content) return ghFallback(f);   // ملفات أكبر من 1MB الـ API ما بيرجع محتواها
   const bin=atob(j.content.replace(/\n/g,'')), bytes=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
   return bytes;
