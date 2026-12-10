@@ -1522,7 +1522,7 @@ async function openClans(){
     await isl.ready;
     islStep(100); load.classList.add('hidden'); logEvent('⚔️ دخلت ماب الكلانات');
   }catch(e){
-    const m=e&&e.message, t=m==='DENIED'?'قاعدة البيانات رافضة — انشر قواعد Firestore الجديدة (FIREBASE.md)':(m==='OFFLINE'||/HTTP_|fetch|Failed/i.test(m||''))?'🌐 ما قدرنا نتصل بالإنترنت — جرب تاني':'تعذّر فتح ماب الكلانات';
+    const m=e&&e.message, t=m==='DENIED'?'قاعدة البيانات رافضة — انشر قواعد Firestore الجديدة (FIREBASE.md)':(m==='OFFLINE'||/HTTP_|fetch|Failed/i.test(m||''))?'🌐 ما قدرنا نتصل بالإنترنت — جرب تاني':'تعذّر فتح ماب الكلانات ('+(m||'?').slice(0,80)+')';
     fail(t);
   }
   islBusy=false;
