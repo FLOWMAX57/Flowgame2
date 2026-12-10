@@ -68,6 +68,40 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+    // ===== ماب الكلانات =====
+    function clanOf(uid) { return get(/databases/$(database)/documents/clan_members/$(uid)).data.clan; }
+    function isMember(cid) { return request.auth != null && exists(/databases/$(database)/documents/clan_members/$(request.auth.uid)) && clanOf(request.auth.uid) == cid; }
+    function leads(cid) { return request.auth != null && get(/databases/$(database)/documents/clans/$(cid)).data.leader == request.auth.uid; }
+    match /clans/{cid} {
+      allow read: if request.auth != null;
+      // 500 قطعة: p0..p499، والمنشئ هو القائد
+      allow create: if request.auth != null && cid.matches('p([0-9]|[1-9][0-9]|[1-4][0-9][0-9])')
+        && request.resource.data.leader == request.auth.uid && request.resource.data.name is string && request.resource.data.name.size() <= 14;
+      allow update: if request.auth != null && resource.data.leader == request.auth.uid && request.resource.data.leader == resource.data.leader;
+      allow delete: if request.auth != null && resource.data.leader == request.auth.uid;
+    }
+    match /clan_members/{uid} {
+      allow read: if request.auth != null;
+      // تنضم بنفسك لكلان فاتح، أو تسجل نفسك قائد لكلانك
+      allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.data.uid == uid
+        && ((request.resource.data.role == 'member' && get(/databases/$(database)/documents/clans/$(request.resource.data.clan)).data.open == '1')
+         || (request.resource.data.role == 'leader' && leads(request.resource.data.clan)));
+      // تطلع بنفسك، أو القائد يطرد
+      allow delete: if request.auth != null && (request.auth.uid == uid || leads(resource.data.clan));
+    }
+    match /clan_builds/{cid} {
+      allow read: if request.auth != null;
+      allow write: if isMember(cid) && (request.resource == null || request.resource.data.b.size() < 20000);
+    }
+    match /clan_wars/{id} {
+      allow read: if request.auth != null;
+      allow create: if leads(request.resource.data.a) && request.resource.data.ka == 0 && request.resource.data.kb == 0;
+      // عدّاد القتلى بس، وبيزيد واحد واحد، ومن أعضاء الكلانين
+      allow update: if (isMember(resource.data.a) || isMember(resource.data.b))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ka', 'kb'])
+        && request.resource.data.ka <= resource.data.ka + 1 && request.resource.data.kb <= resource.data.kb + 1
+        && request.time.toMillis() < resource.data.ends + 60000;
+    }
   }
 }
 ```
@@ -75,3 +109,6 @@ service cloud.firestore {
 **قواعد جديدة (معرّف اللاعب + شحن العملات + المتجر)**: لازم تنشر القواعد الكاملة اللي فوق دي مرة واحدة في Firestore → Rules → Publish، وإلا ميزات "شحن عملات" و"المتجر" في لوحة الإدارة بترفض العمليات برسالة "مرفوض".
 
 حساب الإدارة لازم يكون إيميله **موثّق** — الدخول بي Google بيوثّقه تلقائياً.
+
+
+**ماب الكلانات**: القواعد فوق فيها جزء «ماب الكلانات» (clans, clan_members, clan_builds, clan_wars). انسخ القواعد الكاملة وانشرها مرة واحدة، وإلا الماب بيقول «قاعدة البيانات رافضة».

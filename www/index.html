@@ -290,6 +290,10 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       <div class="t">👥 الفرقة <span id="qcPartyState" style="color:#3ddc84;font-size:10px">1/4</span></div>
       <div class="d" id="qcPartyTxt">اعزم أصدقاءك المتصلين يلعبوا معاك</div>
     </div>
+    <div class="glass qcard" id="qcClans">
+      <div class="t">⚔️ الكلانات</div>
+      <div class="d">ابني مملكة كلانك وحارب الكلانات التانية</div>
+    </div>
     <div class="glass qcard" id="qcMp">
       <div class="t">🎮 لعب جماعي <span id="qcMpState" style="color:#3ddc84;font-size:10px"></span></div>
       <div class="d">أنشئ غرفة أو انضم لأصحابك أوف لاين</div>
@@ -335,6 +339,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <button class="pbtn alt sm" id="join">انضمام</button>
     <button class="pbtn alt sm" id="scan">بحث عن غرف قريبة</button>
     <button class="pbtn sm" id="pubMap" style="margin-top:8px">🌍 الخريطة العامة (أونلاين)</button>
+    <button class="pbtn sm" id="clanMap" style="margin-top:8px;background:linear-gradient(#b8361e,#7a1f12)">⚔️ ماب الكلانات — ابني مملكتك</button>
     <div id="rooms"></div>
     <div style="margin-top:14px;border-top:1px solid #ffffff14;padding-top:10px">
       <label>🌐 أونلاين (عبر الإنترنت — بدون حاجة لنفس الشبكة)</label>
@@ -917,7 +922,7 @@ $('joinOnline').onclick=async()=>{
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const UPDATE_FILES=['update.json','index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','rtc.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
+const UPDATE_FILES=['update.json','index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','clans.js','rtc.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
 // GitHub Pages/raw ما بيرجعوا ترويسة CORS، فما نقدر نقرأ محتواهم من جوا تطبيق مثبّت.
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
@@ -1457,6 +1462,32 @@ async function openIsland(room,roomName,title){
   }
   islBusy=false;
 }
+// ماب الكلانات (عام للكل): نفس طريقة فتح الجزيرة
+async function openClans(){
+  if(isl||islBusy)return; islBusy=true;
+  const load=$('islLoad'); load.classList.remove('hidden'); islStep(5,'نتأكد من الإنترنت…');
+  const fail=m=>{ load.classList.add('hidden'); if(isl){ try{isl.dispose();}catch{} isl=null; } $('menu').classList.remove('hidden'); if(lobby)lobby.resume(); try{Media.Songs.scale=1; Media.Songs.apply();}catch{} islToast(m); };
+  try{
+    if(!await hasNet()){ fail('🌐 ماب الكلانات محتاج إنترنت — اتصل وجرب تاني'); islBusy=false; return; }
+    islStep(25,'تحميل محرك 3D…');
+    const [THREE,{createClans}]=await Promise.all([loadThree(),import('./clans.js')]);
+    islStep(55,'جاري تجهيز الحساب…');
+    const myPid=await Cloud.myId(); if(!myPid)throw new Error('OFFLINE');
+    islStep(70,'بناء الأرض…'); await new Promise(r=>setTimeout(r,30));
+    const nm=(localStorage.ls_name||$('pname').value||'لاعب').slice(0,12);
+    $('menu').classList.add('hidden'); if(lobby)lobby.pause(); try{Media.Songs.scale=.3; Media.Songs.apply();}catch{}
+    isl=createClans(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,quality:SET.q,myPid,ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
+    isl.onExit=closeIsland; isl.onLost=m=>{ closeIsland().then(()=>islToast(m)); };
+    islStep(88,'تحميل الكلانات…');
+    await isl.ready;
+    islStep(100); load.classList.add('hidden'); logEvent('⚔️ دخلت ماب الكلانات');
+  }catch(e){
+    const m=e&&e.message, t=m==='DENIED'?'قاعدة البيانات رافضة — انشر قواعد Firestore الجديدة (FIREBASE.md)':(m==='OFFLINE'||/HTTP_|fetch|Failed/i.test(m||''))?'🌐 ما قدرنا نتصل بالإنترنت — جرب تاني':'تعذّر فتح ماب الكلانات';
+    fail(t);
+  }
+  islBusy=false;
+}
+$('clanMap').onclick=()=>openClans(); $('qcClans').onclick=()=>openClans();
 async function closeIsland(){
   const i=isl; isl=null; if(!i)return; await i.dispose();
   $('menu').classList.remove('hidden'); if(lobby)lobby.resume(); try{Media.Songs.scale=1; Media.Songs.apply();}catch{}

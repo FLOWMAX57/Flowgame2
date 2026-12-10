@@ -1,0 +1,685 @@
+// ماب الكلانات: أرض فاضية فيها 500 قطعة. كل كلان يحجز قطعة، يجمعوا خشب وحديد من الغابات والخردة بين القطع،
+// ويبنوا (بيت/سور/بوابة/برج/مخزن/علم). المباني محفوظة في Firestore والكل بيشوفها. الحرب: القائد يعلن، والقتال مباشر 30 دقيقة.
+// اللاعبين الأحياء بيتشافوا عبر WebRTC (غرفة لكل كلان، أو غرفة حرب مشتركة بين الكلانين، أو غرف عامة للبدون كلان).
+import { IslandRTC } from './rtc.js';
+import { call, query, toDoc, fromDoc, me as myIds } from './social.js';
+
+/* ---------------- الخريطة ---------------- */
+export const COLS = 25, ROWS = 20, CELL = 40, PLOT = 28, HALF = PLOT / 2, PLOTS = COLS * ROWS;   // 500 قطعة
+const MAP_W = COLS * CELL, MAP_H = ROWS * CELL, HUB = { x: 20, z: 0 };
+export const plotCenter = i => ({ x: (i % COLS - 12) * CELL, z: ((i / COLS | 0) - 9.5) * CELL });
+export function plotAt(x, z) {
+  const c = Math.round(x / CELL + 12), r = Math.round(z / CELL + 9.5);
+  if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return -1;
+  const i = r * COLS + c, p = plotCenter(i);
+  return Math.abs(x - p.x) <= HALF && Math.abs(z - p.z) <= HALF ? i : -1;
+}
+const inMap = (x, z) => Math.abs(x) < MAP_W / 2 - 6 && Math.abs(z) < MAP_H / 2 - 6;
+
+/* ---------------- المباني ---------------- */
+export const BUILDS = {
+  house: { n: 'بيت', ic: '🏠', w: 10, i: 8, sx: 5, sz: 5, hp: 400 },
+  wall: { n: 'سور', ic: '🧱', w: 4, i: 2, sx: 6, sz: .7, hp: 300 },
+  gate: { n: 'بوابة', ic: '🚪', w: 6, i: 4, sx: 6, sz: .9, hp: 350 },
+  tower: { n: 'برج حراسة', ic: '🗼', w: 12, i: 10, sx: 3, sz: 3, hp: 500 },
+  store: { n: 'مخزن', ic: '📦', w: 15, i: 6, sx: 6, sz: 4, hp: 400 },
+  flag: { n: 'علم الكلان', ic: '🚩', w: 3, i: 2, sx: .6, sz: .6, hp: 100 },
+};
+const MAX_BUILDS = 80, WAR_MS = 30 * 60 * 1000, TOWER_R = 14, HIT_R = 2.8, MAX_HP = 100;
+export const CLAN_COLORS = ['#e0453a', '#2f8fe0', '#2fbf5a', '#e0b42f', '#9b4ae0', '#e07a2f', '#2fd0c8', '#e04a9b'];
+const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+
+/* ---------------- Firestore ---------------- */
+const DOCS = 'projects/last-signal-ba7da/databases/(default)/documents';
+const J = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
+export const Clan = {
+  async mine(uid) { const d = await call('GET', '/clan_members/' + uid); return d ? fromDoc(d) : null; },
+  async get(cid) { const d = await call('GET', '/clans/' + cid); return d ? fromDoc(d) : null; },
+  async builds(cid) {
+    const d = await call('GET', '/clan_builds/' + cid); if (!d) return null;
+    const o = fromDoc(d); return { ...o, b: J(o.b, []), bank: { w: 0, i: 0, ...J(o.bank, {}) }, ut: d.updateTime };
+  },
+  async saveBuilds(cid, o, ut) {
+    const doc = toDoc({ name: o.name, tag: o.tag, color: o.color, b: JSON.stringify(o.b), bank: JSON.stringify(o.bank), ts: Date.now() });
+    return call('PATCH', '/clan_builds/' + cid + (ut ? '?currentDocument.updateTime=' + encodeURIComponent(ut) : ''), doc);
+  },
+  async create(uid, pid, myName, name, tag, color, open) {
+    for (let k = 0; k < 10; k++) {
+      // نفضّل القطع القريبة من الساحة، وبعداك أي قطعة
+      const ring = Math.min(9, 2 + k), c = 12 + ((Math.random() * 2 - 1) * ring | 0), r = 9 + ((Math.random() * 2 - 1) * ring * .8 | 0);
+      const plot = Math.max(0, Math.min(ROWS - 1, r)) * COLS + Math.max(0, Math.min(COLS - 1, c)), cid = 'p' + plot;
+      try { await call('PATCH', '/clans/' + cid + '?currentDocument.exists=false', toDoc({ name, tag, color, leader: uid, lpid: pid, lname: myName, open: open ? '1' : '0', msg: '', ts: Date.now() })); }
+      catch (e) { if (/EXISTS|HTTP_400|HTTP_412|DENIED/.test(e.message)) { if (e.message === 'DENIED' && k > 2) throw e; continue; } throw e; }
+      await this.join(uid, pid, myName, cid, 'leader');
+      await this.saveBuilds(cid, { name, tag, color, b: [['flag', 0, 0, 0, Date.now() % 1e6]], bank: { w: 0, i: 0 } });
+      return cid;
+    }
+    throw new Error('NO_PLOT');
+  },
+  join(uid, pid, myName, cid, role = 'member') { return call('PATCH', '/clan_members/' + uid, toDoc({ uid, pid, name: myName, clan: cid, role, ts: Date.now() })); },
+  leave(uid) { return call('DELETE', '/clan_members/' + uid); },
+  async disband(cid, uid) { await call('DELETE', '/clan_builds/' + cid).catch(() => {}); await call('DELETE', '/clans/' + cid).catch(() => {}); await this.leave(uid); },
+  setInfo(cid, c) { return call('PATCH', '/clans/' + cid, toDoc(c)); },
+  board() { return query('clans', [['open', 'EQUAL', '1']], 40); },
+  async find(name) { return query('clans', [['name', 'EQUAL', String(name).trim()]], 10); },
+  members(cid) { return query('clan_members', [['clan', 'EQUAL', cid]], 60); },
+  async wars(cid) {
+    const [a, b] = await Promise.all([query('clan_wars', [['a', 'EQUAL', cid]], 20), query('clan_wars', [['b', 'EQUAL', cid]], 20)]);
+    return [...a, ...b].sort((x, y) => y.ts - x.ts);
+  },
+  declare(me, them) {
+    const id = me.id + '_' + them.id + '_' + Date.now();
+    return call('PATCH', '/clan_wars/' + id, toDoc({ a: me.id, b: them.id, an: me.name, bn: them.name, ac: me.color, bc: them.color, ka: 0, kb: 0, ts: Date.now(), ends: Date.now() + WAR_MS })).then(() => id);
+  },
+  kill(warId, side) {
+    return call('POST', ':commit', { writes: [{ transform: { document: DOCS + '/clan_wars/' + warId, fieldTransforms: [{ fieldPath: side, increment: { integerValue: '1' } }] } }] });
+  },
+};
+
+/* ---------------- المشهد ---------------- */
+export function createClans(THREE, o) {
+  const { CHARS, buildCharacter, applyOutfit, animateCharacter } = o;
+  const root = document.createElement('div'); root.id = 'isl'; root.className = 'cln';
+  root.innerHTML = `<canvas></canvas>
+  <style>
+  #isl.cln .cres{position:absolute;top:calc(54px + env(safe-area-inset-top));right:10px;display:flex;flex-direction:column;gap:5px;align-items:flex-end;direction:rtl;pointer-events:none}
+  #isl.cln .cres span{background:rgba(10,12,18,.7);color:#fff;border-radius:14px;padding:4px 10px;font-size:14px;border:1px solid #ffffff22}
+  #isl.cln .chp{position:absolute;bottom:calc(166px + env(safe-area-inset-bottom));left:22px;width:130px;height:10px;border-radius:6px;background:#0008;border:1px solid #fff5;overflow:hidden;pointer-events:none}
+  #isl.cln .chp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#e0453a,#2fbf5a);transition:width .2s}
+  #isl.cln .cwar{position:absolute;top:calc(54px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(120,20,20,.85);color:#fff;border-radius:14px;padding:6px 14px;font-size:13px;direction:rtl;border:1px solid #ff8a8a66;white-space:nowrap}
+  #isl.cln .cwar.hidden,#isl.cln .cpanel.hidden,#isl.cln .cghost.hidden{display:none}
+  #isl.cln .cpanel{position:absolute;inset:calc(50px + env(safe-area-inset-top)) 8px 8px;margin:auto;max-width:620px;background:rgba(12,14,20,.96);color:#fff;border-radius:16px;border:1px solid #ffffff2a;padding:12px 14px;overflow:auto;direction:rtl;z-index:5;font-size:14px}
+  #isl.cln .cpanel h3{margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;font-size:17px}
+  #isl.cln .cpanel button{font-family:inherit}
+  #isl.cln .cb{padding:9px 14px;border-radius:12px;border:1px solid #ffffff33;background:linear-gradient(#1e8fb8,#126080);color:#fff;font-weight:700;font-size:14px;margin:3px}
+  #isl.cln .cb.red{background:linear-gradient(#c3242b,#8a161b)}#isl.cln .cb.gry{background:#ffffff18}#isl.cln .cb:disabled{opacity:.45}
+  #isl.cln .crow{display:flex;gap:8px;align-items:center;background:#ffffff0d;border:1px solid #ffffff1a;border-radius:12px;padding:8px 10px;margin:6px 0}
+  #isl.cln .crow .tx{flex:1;min-width:0}#isl.cln .crow small{display:block;color:#9aa3b5;font-size:11px}
+  #isl.cln .cdot{width:14px;height:14px;border-radius:50%;display:inline-block;vertical-align:middle;margin-left:6px;border:1px solid #fff8}
+  #isl.cln .cin{width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #ffffff33;background:#ffffff12;color:#fff;font-family:inherit;font-size:14px;margin:4px 0}
+  #isl.cln .csub{color:#9aa3b5;font-size:12px;margin:4px 0}
+  #isl.cln .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+  #isl.cln .cgrid button{padding:10px;border-radius:12px;border:1px solid #ffffff2a;background:#ffffff10;color:#fff;font-family:inherit;text-align:center}
+  #isl.cln .cgrid button b{display:block;font-size:22px}#isl.cln .cgrid button small{color:#c9d1e0}
+  #isl.cln .cghost{position:absolute;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;direction:rtl}
+  #isl.cln .cghost button{padding:11px 16px;border-radius:22px;font-size:15px;font-weight:700;color:#fff;border:1px solid #ffffff55;background:rgba(14,16,22,.85)}
+  #isl.cln .cghost .ok{background:linear-gradient(#26a65b,#157a3f)}#isl.cln .cghost .no{background:rgba(120,30,30,.85)}
+  #isl.cln .iacts{max-width:60vw}
+  </style>
+  <div class="itop"><button class="ib" data-a="exit" aria-label="خروج">✕</button><div class="ttl">⚔️ ماب الكلانات</div><button class="ib mic" data-a="mic" aria-label="المايك">🔇</button><button class="ib" data-a="board" aria-label="لوحة الكلانات">📜</button></div>
+  <canvas class="imap" width="240" height="240"></canvas>
+  <div class="cres"><span class="rw">🪵 0</span><span class="ri">⛓ 0</span><span class="rc"></span></div>
+  <div class="cwar hidden"></div>
+  <div class="ipeers" style="top:calc(150px + env(safe-area-inset-top))"></div><div class="imsg"></div><div class="ibig hidden"></div>
+  <div class="ijoy"><i></i></div><div class="chp"><i></i></div>
+  <div class="iacts"></div>
+  <div class="cghost hidden"><button class="ok" data-g="ok">✔ ابني</button><button data-g="rot">⟳ لف</button><button class="no" data-g="no">✕</button></div>
+  <div class="cpanel hidden"></div>`;
+  document.body.appendChild(root);
+  const $ = s => root.querySelector(s), cv = $('canvas'), msg = $('.imsg'), bigEl = $('.ibig'), actsEl = $('.iacts'), mapCv = $('.imap'), panel = $('.cpanel'), warEl = $('.cwar');
+  const say = (t, ms = 3500) => { msg.textContent = t; msg.style.opacity = t ? 1 : 0; clearTimeout(say.t); if (t && ms) say.t = setTimeout(() => (msg.style.opacity = 0), ms); };
+  const big = (t, ms = 1200) => { bigEl.textContent = t; bigEl.classList.toggle('hidden', !t); clearTimeout(big.t); if (t && ms) big.t = setTimeout(() => bigEl.classList.add('hidden'), ms); };
+
+  /* ---- محرك ---- */
+  const LOW = o.quality === 'low', SH = !LOW;
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !LOW, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LOW ? 1 : 1.6));
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .1, 400);
+  scene.background = new THREE.Color(0x9cc6e4); scene.fog = new THREE.Fog(0x9cc6e4, 70, 260);
+  if (SH) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+  scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x4a5a3a, 1.05));
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.8); scene.add(sun, sun.target);
+  if (SH) { sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -30; c.right = c.top = 30; c.near = 5; c.far = 150; sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; }
+  const SUN = new THREE.Vector3(.45, .8, .3).normalize();
+
+  /* ---- الأرض: خامة وحدة مرسومة فيها كل القطع ---- */
+  {
+    const c = document.createElement('canvas'); c.width = 1500; c.height = 1200; const g = c.getContext('2d'), k = c.width / MAP_W;
+    g.fillStyle = '#5e8a3e'; g.fillRect(0, 0, c.width, c.height);
+    for (let n = 0; n < 2500; n++) { g.fillStyle = Math.random() < .5 ? '#56803a' : '#679446'; g.fillRect(Math.random() * c.width, Math.random() * c.height, 2 + Math.random() * 4, 2 + Math.random() * 4); }
+    g.fillStyle = '#a58c62'; for (let r = 0; r <= ROWS; r++) g.fillRect(0, (r * CELL - 2) * k, c.width, 4 * k); for (let q = 0; q <= COLS; q++) g.fillRect((q * CELL - 2) * k, 0, 4 * k, c.height);
+    for (let i = 0; i < PLOTS; i++) { const p = plotCenter(i), x = (p.x + MAP_W / 2 - HALF) * k, z = (p.z + MAP_H / 2 - HALF) * k; g.fillStyle = '#7a9a52'; g.fillRect(x, z, PLOT * k, PLOT * k); g.strokeStyle = '#d8d2a8aa'; g.lineWidth = 1; g.setLineDash([3, 3]); g.strokeRect(x, z, PLOT * k, PLOT * k); }
+    g.setLineDash([]); g.fillStyle = '#c9b38a'; g.beginPath(); g.arc((HUB.x + MAP_W / 2) * k, (HUB.z + MAP_H / 2) * k, 9 * k, 0, 7); g.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(MAP_W, MAP_H), new THREE.MeshStandardMaterial({ map: t, roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = SH; scene.add(ground);
+    const out = new THREE.Mesh(new THREE.PlaneGeometry(MAP_W * 3, MAP_H * 3), new THREE.MeshStandardMaterial({ color: 0x4e7434, roughness: 1 }));
+    out.rotation.x = -Math.PI / 2; out.position.y = -.05; scene.add(out);
+  }
+  // حدود الخريطة: جبال/صخور بسيطة عشان ما تحس بالفراغ
+  {
+    const rg = new THREE.ConeGeometry(14, 22, 6), rm = new THREE.MeshStandardMaterial({ color: 0x7d7b70, flatShading: true, roughness: 1 });
+    const pts = []; for (let x = -MAP_W / 2; x <= MAP_W / 2; x += 26) pts.push([x, -MAP_H / 2 - 10], [x, MAP_H / 2 + 10]); for (let z = -MAP_H / 2; z <= MAP_H / 2; z += 26) pts.push([-MAP_W / 2 - 10, z], [MAP_W / 2 + 10, z]);
+    const im = new THREE.InstancedMesh(rg, rm, pts.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    pts.forEach(([x, z], n) => { const h = .6 + Math.random() * .8; m4.compose(new THREE.Vector3(x, 22 * h / 2 - 1, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6), s.set(1 + Math.random() * .5, h, 1 + Math.random() * .5)); im.setMatrixAt(n, m4); });
+    scene.add(im);
+  }
+
+  /* ---- لوحة الإعلانات في الساحة ---- */
+  const woodM = new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: .85 }), darkWoodM = new THREE.MeshStandardMaterial({ color: 0x4e3320, roughness: .9 });
+  const stoneM = new THREE.MeshStandardMaterial({ color: 0x9a968c, roughness: .95 }), ironM = new THREE.MeshStandardMaterial({ color: 0x5d6168, roughness: .5, metalness: .6 });
+  const roofM = new THREE.MeshStandardMaterial({ color: 0x8e3a2a, roughness: .8 });
+  function textTex(lines, w = 512, h = 320, bg = '#e9dcc0') {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+    g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = '#3a2a1a'; g.textAlign = 'center'; g.direction = 'rtl';
+    lines.forEach(([t, sz], n) => { g.font = 'bold ' + sz + 'px sans-serif'; g.fillText(t, w / 2, 60 + n * (sz + 22)); });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  {
+    const b = new THREE.Group(); b.position.set(HUB.x, 0, HUB.z);
+    for (const sx of [-1.6, 1.6]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.25, 3.2, .25), darkWoodM); p.position.set(sx, 1.6, 0); b.add(p); }
+    const bd = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2, .15), woodM); bd.position.y = 2.1; b.add(bd);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 1.75), new THREE.MeshStandardMaterial({ map: textTex([['📜 لوحة الكلانات', 54], ['أنشئ كلان أو انضم لواحد', 34], ['واعلن الحروب من هنا', 34]]), roughness: .9 }));
+    face.position.set(0, 2.1, .08); b.add(face); const f2 = face.clone(); f2.rotation.y = Math.PI; f2.position.z = -.08; b.add(f2);
+    const rf = new THREE.Mesh(new THREE.BoxGeometry(4, .15, .7), roofM); rf.position.y = 3.2; b.add(rf);
+    b.traverse(m => { if (m.isMesh) { m.castShadow = SH; } }); scene.add(b);
+  }
+
+  /* ---- موارد: أشجار (خشب) وخردة (حديد) في الممرات بين القطع ---- */
+  let seed = 1337; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const nodes = [];
+  for (let i = 0; i < PLOTS; i++) {
+    const p = plotCenter(i);
+    const gapX = p.x + CELL / 2, gapZ = p.z + CELL / 2;
+    for (let n = 0; n < 2; n++) nodes.push({ t: 'w', x: gapX + (rnd() - .5) * 7, z: p.z + (rnd() - .5) * 30 });
+    nodes.push({ t: 'w', x: p.x + (rnd() - .5) * 30, z: gapZ + (rnd() - .5) * 7 });
+    nodes.push({ t: 'i', x: p.x + (rnd() - .5) * 26, z: gapZ + (rnd() - .5) * 6 });
+    if (rnd() < .5) nodes.push({ t: 'i', x: gapX + (rnd() - .5) * 6, z: p.z + (rnd() - .5) * 26 });
+  }
+  for (let n = nodes.length - 1; n >= 0; n--) { const q = nodes[n]; if (!inMap(q.x, q.z) || Math.hypot(q.x - HUB.x, q.z - HUB.z) < 9) nodes.splice(n, 1); }
+  for (const q of nodes) { q.max = q.t === 'w' ? 5 : 3; q.left = q.max; q.back = 0; q.s = .8 + rnd() * .5; q.r = rnd() * 6; }
+  const trees = nodes.filter(q => q.t === 'w'), scraps = nodes.filter(q => q.t === 'i');
+  const trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .32, 2.6, 6), darkWoodM, trees.length);
+  const crownIM = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 3.6, 7), new THREE.MeshStandardMaterial({ color: 0x2f6b2c, flatShading: true, roughness: .9 }), trees.length);
+  const scrapIM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.75, 0), new THREE.MeshStandardMaterial({ color: 0x7b5a44, metalness: .5, roughness: .6, flatShading: true }), scraps.length);
+  trunkIM.castShadow = crownIM.castShadow = SH; scene.add(trunkIM, crownIM, scrapIM);
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  function nodeMatrix(q, n) {
+    const alive = q.left > 0, k = alive ? q.s * (.65 + .35 * q.left / q.max) : 0.0001;
+    if (q.t === 'w') {
+      M4.compose(V.set(q.x, 1.3 * k, q.z), Q.setFromAxisAngle(UP, q.r), SC.set(k, k, k)); trunkIM.setMatrixAt(n, M4);
+      M4.compose(V.set(q.x, (2.6 + 1.6) * k, q.z), Q, SC.set(k, k, k)); crownIM.setMatrixAt(n, M4);
+      trunkIM.instanceMatrix.needsUpdate = crownIM.instanceMatrix.needsUpdate = true;
+    } else { M4.compose(V.set(q.x, .35 * k, q.z), Q.setFromAxisAngle(UP, q.r), SC.set(k * 1.3, k * .7, k)); scrapIM.setMatrixAt(n, M4); scrapIM.instanceMatrix.needsUpdate = true; }
+  }
+  trees.forEach((q, n) => { q.n = n; nodeMatrix(q, n); }); scraps.forEach((q, n) => { q.n = n; nodeMatrix(q, n); });
+
+  /* ---- حالة اللاعب ---- */
+  const INV_KEY = 'ls_cln_inv';
+  const inv = { w: 0, i: 0, ...J(localStorage[INV_KEY], {}) };
+  const saveInv = () => { try { localStorage[INV_KEY] = JSON.stringify(inv); } catch {} resUI(); };
+  let ids = null, clan = null, clanB = null, war = null, hp = MAX_HP, dead = 0;
+  function resUI() {
+    $('.rw').textContent = '🪵 ' + inv.w + (clanB ? ' • مخزن ' + clanB.bank.w : '');
+    $('.ri').textContent = '⛓ ' + inv.i + (clanB ? ' • مخزن ' + clanB.bank.i : '');
+    $('.rc').innerHTML = clan ? `<i class="cdot" style="background:${esc(clan.color)}"></i>[${esc(clan.tag)}] ${esc(clan.name)}` : 'بدون كلان — افتح 📜';
+    $('.chp i').style.width = Math.max(0, hp) + '%';
+  }
+
+  /* ---- شخصيات ---- */
+  function sprite(text, color = '#fff') {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+    x.font = 'bold 28px system-ui,Tahoma'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#000'; x.strokeText(text, 128, 42); x.fillStyle = color; x.fillText(text, 128, 42);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, fog: false })); s.scale.set(1.9, .48, 1); s.renderOrder = 10; return s;
+  }
+  function avatar(char, outfit, name) {
+    const a = buildCharacter(THREE, CHARS[char] || CHARS[Object.keys(CHARS)[0]]); try { applyOutfit(a, outfit || {}); } catch {}
+    a.userData.walkT = 0; setTag(a, name, ''); scene.add(a); return a;
+  }
+  function setTag(a, name, tag, color) {
+    const k = name + '|' + tag + '|' + color; if (a.userData.tagK === k) return; a.userData.tagK = k;
+    if (a.userData.nm) { a.remove(a.userData.nm); a.userData.nm.material.map.dispose(); a.userData.nm.material.dispose(); }
+    const s = sprite((tag ? '[' + tag + '] ' : '') + name, color || '#fff'); s.position.y = 2.35; a.add(s); a.userData.nm = s;
+  }
+  const home = () => clan ? plotCenter(+clan.id.slice(1)) : HUB;
+  const sp0 = home();
+  const me = { x: sp0.x + 2, z: sp0.z + 3, ry: Math.PI, vx: 0, vz: 0, v: 0, a: avatar(o.me.char, o.me.outfit, o.me.name), swing: 0 };
+  const others = new Map();
+
+  /* ---- المباني في المشهد (تتحمّل للقطع القريبة بس) ---- */
+  const plots = new Map();   // cid → {g, data, t, cols:[{x,z,hx,hz,gate,own}], towers:[]}
+  function buildMesh(type, color) {
+    const g = new THREE.Group(), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = SH; m.receiveShadow = SH; g.add(m); return m; };
+    const cm = new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#888'), roughness: .8 });
+    if (type === 'house') {
+      add(new THREE.BoxGeometry(5, 3, 5), woodM, 0, 1.5, 0);
+      const r = add(new THREE.ConeGeometry(4.1, 2.2, 4), roofM, 0, 4.1, 0); r.rotation.y = Math.PI / 4;
+      add(new THREE.BoxGeometry(1.1, 2, .1), darkWoodM, 0, 1, 2.52); add(new THREE.BoxGeometry(.9, .7, .1), cm, 1.5, 1.9, 2.52);
+    } else if (type === 'wall') { add(new THREE.BoxGeometry(6, 2.6, .7), stoneM, 0, 1.3, 0); for (let x = -2.5; x <= 2.5; x += 1.25) add(new THREE.BoxGeometry(.6, .5, .75), stoneM, x, 2.85, 0); }
+    else if (type === 'gate') {
+      add(new THREE.BoxGeometry(1.5, 3.4, .9), stoneM, -2.25, 1.7, 0); add(new THREE.BoxGeometry(1.5, 3.4, .9), stoneM, 2.25, 1.7, 0);
+      add(new THREE.BoxGeometry(6, .7, .9), stoneM, 0, 3.75, 0); const d = add(new THREE.BoxGeometry(3, 2.9, .15), ironM, 0, 1.45, 0); d.material = ironM; add(new THREE.BoxGeometry(3, .35, .2), cm, 0, 3.2, .4);
+    } else if (type === 'tower') {
+      for (const [x, z] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) add(new THREE.BoxGeometry(.35, 7, .35), darkWoodM, x, 3.5, z);
+      add(new THREE.BoxGeometry(3.4, .3, 3.4), woodM, 0, 7, 0); add(new THREE.BoxGeometry(3.4, .9, .15), woodM, 0, 7.6, 1.65); add(new THREE.BoxGeometry(3.4, .9, .15), woodM, 0, 7.6, -1.65);
+      const r = add(new THREE.ConeGeometry(2.6, 1.8, 4), cm, 0, 9, 0); r.rotation.y = Math.PI / 4;
+    } else if (type === 'store') {
+      add(new THREE.BoxGeometry(6, 3.2, 4), woodM, 0, 1.6, 0); const r = add(new THREE.CylinderGeometry(2.1, 2.1, 6.1, 10, 1, false, 0, Math.PI), roofM, 0, 3.2, 0); r.rotation.z = Math.PI / 2; r.rotation.y = Math.PI / 2;
+      add(new THREE.BoxGeometry(2.2, 2.4, .1), darkWoodM, 0, 1.2, 2.02); add(new THREE.BoxGeometry(.6, .6, .6), woodM, 2.4, .3, 2.4); add(new THREE.BoxGeometry(.6, .6, .6), woodM, -2.4, .3, 2.4);
+    } else if (type === 'flag') {
+      add(new THREE.CylinderGeometry(.08, .1, 6, 6), ironM, 0, 3, 0);
+      const f = add(new THREE.PlaneGeometry(2, 1.2, 6, 1), new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#888'), side: THREE.DoubleSide, roughness: .9 }), 1, 5.3, 0); g.userData.cloth = f;
+    }
+    return g;
+  }
+  // صندوق تصادم محاذي للمحاور (الدوران مضاعفات 90°)
+  const footprint = (type, x, z, r) => { const d = BUILDS[type], q = (r | 0) % 2; return { x, z, hx: (q ? d.sz : d.sx) / 2, hz: (q ? d.sx : d.sz) / 2, gate: type === 'gate' }; };
+  function renderPlot(cid, data) {
+    const old = plots.get(cid); if (old && old.g) { scene.remove(old.g); old.g.traverse(m => { if (m.geometry) m.geometry.dispose(); }); }
+    const i = +cid.slice(1), c = plotCenter(i), g = new THREE.Group(); g.position.set(c.x, 0, c.z);
+    const rec = { g, data, t: performance.now(), cols: [], towers: [], cloths: [], stores: [] };
+    if (data) {
+      const tint = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), new THREE.MeshBasicMaterial({ color: new THREE.Color(data.color || '#888'), transparent: true, opacity: .16, depthWrite: false }));
+      tint.rotation.x = -Math.PI / 2; tint.position.y = .03; g.add(tint);
+      const tg = sprite('[' + (data.tag || '') + '] ' + (data.name || ''), data.color || '#fff'); tg.scale.set(5, 1.25, 1); tg.position.set(0, 8.5, 0); g.add(tg);
+      for (const [type, bx, bz, r] of data.b || []) {
+        if (!BUILDS[type]) continue; const m = buildMesh(type, data.color); m.position.set(bx, 0, bz); m.rotation.y = (r | 0) * Math.PI / 2; g.add(m);
+        const f = footprint(type, c.x + bx, c.z + bz, r); if (type !== 'flag') rec.cols.push(f);
+        if (type === 'tower') rec.towers.push({ x: c.x + bx, z: c.z + bz }); if (type === 'store') rec.stores.push({ x: c.x + bx, z: c.z + bz });
+        if (m.userData.cloth) rec.cloths.push(m.userData.cloth);
+      }
+    }
+    scene.add(g); plots.set(cid, rec); return rec;
+  }
+  let loading = 0;
+  async function refreshNear(force) {
+    if (loading > 2) return;
+    const R = 75, now = performance.now(), want = [];
+    for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) {
+      const i = r * COLS + q, c = plotCenter(i), d = Math.hypot(c.x - me.x, c.z - me.z), cid = 'p' + i, rec = plots.get(cid);
+      if (d > 150 && rec) { scene.remove(rec.g); plots.delete(cid); continue; }
+      if (d < R && (!rec || now - rec.t > 90000 || (force && cid === force))) want.push([d, cid]);
+    }
+    want.sort((a, b) => a[0] - b[0]);
+    for (const [, cid] of want.slice(0, 3)) {
+      loading++; const ph = plots.get(cid) || { t: now, g: null, cols: [], towers: [], cloths: [], stores: [] }; ph.t = now; plots.set(cid, ph);
+      Clan.builds(cid).then(d => { renderPlot(cid, d); if (clan && cid === clan.id) { clanB = d; resUI(); } }).catch(() => {}).finally(() => loading--);
+    }
+  }
+
+  /* ---- شبكة ---- */
+  let rtc = null, roomName = '', live = true, speak = {};
+  function chips() {
+    const box = $('.ipeers'); if (!rtc) { box.innerHTML = ''; return; }
+    const rows = [o.me.name + ' (أنا)']; for (const [pid, p] of rtc.peers) rows.push((p.connected ? '👤 ' : '… ') + p.info.name + (others.get(pid) && others.get(pid).enemy ? ' ⚔️' : ''));
+    box.innerHTML = rows.map(t => `<span>${esc(t)}</span>`).join('');
+    $('.ttl').textContent = '⚔️ ' + roomName + ' • ' + (rtc.connectedCount() + 1) + ' لاعب';
+  }
+  const gone = pid => { const r = others.get(pid); if (!r) return; scene.remove(r.a); others.delete(pid); chips(); };
+  async function connect() {
+    if (rtc) { const old = rtc; rtc = null; for (const pid of [...others.keys()]) gone(pid); try { await old.leave(); } catch {} }
+    let room;
+    if (war) { room = 'clw-' + war.id; roomName = 'ساحة الحرب'; }
+    else if (clan) { room = 'cln-' + clan.id; roomName = clan.name; }
+    else { room = 'clp-' + (1 + ((Number(o.myPid) || 0) % 10)); roomName = 'ماب الكلانات'; }
+    const r = new IslandRTC({
+      room, voice: false, name: o.me.name, char: o.me.char, outfit: o.me.outfit, ice: o.ice,
+      on: {
+        peer(pid, info, up, st) { if (st === 'closed' || st === 'failed') { gone(pid); return; } if (!others.has(pid)) others.set(pid, { a: avatar(info.char, J(info.o, info.o), info.name), name: info.name, x: me.x, z: me.z, tx: me.x, tz: me.z, ry: 0, tr: 0, v: 0, got: false, c: '', hp: MAX_HP }); if (up) say('✔ دخل ' + info.name, 2000); chips(); },
+        left(pid) { gone(pid); },
+        msg(pid, m) {
+          const q = others.get(pid); if (!q) return;
+          if (m.t === 'p') { if (![m.x, m.z, m.r].every(Number.isFinite) || !inMap(m.x, m.z)) return; q.tx = m.x; q.tz = m.z; q.tr = m.r; q.sw = m.w | 0; if (!q.got) { q.got = true; q.x = m.x; q.z = m.z; } q.c = String(m.c || ''); q.cn = String(m.cn || ''); q.cc = String(m.cc || '#fff'); q.enemy = isEnemy(q.c); setTag(q.a, q.name, q.cn, q.enemy ? '#ff6a5a' : q.cc); }
+          else if (m.t === 'hit' && m.to === rtc.pid) hurt(Math.min(40, m.d | 0), q);
+          else if (m.t === 'kill' && m.by === rtc.pid) gotKill(q);
+          else if (m.t === 'bld' && clan && m.c === clan.id) refreshNear(clan.id);
+        }
+      }
+    });
+    rtc = r; await r.join(); if (rtc !== r) { r.leave(); return; } chips();
+  }
+  const isEnemy = c => !!(war && clan && c && ((war.a === clan.id && c === war.b) || (war.b === clan.id && c === war.a)));
+
+  /* ---- قتال ---- */
+  function hurt(d, from) {
+    if (dead || !war || (from && !from.enemy)) return;
+    hp -= d; resUI(); root.style.boxShadow = 'inset 0 0 80px #e0202088'; setTimeout(() => (root.style.boxShadow = ''), 180);
+    if (hp <= 0) {
+      dead = 3; hp = 0; big('💀 اتقتلت' + (from ? ' — ' + from.name : ''), 2400);
+      if (from && rtc) rtc.reliable({ t: 'kill', by: [...others.entries()].find(e => e[1] === from)?.[0] });
+      else if (!from && war) Clan.kill(war.id, war.a === clan.id ? 'kb' : 'ka').catch(() => {});   // البرج قتلك: النقطة للكلان التاني
+    }
+  }
+  function gotKill(q) { if (!war || !clan) return; big('⚔️ قتلت ' + q.name + '!', 1600); Clan.kill(war.id, war.a === clan.id ? 'ka' : 'kb').then(() => loadWar()).catch(() => {}); }
+  function attack() {
+    if (dead) return; me.swing = .3;
+    let best = null, bd = HIT_R;
+    for (const [pid, q] of others) { if (!q.got || !q.enemy) continue; const dx = q.x - me.x, dz = q.z - me.z, d = Math.hypot(dx, dz); if (d < bd && Math.cos(Math.atan2(dx, dz) - me.ry) > .3) { bd = d; best = pid; } }
+    if (best) { rtc.reliable({ t: 'hit', to: best, d: 20 }); say('💥 ضربة!', 600); } else say(war ? 'ما في عدو قريب قدامك' : 'القتال بس وقت الحرب ⚔️', 1200);
+  }
+
+  /* ---- الحرب ---- */
+  async function loadWar() {
+    if (!clan) { war = null; warUI(); return; }
+    try { const ws = await Clan.wars(clan.id); const prev = war && war.id; war = ws.find(w => w.ends > Date.now()) || null; if ((war && war.id) !== prev) { warUI(); if (live) { if (war) say('⚔️ حرب ضد ' + (war.a === clan.id ? war.bn : war.an) + ' — بننقلك لساحة الحرب', 3500); connect().catch(() => {}); } } warUI(); } catch {}
+  }
+  function warUI() {
+    if (!war) { warEl.classList.add('hidden'); return; }
+    const mine = war.a === clan.id, k1 = mine ? war.ka : war.kb, k2 = mine ? war.kb : war.ka, left = Math.max(0, war.ends - Date.now());
+    warEl.innerHTML = `⚔️ ${esc(clan.name)} <b>${k1}</b> — <b>${k2}</b> ${esc(mine ? war.bn : war.an)} • ${(left / 60000 | 0)}:${('0' + (left / 1000 % 60 | 0)).slice(-2)}`;
+    warEl.classList.remove('hidden');
+  }
+
+  /* ---- البناء ---- */
+  let ghost = null;
+  const inMyPlot = () => clan && plotAt(me.x, me.z) === +clan.id.slice(1);
+  function startBuild(type) {
+    closePanel(); if (!inMyPlot()) { say('🏗 البناء بس جوة أرض كلانك', 2500); return; }
+    if (ghost) cancelGhost();
+    const m = buildMesh(type, clan.color); m.traverse(x => { if (x.isMesh) { x.material = x.material.clone(); x.material.transparent = true; x.material.opacity = .55; x.castShadow = false; } });
+    ghost = { type, r: Math.round(me.ry / (Math.PI / 2)) & 3, m, ok: false }; scene.add(m); $('.cghost').classList.remove('hidden');
+  }
+  function cancelGhost() { if (!ghost) return; scene.remove(ghost.m); ghost = null; $('.cghost').classList.add('hidden'); }
+  function ghostPlace() {
+    const d = BUILDS[ghost.type], dist = 1.2 + Math.max(d.sx, d.sz) / 2, c = plotCenter(+clan.id.slice(1));
+    let x = Math.round((me.x + Math.sin(me.ry) * dist) * 2) / 2, z = Math.round((me.z + Math.cos(me.ry) * dist) * 2) / 2;
+    const f = footprint(ghost.type, x, z, ghost.r);
+    let ok = Math.abs(x - c.x) + f.hx <= HALF && Math.abs(z - c.z) + f.hz <= HALF;
+    const rec = plots.get(clan.id);
+    if (ok && rec) for (const b of rec.cols) if (Math.abs(b.x - x) < b.hx + f.hx - .05 && Math.abs(b.z - z) < b.hz + f.hz - .05) { ok = false; break; }
+    if (ok && Math.abs(me.x - x) < f.hx + .3 && Math.abs(me.z - z) < f.hz + .3) ok = false;
+    ghost.x = x; ghost.z = z; ghost.ok = ok; ghost.m.position.set(x, 0, z); ghost.m.rotation.y = ghost.r * Math.PI / 2;
+    ghost.m.traverse(m => { if (m.isMesh) m.material.emissive && m.material.emissive.set(ok ? 0x0a3a0a : 0x5a0a0a); });
+  }
+  const cost = type => { const d = BUILDS[type]; return { w: d.w, i: d.i }; };
+  const canPay = c => inv.w + (clanB ? clanB.bank.w : 0) >= c.w && inv.i + (clanB ? clanB.bank.i : 0) >= c.i;
+  async function confirmBuild() {
+    if (!ghost || !ghost.ok) { say('❌ المكان ما مناسب — لازم يكون جوة أرضكم وما فوق مبنى تاني', 2500); return; }
+    const type = ghost.type, c = cost(type);
+    if (!canPay(c)) { say(`محتاج ${c.w} خشب و ${c.i} حديد (عندك ${inv.w} + المخزن)`, 3000); return; }
+    const cc = plotCenter(+clan.id.slice(1)), rel = [type, +(ghost.x - cc.x).toFixed(1), +(ghost.z - cc.z).toFixed(1), ghost.r, Date.now() % 1e6];
+    $('.cghost .ok').disabled = true;
+    try {
+      for (let tries = 0; tries < 3; tries++) {
+        const d = await Clan.builds(clan.id); if (!d) throw new Error('GONE');
+        if (d.b.length >= MAX_BUILDS) { say('وصلتوا الحد (' + MAX_BUILDS + ' مبنى)', 3000); return; }
+        // الدفع: من جيبك أولاً، والباقي من المخزن
+        const pw = Math.min(inv.w, c.w), pi = Math.min(inv.i, c.i), bw = c.w - pw, bi = c.i - pi;
+        if (d.bank.w < bw || d.bank.i < bi) { say('الموارد ما كفاية (المخزن اتغيّر)', 2500); clanB = d; resUI(); return; }
+        d.b.push(rel); d.bank.w -= bw; d.bank.i -= bi;
+        try { await Clan.saveBuilds(clan.id, d, d.ut); } catch (e) { if (/HTTP_400|HTTP_409|EXISTS|HTTP_412/.test(e.message)) continue; throw e; }
+        inv.w -= pw; inv.i -= pi; saveInv(); clanB = d; renderPlot(clan.id, d); resUI();
+        big(BUILDS[type].ic + ' اتبنى ' + BUILDS[type].n, 1500); rtc && rtc.reliable({ t: 'bld', c: clan.id }); cancelGhost(); return;
+      }
+      say('ناس تانين بيبنوا هسي — جرّب تاني', 2500);
+    } catch (e) { say('تعذّر البناء: ' + errText(e), 3000); } finally { const b = $('.cghost .ok'); if (b) b.disabled = false; }
+  }
+  async function demolish(cid, idx) {
+    try {
+      const d = await Clan.builds(cid); const b = d && d.b[idx]; if (!b || b[0] === 'flag') return;
+      const c = BUILDS[b[0]]; d.b.splice(idx, 1); d.bank.w += c.w >> 1; d.bank.i += c.i >> 1;
+      await Clan.saveBuilds(cid, d, d.ut); clanB = d; renderPlot(cid, d); resUI(); say('🔨 اتهدم — نص الموارد رجعت للمخزن', 2500); rtc && rtc.reliable({ t: 'bld', c: cid });
+    } catch (e) { say('تعذّر الهدم: ' + errText(e), 2500); }
+  }
+  async function bank(dir) {
+    if (!clan) return;
+    try {
+      const d = await Clan.builds(clan.id); if (!d) return;
+      if (dir > 0) { d.bank.w += inv.w; d.bank.i += inv.i; await Clan.saveBuilds(clan.id, d, d.ut); say(`📦 خزّنت ${inv.w} خشب و ${inv.i} حديد`, 2500); inv.w = inv.i = 0; }
+      else { const w = Math.min(20, d.bank.w), i = Math.min(20, d.bank.i); d.bank.w -= w; d.bank.i -= i; await Clan.saveBuilds(clan.id, d, d.ut); inv.w += w; inv.i += i; say(`📦 سحبت ${w} خشب و ${i} حديد`, 2500); }
+      saveInv(); clanB = d; resUI();
+    } catch (e) { say('المخزن اتغيّر — جرّب تاني', 2000); }
+  }
+
+  /* ---- جمع الموارد ---- */
+  const nearNode = () => { let best = null, bd = 2.6; for (const q of nodes) { if (q.left <= 0) continue; const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < bd) { bd = d; best = q; } } return best; };
+  function gather() {
+    const q = nearNode(); if (!q) return; me.swing = .3; me.ry = Math.atan2(q.x - me.x, q.z - me.z);
+    q.left--; if (q.t === 'w') inv.w++; else inv.i++; saveInv(); nodeMatrix(q, q.n);
+    say(q.t === 'w' ? '🪓 +1 خشب' : '⛏ +1 حديد', 700);
+    if (q.left <= 0) q.back = performance.now() + 120000;
+  }
+
+  /* ---- اللوحة (لوحة الإعلانات / الكلان / الحرب) ---- */
+  const errText = e => ({ OFFLINE: 'ما في إنترنت', DENIED: 'قاعدة البيانات رافضة — انشر قواعد Firestore الجديدة (FIREBASE.md)', NO_PLOT: 'ما لقينا قطعة فاضية — جرّب تاني', GONE: 'الكلان اتحذف' }[e && e.message] || ((e && e.message) || 'خطأ'));
+  function closePanel() { panel.classList.add('hidden'); panel.innerHTML = ''; }
+  function openPanel(html) { panel.innerHTML = `<h3><span>${html.title}</span><button class="cb gry" data-p="close">✕</button></h3>` + html.body; panel.classList.remove('hidden'); }
+  async function boardUI(tab = clan ? 'clan' : 'list') {
+    const tabs = `<div style="display:flex;flex-wrap:wrap;margin-bottom:6px">${clan ? `<button class="cb ${tab === 'clan' ? '' : 'gry'}" data-p="t:clan">🛡 كلاني</button><button class="cb ${tab === 'war' ? '' : 'gry'}" data-p="t:war">⚔️ الحرب</button>` : `<button class="cb ${tab === 'new' ? '' : 'gry'}" data-p="t:new">➕ أنشئ كلان</button>`}<button class="cb ${tab === 'list' ? '' : 'gry'}" data-p="t:list">📜 الكلانات</button><button class="cb ${tab === 'build' ? '' : 'gry'}" data-p="t:build">🔨 البناء</button></div>`;
+    const show = body => openPanel({ title: '📜 لوحة الكلانات', body: tabs + body });
+    if (tab === 'new') {
+      show(`<div class="csub">الكلان بياخد قطعة أرض فاضية (${PLOT}×${PLOT} متر) وبيكون فيها علمكم. أنت القائد.</div>
+        <input class="cin" id="cnName" maxlength="14" placeholder="اسم الكلان"><input class="cin" id="cnTag" maxlength="4" placeholder="الاختصار (حتى 4 حروف)">
+        <div class="csub">اللون</div><div id="cnCol" style="display:flex;gap:8px;flex-wrap:wrap">${CLAN_COLORS.map((c, n) => `<button class="cdot" data-col="${c}" style="width:34px;height:34px;background:${c};${n ? '' : 'outline:3px solid #fff'}"></button>`).join('')}</div>
+        <label class="csub" style="display:block;margin:8px 0"><input type="checkbox" id="cnOpen" checked> باب الانضمام مفتوح (يظهر في اللوحة)</label>
+        <button class="cb" data-p="create">🚩 أنشئ الكلان</button><div class="csub" id="cnMsg"></div>`);
+      panel.dataset.col = CLAN_COLORS[0]; return;
+    }
+    if (tab === 'build') {
+      const inside = inMyPlot();
+      show(`<div class="csub">${!clan ? 'لازم تكون في كلان عشان تبني.' : inside ? 'اختار مبنى — بيظهر قدامك، لفّه وأكّد.' : 'امشي جوة أرض كلانك عشان تبني (🚩 زر «أرضنا» بيوديك).'} عندك 🪵 ${inv.w} ⛓ ${inv.i}${clanB ? ` • المخزن 🪵 ${clanB.bank.w} ⛓ ${clanB.bank.i}` : ''}</div>
+        <div class="cgrid">${Object.entries(BUILDS).map(([k, d]) => `<button data-p="b:${k}" ${clan && inside ? '' : 'disabled'}><b>${d.ic}</b>${d.n}<br><small>🪵 ${d.w} • ⛓ ${d.i}</small></button>`).join('')}</div>
+        <div class="csub">💡 الخشب من الشجر والحديد من الخردة في الممرات بين الأراضي. المخزن بيخلي الكلان يجمع موارده سوا.</div>`); return;
+    }
+    if (tab === 'clan' && clan) {
+      show(`<div class="crow"><i class="cdot" style="background:${esc(clan.color)}"></i><div class="tx"><b>[${esc(clan.tag)}] ${esc(clan.name)}</b><small>قطعة رقم ${+clan.id.slice(1) + 1} • القائد: ${esc(clan.lname || '')}</small></div></div>
+        ${clan.leader === ids.uid ? `<input class="cin" id="cMsg" maxlength="80" placeholder="إعلان الكلان في اللوحة (مثلاً: نبحث عن بنّايين)" value="${esc(clan.msg || '')}">
+        <label class="csub" style="display:block"><input type="checkbox" id="cOpen" ${clan.open === '1' ? 'checked' : ''}> باب الانضمام مفتوح</label><button class="cb" data-p="saveInfo">💾 حفظ</button>` : `<div class="csub">${esc(clan.msg || '')}</div>`}
+        <button class="cb" data-p="home">🚩 وديني أرضنا</button><button class="cb red" data-p="leave">${clan.leader === ids.uid ? '🗑 حل الكلان' : '🚪 اطلع من الكلان'}</button>
+        <h3 style="margin-top:12px">الأعضاء</h3><div id="cMem" class="csub">جاري التحميل…</div>`);
+      Clan.members(clan.id).then(ms => { const el = panel.querySelector('#cMem'); if (el) el.innerHTML = ms.map(m => `<div class="crow"><div class="tx"><b>${m.role === 'leader' ? '👑 ' : ''}${esc(m.name)}</b><small>#${esc(m.pid)}</small></div></div>`).join('') || 'ما في أعضاء'; }).catch(() => {});
+      return;
+    }
+    if (tab === 'war' && clan) {
+      show(`<div id="wNow" class="csub">جاري التحميل…</div>${clan.leader === ids.uid ? `<h3 style="margin-top:10px">أعلن حرب</h3><div class="csub">اكتب اسم الكلان بالضبط. الحرب 30 دقيقة، والأعضاء من الطرفين بيتنقلوا لساحة حرب واحدة. اقتل أعداءك وارفع عدّاد كلانك — وبرج الحراسة بيضرب الأعداء الجوة أرضكم.</div>
+        <input class="cin" id="wName" maxlength="14" placeholder="اسم الكلان العدو"><button class="cb red" data-p="declare">⚔️ أعلن الحرب</button><div class="csub" id="wMsg"></div>` : '<div class="csub">القائد بس البيعلن الحرب.</div>'}`);
+      Clan.wars(clan.id).then(ws => {
+        const el = panel.querySelector('#wNow'); if (!el) return;
+        el.innerHTML = ws.length ? ws.slice(0, 8).map(w => { const mine = w.a === clan.id, k1 = mine ? w.ka : w.kb, k2 = mine ? w.kb : w.ka, on = w.ends > Date.now(); return `<div class="crow"><div class="tx"><b>${on ? '🔥 ' : ''}ضد ${esc(mine ? w.bn : w.an)}</b><small>${on ? 'شغالة هسي' : k1 > k2 ? '🏆 فزنا' : k1 < k2 ? 'خسرنا' : 'تعادل'} • ${k1} - ${k2}</small></div></div>`; }).join('') : 'ما في حروب لسه.';
+      }).catch(() => {});
+      return;
+    }
+    show(`<div style="display:flex;gap:6px"><input class="cin" id="fName" maxlength="14" placeholder="ابحث باسم الكلان"><button class="cb" data-p="find">🔍</button></div><div id="bList" class="csub">جاري تحميل الكلانات الفاتحة باب الانضمام…</div>`);
+    const fill = list => { const el = panel.querySelector('#bList'); if (!el) return; el.innerHTML = list.length ? '' : 'ما في كلانات هنا لسه — كن أول واحد ينشئ كلان!'; for (const c of list) { const d = document.createElement('div'); d.className = 'crow'; d.innerHTML = `<i class="cdot" style="background:${esc(c.color)}"></i><div class="tx"><b>[${esc(c.tag)}] ${esc(c.name)}</b><small>${esc(c.msg || 'القائد: ' + (c.lname || ''))}${c.open === '1' ? '' : ' • 🔒 مقفول'}</small></div>`; const b = document.createElement('button'); b.className = 'cb'; b.textContent = clan ? (clan.id === c.id ? 'كلانك' : '👀 زيارة') : c.open === '1' ? '➕ انضم' : '👀 زيارة'; b.onclick = () => (clan || c.open !== '1' ? visit(c) : joinClan(c)); d.appendChild(b); el.appendChild(d); } };
+    Clan.board().then(fill).catch(e => { const el = panel.querySelector('#bList'); if (el) el.textContent = errText(e); });
+    panel._fill = fill;
+  }
+  function visit(c) { const p = plotCenter(+c.id.slice(1)), own = clan && c.id === clan.id; me.x = p.x + (own ? 2 : 0); me.z = p.z + (own ? 6 : HALF + 3); me.ry = Math.PI; cam.on = 0; closePanel(); refreshNear(c.id); say('🚶 وصلت أرض ' + c.name, 2000); }
+  async function joinClan(c) {
+    try { await Clan.join(ids.uid, ids.pid, o.me.name, c.id); clan = c; big('🛡 انضميت لـ ' + c.name, 1800); afterClanChange(); visit(c); }
+    catch (e) { say('تعذّر الانضمام: ' + errText(e), 3000); }
+  }
+  function afterClanChange() { clanB = null; war = null; resUI(); warUI(); loadWar(); connect().catch(() => {}); if (clan) refreshNear(clan.id); }
+  panel.addEventListener('click', async e => {
+    const b = e.target.closest('[data-p],[data-col]'); if (!b) return;
+    if (b.dataset.col) { panel.dataset.col = b.dataset.col; panel.querySelectorAll('[data-col]').forEach(x => (x.style.outline = x === b ? '3px solid #fff' : '')); return; }
+    const p = b.dataset.p;
+    if (p === 'close') closePanel();
+    else if (p.startsWith('t:')) boardUI(p.slice(2));
+    else if (p.startsWith('b:')) startBuild(p.slice(2));
+    else if (p === 'home') { visit(clan); }
+    else if (p === 'find') { const n = panel.querySelector('#fName').value.trim(); if (n) Clan.find(n).then(l => panel._fill(l)).catch(() => {}); }
+    else if (p === 'create') {
+      const name = panel.querySelector('#cnName').value.trim(), tag = (panel.querySelector('#cnTag').value.trim() || name.slice(0, 3)).slice(0, 4), out = panel.querySelector('#cnMsg');
+      if (name.length < 2) { out.textContent = 'اكتب اسم (حرفين على الأقل)'; return; }
+      b.disabled = true; out.textContent = 'بنبحث عن أرض فاضية…';
+      try {
+        if ((await Clan.find(name)).length) { out.textContent = 'الاسم ده مستخدم — اختار اسم تاني'; b.disabled = false; return; }
+        const cid = await Clan.create(ids.uid, ids.pid, o.me.name, name, tag, panel.dataset.col, panel.querySelector('#cnOpen').checked);
+        clan = await Clan.get(cid); big('🚩 كلان ' + name + ' اتأسس!', 2200); afterClanChange(); visit(clan);
+      } catch (err) { out.textContent = 'تعذّر: ' + errText(err); b.disabled = false; }
+    }
+    else if (p === 'saveInfo') { try { const c = { ...clan, msg: panel.querySelector('#cMsg').value.trim().slice(0, 80), open: panel.querySelector('#cOpen').checked ? '1' : '0' }; delete c.id; await Clan.setInfo(clan.id, c); Object.assign(clan, c); say('✔ اتحفظ', 1500); } catch (err) { say(errText(err), 2500); } }
+    else if (p === 'leave') {
+      if (!confirm(clan.leader === ids.uid ? 'متأكد؟ الكلان وكل مبانيه بيتحذفوا.' : 'تطلع من الكلان؟')) return;
+      try { if (clan.leader === ids.uid) await Clan.disband(clan.id, ids.uid); else await Clan.leave(ids.uid); const old = clan.id; clan = null; plots.delete(old); refreshNear(old); closePanel(); say('طلعت من الكلان', 2000); afterClanChange(); }
+      catch (err) { say(errText(err), 2500); }
+    }
+    else if (p === 'declare') {
+      const n = panel.querySelector('#wName').value.trim(), out = panel.querySelector('#wMsg'); if (!n) return;
+      if (war) { out.textContent = 'عندكم حرب شغالة.'; return; }
+      b.disabled = true;
+      try {
+        const t = (await Clan.find(n)).find(c => c.id !== clan.id); if (!t) { out.textContent = 'ما لقينا كلان بالاسم ده'; b.disabled = false; return; }
+        const tw = (await Clan.wars(t.id)).find(w => w.ends > Date.now()); if (tw) { out.textContent = 'الكلان ده في حرب هسي'; b.disabled = false; return; }
+        await Clan.declare(clan, t); out.textContent = '⚔️ اتعلنت الحرب!'; await loadWar(); closePanel();
+      } catch (err) { out.textContent = errText(err); b.disabled = false; }
+    }
+  });
+
+  /* ---- أزرار ---- */
+  let actSig = '';
+  function nearBuilding() {
+    if (!clan) return null; const rec = plots.get(clan.id); if (!rec || !rec.data) return null;
+    const c = plotCenter(+clan.id.slice(1)); let best = -1, bd = 3.5;
+    rec.data.b.forEach(([t, x, z], n) => { if (t === 'flag') return; const d = Math.hypot(c.x + x - me.x, c.z + z - me.z) - Math.max(BUILDS[t].sx, BUILDS[t].sz) / 2; if (d < bd) { bd = d; best = n; } });
+    return best >= 0 ? { n: best, t: rec.data.b[best][0] } : null;
+  }
+  function actions() {
+    const list = [];
+    if (dead) list.push(['', '💀 ' + Math.ceil(dead)]);
+    else {
+      if (ghost) { actsEl.innerHTML = ''; actSig = 'g'; return; }
+      if (nearNode()) list.push(['gather', nearNode().t === 'w' ? '🪓 اقطع' : '⛏ اجمع حديد']);
+      if (Math.hypot(me.x - HUB.x, me.z - HUB.z) < 5) list.push(['board', '📜 اللوحة']);
+      if (inMyPlot()) list.push(['build', '🔨 ابني']);
+      const rec = clan && plots.get(clan.id);
+      if (rec && rec.stores && rec.stores.some(s => Math.hypot(s.x - me.x, s.z - me.z) < 5)) list.push(['dep', '📦 خزّن'], ['wd', '📤 اسحب']);
+      const nb = inMyPlot() && nearBuilding(); if (nb) list.push(['demo:' + nb.n, '🔨 اهدم ' + BUILDS[nb.t].n]);
+      if (war) list.push(['atk', '⚔️ اضرب']);
+      if (clan && !inMyPlot()) list.push(['home', '🚩 أرضنا']);
+      if (!clan && Math.hypot(me.x - HUB.x, me.z - HUB.z) > 30) list.push(['hub', '📜 للساحة']);
+    }
+    const sig = list.map(x => x.join()).join('|'); if (sig === actSig) return; actSig = sig;
+    actsEl.innerHTML = list.map(([id, t]) => `<button data-z="${id}">${t}</button>`).join('');
+  }
+  root.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || panel.contains(b)) return; const d = b.dataset;
+    if (d.a === 'exit') api.onExit && api.onExit();
+    else if (d.a === 'board') { panel.classList.contains('hidden') ? boardUI() : closePanel(); }
+    else if (d.a === 'mic') {
+      if (!rtc) return;
+      if (!rtc.stream) { rtc.mic().then(() => { if (rtc.stream) { rtc.setMic(true); for (const p of rtc.peers.values()) rtc.drop(p.info.pid, true); say('🎙 المايك اشتغل'); b.textContent = '🎙'; } else say('🎙 المايك ممنوع'); }); return; }
+      rtc.setMic(!rtc.micOn); b.textContent = rtc.micOn ? '🎙' : '🔇';
+    }
+    else if (d.g === 'ok') confirmBuild(); else if (d.g === 'rot') { if (ghost) ghost.r = (ghost.r + 1) & 3; } else if (d.g === 'no') cancelGhost();
+    else if (d.z) {
+      const z = d.z;
+      if (z === 'gather') gather(); else if (z === 'board') boardUI(); else if (z === 'build') boardUI('build'); else if (z === 'atk') attack();
+      else if (z === 'dep') bank(1); else if (z === 'wd') bank(-1); else if (z === 'home') visit(clan); else if (z === 'hub') { me.x = HUB.x; me.z = HUB.z + 4; cam.on = 0; }
+      else if (z.startsWith('demo:')) { if (confirm('تهدم المبنى؟ نص موارده بترجع للمخزن.')) demolish(clan.id, +z.slice(5)); }
+      actSig = '';
+    }
+  });
+
+  /* ---- تحكم (نفس الجزيرة) ---- */
+  const keys = {}; let jx = 0, jy = 0, yaw = Math.PI, pitch = .42, joyId = null, lookId = null, lx = 0, ly = 0;
+  const kd = e => { keys[e.code] = e.type === 'keydown'; if (e.type === 'keydown' && e.code === 'KeyF') { if (nearNode()) gather(); else if (war) attack(); } };
+  addEventListener('keydown', kd); addEventListener('keyup', kd);
+  const joy = $('.ijoy'), knob = joy.firstChild;
+  const mv = e => { const r = joy.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } jx = dx; jy = dy; knob.style.transform = `translate(${dx * 38}px,${dy * 38}px)`; };
+  joy.addEventListener('pointerdown', e => { joyId = e.pointerId; joy.setPointerCapture(e.pointerId); mv(e); });
+  joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) mv(e); });
+  const jend = e => { if (e.pointerId === joyId) { joyId = null; jx = jy = 0; knob.style.transform = ''; } };
+  joy.addEventListener('pointerup', jend); joy.addEventListener('pointercancel', jend);
+  cv.addEventListener('pointerdown', e => { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (e.pointerId !== lookId) return; yaw -= (e.clientX - lx) * .006; pitch = Math.max(.1, Math.min(1.2, pitch + (e.clientY - ly) * .004)); lx = e.clientX; ly = e.clientY; });
+  const lend = e => { if (e.pointerId === lookId) lookId = null; };
+  cv.addEventListener('pointerup', lend); cv.addEventListener('pointercancel', lend);
+  function resize() { const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  addEventListener('resize', resize); resize();
+
+  /* ---- خريطة صغيرة (200 متر حولك) ---- */
+  const mx = mapCv.getContext('2d');
+  function drawMap() {
+    const S = 240 / 200, X = v => 120 + (v - me.x) * S, Z = v => 120 + (v - me.z) * S;
+    mx.clearRect(0, 0, 240, 240); mx.save(); mx.beginPath(); mx.arc(120, 120, 118, 0, 7); mx.clip(); mx.fillStyle = '#4f7a35'; mx.fillRect(0, 0, 240, 240);
+    for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) {
+      const i = r * COLS + q, c = plotCenter(i); if (Math.abs(c.x - me.x) > 120 || Math.abs(c.z - me.z) > 120) continue;
+      const rec = plots.get('p' + i); mx.fillStyle = rec && rec.data ? rec.data.color : '#6f9450'; mx.globalAlpha = rec && rec.data ? .85 : 1; mx.fillRect(X(c.x - HALF), Z(c.z - HALF), PLOT * S, PLOT * S); mx.globalAlpha = 1;
+      if (clan && 'p' + i === clan.id) { mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.strokeRect(X(c.x - HALF), Z(c.z - HALF), PLOT * S, PLOT * S); }
+    }
+    mx.font = '16px system-ui'; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.fillText('📜', X(HUB.x), Z(HUB.z));
+    for (const q of others.values()) if (q.got) { mx.fillStyle = q.enemy ? '#ff4a3a' : '#ffd24a'; mx.beginPath(); mx.arc(X(q.x), Z(q.z), 4.5, 0, 7); mx.fill(); }
+    mx.translate(120, 120); mx.rotate(-me.ry + Math.PI); mx.fillStyle = '#fff'; mx.strokeStyle = '#e02b2b'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(0, -9); mx.lineTo(6, 6); mx.lineTo(0, 3); mx.lineTo(-6, 6); mx.closePath(); mx.fill(); mx.stroke();
+    mx.restore();
+  }
+
+  /* ---- الحلقة ---- */
+  const cam = { p: new THREE.Vector3(), t: new THREE.Vector3(), on: 0 }, tmp = new THREE.Vector3();
+  let raf = 0, last = performance.now(), sendT = 0, mapT = 0, uiT = 0, nearT = 0, warT = 0, towerT = 0;
+  function collide(nx, nz) {
+    for (const rec of plots.values()) for (const b of rec.cols) {
+      if (b.gate && clan && rec.data && plotAt(b.x, b.z) === +clan.id.slice(1)) continue;   // البوابة بتفتح لأهل الكلان
+      const px = .35, dx = nx - b.x, dz = nz - b.z, ox = b.hx + px - Math.abs(dx), oz = b.hz + px - Math.abs(dz);
+      if (ox > 0 && oz > 0) { if (ox < oz) nx += Math.sign(dx || 1) * ox; else nz += Math.sign(dz || 1) * oz; }
+    }
+    for (const q of nodes) if (q.t === 'w' && q.left > 0) { const dx = nx - q.x, dz = nz - q.z, d = Math.hypot(dx, dz), m = .45 * q.s + .3; if (d < m && d > 0) { nx = q.x + dx / d * m; nz = q.z + dz / d * m; } }
+    return [nx, nz];
+  }
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    let ix = jx + ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0), iy = jy + ((keys.KeyS || keys.ArrowDown) ? 1 : 0) - ((keys.KeyW || keys.ArrowUp) ? 1 : 0);
+    const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
+    if (dead > 0) { dead -= dt; ix = iy = 0; if (dead <= 0) { dead = 0; hp = MAX_HP; const h = home(); me.x = h.x + 2; me.z = h.z + 3; cam.on = 0; resUI(); say('رجعت لأرضكم', 1500); } }
+    const amp = Math.min(1, l), want = amp < .08 ? 0 : amp < .55 ? amp / .55 * 2.2 : 2.2 + (amp - .55) / .45 * 3.6;
+    const sy = Math.sin(yaw), cy = Math.cos(yaw), dx = ix * cy + iy * sy, dz = -ix * sy + iy * cy, dl = Math.hypot(dx, dz) || 1;
+    const k = Math.min(1, dt * 14); me.vx += (dx / dl * want - me.vx) * k; me.vz += (dz / dl * want - me.vz) * k;
+    let [nx, nz] = collide(me.x + me.vx * dt, me.z + me.vz * dt);
+    if (inMap(nx, nz)) { me.x = nx; me.z = nz; }
+    const spd = Math.hypot(me.vx, me.vz); me.v += (spd - me.v) * Math.min(1, dt * 12);
+    if (spd > .35) { let d = Math.atan2(me.vx, me.vz) - me.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); me.ry += d * Math.min(1, dt * 11); }
+    const u = me.a.userData; u.walkT += me.v * dt * 3.6; me.swing = Math.max(0, me.swing - dt);
+    me.a.position.set(me.x, 0, me.z); me.a.rotation.y = me.ry; me.a.visible = !dead;
+    animateCharacter(me.a, u.walkT, Math.min(1, me.v / 5.2));
+    if (me.swing > 0 && u.arms) u.arms[1].rotation.x = -2.2 * Math.sin(me.swing / .3 * Math.PI);
+    if (clan) setTag(me.a, o.me.name, clan.tag, clan.color);
+    if (ghost) ghostPlace();
+    // الموارد بترجع بعد دقيقتين
+    if ((nearT += dt) > 1) { nearT = 0; const t = performance.now(); for (const q of nodes) if (q.left <= 0 && q.back && t > q.back) { q.left = q.max; q.back = 0; nodeMatrix(q, q.n); } refreshNear(); }
+    // برج الحراسة: لو جوة أرض عدو في حرب وقريب من برجه، بيضربك
+    if (war && !dead && (towerT += dt) > 1) {
+      towerT = 0; const p = plotAt(me.x, me.z), foe = war.a === (clan && clan.id) ? war.b : war.a;
+      if (p >= 0 && 'p' + p === foe) { const rec = plots.get(foe); if (rec && rec.towers.some(t => Math.hypot(t.x - me.x, t.z - me.z) < TOWER_R)) { say('🗼 برج العدو بيضربك!', 900); hurt(7, null); } }
+    }
+    for (const [, q] of others) {
+      if (!q.got) { q.a.visible = false; continue; } q.a.visible = true;
+      const ox = q.x, oz = q.z; q.x += (q.tx - q.x) * Math.min(1, dt * 9); q.z += (q.tz - q.z) * Math.min(1, dt * 9);
+      let d = q.tr - q.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); q.ry += d * Math.min(1, dt * 10);
+      const s = Math.hypot(q.x - ox, q.z - oz) / Math.max(dt, .001); q.v += (Math.min(s, 8) - q.v) * Math.min(1, dt * 8);
+      const qu = q.a.userData; qu.walkT += q.v * dt * 3.6; q.a.position.set(q.x, 0, q.z); q.a.rotation.y = q.ry; animateCharacter(q.a, qu.walkT, Math.min(1, q.v / 5.2));
+      if (q.sw && qu.arms) qu.arms[1].rotation.x = -1.6;
+    }
+    for (const rec of plots.values()) for (const f of rec.cloths) { const pa = f.geometry.attributes.position; for (let n = 0; n < pa.count; n++) { const x = pa.getX(n); pa.setZ(n, Math.sin(now / 300 + x * 2.2) * .12 * (x + 1)); } pa.needsUpdate = true; }
+    if (rtc && (sendT += dt) > .1) { sendT = 0; rtc.send({ t: 'p', x: +me.x.toFixed(2), z: +me.z.toFixed(2), r: +me.ry.toFixed(2), w: me.swing > 0 ? 1 : 0, c: clan ? clan.id : '', cn: clan ? clan.tag : '', cc: clan ? clan.color : '' }); }
+    if ((uiT += dt) > .2) { uiT = 0; actions(); if (war) { warUI(); if (Date.now() > war.ends) { const w = war; loadWar().then(() => { if (!war) big(w.ka === w.kb ? '🤝 الحرب انتهت تعادل' : ((w.a === clan.id) === (w.ka > w.kb) ? '🏆 فزتوا بالحرب!' : '💀 خسرتوا الحرب'), 3500); }); war = null; } } }
+    if ((warT += dt) > 20) { warT = 0; loadWar(); }
+    if ((mapT += dt) > .3) { mapT = 0; drawMap(); }
+    const dist = 6, cx = me.x + Math.sin(yaw) * dist * Math.cos(pitch), cz = me.z + Math.cos(yaw) * dist * Math.cos(pitch), ty = 1.4, cy2 = ty + .1 + dist * Math.sin(pitch);
+    if (!cam.on) { cam.on = 1; cam.p.set(cx, cy2, cz); cam.t.set(me.x, ty, me.z); }
+    const ck = Math.min(1, dt * 9); cam.p.lerp(tmp.set(cx, cy2, cz), ck); cam.t.lerp(tmp.set(me.x, ty, me.z), ck);
+    camera.position.copy(cam.p); camera.lookAt(cam.t);
+    sun.position.set(me.x + SUN.x * 80, SUN.y * 80, me.z + SUN.z * 80); sun.target.position.set(me.x, 0, me.z);
+    renderer.render(scene, camera);
+  }
+
+  /* ---- البداية ---- */
+  const lost = () => { if (live && api.onLost) { live = false; api.onLost('🌐 انقطع الإنترنت — رجعناك للوبي'); } };
+  addEventListener('offline', lost);
+  const ready = (async () => {
+    say('جاري الاتصال…', 0); resUI();
+    ids = await myIds();
+    const m = await Clan.mine(ids.uid);
+    if (m && m.clan) { clan = await Clan.get(m.clan); if (!clan) { await Clan.leave(ids.uid).catch(() => {}); say('كلانك القديم اتحل', 3000); } }
+    const h = home(); me.x = h.x + 2; me.z = h.z + (clan ? 3 : 5); resUI();
+    await loadWar(); refreshNear(clan && clan.id);
+    if (!rtc) await connect();
+    say(clan ? '🛡 أهلاً في أرض ' + clan.name : '📜 امشي للوحة في الساحة — أنشئ كلان أو انضم لواحد', 5000);
+    if (!clan) setTimeout(() => boardUI('list'), 1200);
+  })();
+  ready.catch(() => {});
+  raf = requestAnimationFrame(frame);
+
+  const api = {
+    root, ready, onExit: null, onLost: null, me, plots, nodes, Clan,
+    get clan() { return clan; }, get war() { return war; }, inv,
+    async dispose() {
+      live = false; removeEventListener('offline', lost); cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', kd); removeEventListener('resize', resize);
+      try { if (rtc) await rtc.leave(); } catch {}
+      try { scene.traverse(x => { if (x.geometry) x.geometry.dispose(); const ms = x.material ? (Array.isArray(x.material) ? x.material : [x.material]) : []; ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); } catch {}
+      try { renderer.dispose(); renderer.forceContextLoss(); } catch {} root.remove();
+    }
+  };
+  return api;
+}
