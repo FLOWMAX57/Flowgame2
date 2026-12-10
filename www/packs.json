@@ -9,9 +9,48 @@
       "name": "فورد رينجر رابتور 2019",
       "desc": "بوكس دفع رباعي سريع — بتلقاها زرقاء جنب الشارع قريب من البداية",
       "size": "0.6 ميقا",
-      "files": ["models/ford_raptor.glb"],
+      "files": [
+        "models/ford_raptor.glb"
+      ],
       "credit": "2019 Ford Ranger Raptor CIVIL by TSB3DMODELS (Sketchfab) — CC-BY-4.0",
-      "car": { "model": "models/ford_raptor.glb", "name": "فورد رابتور", "base": "pickup", "len": 5.3, "x": -2.6, "z": 17, "rot": 0.08, "color": "0x1e4f9a", "max": 20 }
+      "car": {
+        "model": "models/ford_raptor.glb",
+        "name": "فورد رابتور",
+        "base": "pickup",
+        "len": 5.3,
+        "x": -2.6,
+        "z": 17,
+        "rot": 0.08,
+        "color": "0x1e4f9a",
+        "max": 20
+      }
+    },
+    {
+      "id": "nour",
+      "v": 1,
+      "type": "char",
+      "name": "NOUR — نور",
+      "desc": "شخصية جديدة: مستكشفة بجاكيت أخضر وإيشارب — بتنضاف لصفحة الشخصيات",
+      "size": "صغيرة",
+      "files": [],
+      "char": {
+        "name": "NOUR",
+        "ar": "نور",
+        "role": "مستكشفة / إسعاف",
+        "skin": 11565650,
+        "jacket": 4151866,
+        "tee": 15788760,
+        "pants": 2961203,
+        "shoeA": 2763306,
+        "shoeB": 14725962,
+        "scarf": true,
+        "scarfA": "#f2d9a0",
+        "scarfB": "#b04a2a",
+        "backpack": true,
+        "text": "NOUR",
+        "crown": "#7fd16a",
+        "accent": "#7fd16a"
+      }
     }
   ]
 }
