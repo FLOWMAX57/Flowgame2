@@ -172,7 +172,7 @@ export function createClans(THREE, o) {
   }
   // حدود الخريطة: جبال/صخور بسيطة عشان ما تحس بالفراغ
   {
-    const rg = new THREE.ConeGeometry(14, 22, 6), rm = new THREE.MeshStandardMaterial({ color: 0x7d7b70, flatShading: true, roughness: 1 });
+    const rg = new THREE.ConeGeometry(14, 22, 16), rm = new THREE.MeshStandardMaterial({ color: 0x7d7b70, flatShading: true, roughness: 1 });
     const pts = []; for (let x = -MAP_W / 2; x <= MAP_W / 2; x += 26) pts.push([x, -MAP_H / 2 - 10], [x, MAP_H / 2 + 10]); for (let z = -MAP_H / 2; z <= MAP_H / 2; z += 26) pts.push([-MAP_W / 2 - 10, z], [MAP_W / 2 + 10, z]);
     const im = new THREE.InstancedMesh(rg, rm, pts.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
     pts.forEach(([x, z], n) => { const h = .6 + Math.random() * .8; m4.compose(new THREE.Vector3(x, 22 * h / 2 - 1, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6), s.set(1 + Math.random() * .5, h, 1 + Math.random() * .5)); im.setMatrixAt(n, m4); });
@@ -213,8 +213,8 @@ export function createClans(THREE, o) {
   for (let n = nodes.length - 1; n >= 0; n--) { const q = nodes[n]; if (!inMap(q.x, q.z) || Math.hypot(q.x - HUB.x, q.z - HUB.z) < 9) nodes.splice(n, 1); }
   for (const q of nodes) { q.max = q.t === 'w' ? 5 : 3; q.left = q.max; q.back = 0; q.s = .8 + rnd() * .5; q.r = rnd() * 6; }
   const trees = nodes.filter(q => q.t === 'w'), scraps = nodes.filter(q => q.t === 'i');
-  const trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .32, 2.6, 6), darkWoodM, trees.length);
-  const crownIM = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 3.6, 7), new THREE.MeshStandardMaterial({ color: 0x2f6b2c, flatShading: true, roughness: .9 }), trees.length);
+  const trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .32, 2.6, 16), darkWoodM, trees.length);
+  const crownIM = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 3.6, 16), new THREE.MeshStandardMaterial({ color: 0x2f6b2c, flatShading: true, roughness: .9 }), trees.length);
   const scrapIM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.75, 0), new THREE.MeshStandardMaterial({ color: 0x7b5a44, metalness: .5, roughness: .6, flatShading: true }), scraps.length);
   trunkIM.castShadow = crownIM.castShadow = SH; scene.add(trunkIM, crownIM, scrapIM);
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -298,7 +298,7 @@ export function createClans(THREE, o) {
       add(new THREE.BoxGeometry(3.4, .3, 3.4), woodM, 0, 7, 0); add(new THREE.BoxGeometry(3.4, .9, .15), woodM, 0, 7.6, 1.65); add(new THREE.BoxGeometry(3.4, .9, .15), woodM, 0, 7.6, -1.65);
       const r = add(new THREE.ConeGeometry(2.6, 1.8, 4), cm, 0, 9, 0); r.rotation.y = Math.PI / 4;
     } else if (type === 'store') {
-      add(new THREE.BoxGeometry(6, 3.2, 4), woodM, 0, 1.6, 0); const r = add(new THREE.CylinderGeometry(2.1, 2.1, 6.1, 10, 1, false, 0, Math.PI), roofM, 0, 3.2, 0); r.rotation.z = Math.PI / 2; r.rotation.y = Math.PI / 2;
+      add(new THREE.BoxGeometry(6, 3.2, 4), woodM, 0, 1.6, 0); const r = add(new THREE.CylinderGeometry(2.1, 2.1, 6.1, 28, 1, false, 0, Math.PI), roofM, 0, 3.2, 0); r.rotation.z = Math.PI / 2; r.rotation.y = Math.PI / 2;
       add(new THREE.BoxGeometry(2.2, 2.4, .1), darkWoodM, 0, 1.2, 2.02); add(new THREE.BoxGeometry(.6, .6, .6), woodM, 2.4, .3, 2.4); add(new THREE.BoxGeometry(.6, .6, .6), woodM, -2.4, .3, 2.4);
     } else if (type === 'clinic') {
       add(new THREE.BoxGeometry(3.6, 2.4, 3.6), new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: .7 }), 0, 1.2, 0);
@@ -307,11 +307,11 @@ export function createClans(THREE, o) {
       add(new THREE.BoxGeometry(.3, .9, .1), new THREE.MeshStandardMaterial({ color: 0xffffff }), 0, 1.5, 1.87);
       add(new THREE.BoxGeometry(.9, .3, .1), new THREE.MeshStandardMaterial({ color: 0xffffff }), 0, 1.5, 1.87);
     } else if (type === 'trap') {
-      add(new THREE.CylinderGeometry(.7, .75, .12, 10), darkWoodM, 0, .06, 0);
-      for (let n = 0; n < 6; n++) { const a = n / 6 * Math.PI * 2; add(new THREE.ConeGeometry(.08, .4, 5), ironM, Math.cos(a) * .4, .25, Math.sin(a) * .4); }
+      add(new THREE.CylinderGeometry(.7, .75, .12, 24), darkWoodM, 0, .06, 0);
+      for (let n = 0; n < 6; n++) { const a = n / 6 * Math.PI * 2; add(new THREE.ConeGeometry(.08, .4, 10), ironM, Math.cos(a) * .4, .25, Math.sin(a) * .4); }
       add(new THREE.ConeGeometry(.1, .5, 5), ironM, 0, .3, 0);
     } else if (type === 'flag') {
-      add(new THREE.CylinderGeometry(.08, .1, 6, 6), ironM, 0, 3, 0);
+      add(new THREE.CylinderGeometry(.08, .1, 6, 16), ironM, 0, 3, 0);
       const fm = new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#888'), side: THREE.DoubleSide, roughness: .9 });
       const f = add(new THREE.PlaneGeometry(okFlag(flag) ? 1.7 : 2, okFlag(flag) ? 1.5 : 1.2, 6, 1), fm, okFlag(flag) ? .85 : 1, 5.3, 0); g.userData.cloth = f;
       flagTexture(flag, t => { fm.map = t; fm.color.set(0xffffff); fm.needsUpdate = true; });
@@ -721,14 +721,14 @@ export function createClans(THREE, o) {
     if (mid && mid.startsWith('moto')) {
       add(new T.BoxGeometry(.5, .6, 1.6), body, 0, .6, 0);
       add(new T.BoxGeometry(.3, .3, .3), dark, 0, 1.1, -.2);
-      add(new T.CylinderGeometry(.35, .35, .12, 10).rotateZ(Math.PI / 2), dark, 0, .35, .6);
-      add(new T.CylinderGeometry(.35, .35, .12, 10).rotateZ(Math.PI / 2), dark, 0, .35, -.6);
+      add(new T.CylinderGeometry(.35, .35, .12, 24).rotateZ(Math.PI / 2), dark, 0, .35, .6);
+      add(new T.CylinderGeometry(.35, .35, .12, 24).rotateZ(Math.PI / 2), dark, 0, .35, -.6);
     } else {
       add(new T.BoxGeometry(1.8, .6, 3.6), body, 0, .7, 0);
       add(new T.BoxGeometry(1.5, .55, 1.8), body, 0, 1.25, -.2);
       add(new T.BoxGeometry(1.55, .42, 1.5), dark, 0, 1.25, -.2);
       for (const [x, z] of [[-.85, 1.2], [.85, 1.2], [-.85, -1.2], [.85, -1.2]])
-        add(new T.CylinderGeometry(.4, .4, .3, 12).rotateZ(Math.PI / 2), dark, x, .4, z);
+        add(new T.CylinderGeometry(.4, .4, .3, 24).rotateZ(Math.PI / 2), dark, x, .4, z);
     }
     return g;
   }
