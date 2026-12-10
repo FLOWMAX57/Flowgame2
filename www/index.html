@@ -132,6 +132,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .qcard:hover{background:#ffffff14}
 .qcard .t{font-size:12px;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:6px}
 .qcard .d{font-size:10.5px;line-height:1.35;color:#9aa1b2;margin-top:2px}
+@media (max-height:520px){.qcard .d{display:none}.qcard{padding:7px 10px}.qcards{gap:5px}}   /* الجوال بالعرض: عناوين بس عشان الكروت ما تغطي كرت الشخصية */
 .panel{position:absolute;inset:0;z-index:30;padding:0 max(18px,env(safe-area-inset-right)) 16px max(18px,env(safe-area-inset-left));overflow-y:auto;touch-action:pan-y;display:none;border-radius:0;border:0;background:linear-gradient(135deg,#0b0d14f2,#12151ff2);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 /* الشخصيات والخزنة والمتجر: نص شاشة عشان الشخصية تفضل ظاهرة */
 #pg-chars,#pg-vault,#pg-shop{left:auto;width:min(460px,60vw);border-left:1px solid #ffffff1c}
