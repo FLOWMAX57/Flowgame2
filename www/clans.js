@@ -386,13 +386,25 @@ export function createClans(THREE, o) {
   function ghostPlace() {
     const d = BUILDS[ghost.type], dist = 1.2 + Math.max(d.sx, d.sz) / 2, c = plotCenter(+clan.id.slice(1));
     let x = Math.round((me.x + Math.sin(me.ry) * dist) * 2) / 2, z = Math.round((me.z + Math.cos(me.ry) * dist) * 2) / 2;
-    const f = footprint(ghost.type, x, z, ghost.r);
-    let ok = Math.abs(x - c.x) + f.hx <= HALF && Math.abs(z - c.z) + f.hz <= HALF;
+    let f = footprint(ghost.type, x, z, ghost.r);
     const rec = plots.get(clan.id);
+    // ---- الالتصاق: لو قريب من مبنى تاني أو حافة الأرض، يتطابق معاه طوالي (نهاية بنهاية، جنب بعض، أو ركن) ----
+    {
+      const SN = 2.6, cands = [], hit = (cx, cz) => rec && rec.cols.some(b => Math.abs(b.x - cx) < b.hx + f.hx - .05 && Math.abs(b.z - cz) < b.hz + f.hz - .05);
+      const push = (cx, cz) => { const d = Math.hypot(cx - x, cz - z); if (d <= SN && Math.abs(cx - c.x) + f.hx <= HALF + .01 && Math.abs(cz - c.z) + f.hz <= HALF + .01 && !hit(cx, cz)) cands.push([d, cx, cz]); };
+      if (rec) for (const b of rec.cols) {
+        for (const sx of [-1, 1]) { const ex = b.x + sx * (b.hx + f.hx); push(ex, b.z); push(ex, b.z + (b.hz - f.hz)); push(ex, b.z - (b.hz - f.hz)); }   // نهاية بنهاية + محاذاة الحواف (ركن)
+        for (const sz of [-1, 1]) { const ez = b.z + sz * (b.hz + f.hz); push(b.x, ez); push(b.x + (b.hx - f.hx), ez); push(b.x - (b.hx - f.hx), ez); }   // جنب بعض + محاذاة الحواف
+      }
+      for (const sx of [-1, 1]) push(c.x + sx * (HALF - f.hx), z);                         // لصق بحافة الأرض
+      for (const sz of [-1, 1]) push(x, c.z + sz * (HALF - f.hz));
+      if (cands.length) { cands.sort((p, q) => p[0] - q[0]); x = cands[0][1]; z = cands[0][2]; f = footprint(ghost.type, x, z, ghost.r); ghost.snap = true; } else ghost.snap = false;
+    }
+    let ok = Math.abs(x - c.x) + f.hx <= HALF && Math.abs(z - c.z) + f.hz <= HALF;
     if (ok && rec) for (const b of rec.cols) if (Math.abs(b.x - x) < b.hx + f.hx - .05 && Math.abs(b.z - z) < b.hz + f.hz - .05) { ok = false; break; }
     if (ok && Math.abs(me.x - x) < f.hx + .3 && Math.abs(me.z - z) < f.hz + .3) ok = false;
     ghost.x = x; ghost.z = z; ghost.ok = ok; ghost.m.position.set(x, 0, z); ghost.m.rotation.y = ghost.r * Math.PI / 2;
-    ghost.m.traverse(m => { if (m.isMesh) m.material.emissive && m.material.emissive.set(ok ? 0x0a3a0a : 0x5a0a0a); });
+    ghost.m.traverse(m => { if (m.isMesh) { m.material.emissive && m.material.emissive.set(ok ? (ghost.snap ? 0x0a6a3a : 0x0a3a0a) : 0x5a0a0a); m.material.opacity = ghost.snap ? .8 : .55; } });
   }
   const cost = type => { const d = BUILDS[type]; return { w: d.w, i: d.i }; };
   const canPay = c => inv.w + (clanB ? clanB.bank.w : 0) >= c.w && inv.i + (clanB ? clanB.bank.i : 0) >= c.i;
@@ -400,7 +412,7 @@ export function createClans(THREE, o) {
     if (!ghost || !ghost.ok) { say('❌ المكان ما مناسب — لازم يكون جوة أرضكم وما فوق مبنى تاني', 2500); return; }
     const type = ghost.type, c = cost(type);
     if (!canPay(c)) { say(`محتاج ${c.w} خشب و ${c.i} حديد (عندك ${inv.w} + المخزن)`, 3000); return; }
-    const cc = plotCenter(+clan.id.slice(1)), rel = [type, +(ghost.x - cc.x).toFixed(1), +(ghost.z - cc.z).toFixed(1), ghost.r, Date.now() % 1e6];
+    const cc = plotCenter(+clan.id.slice(1)), rel = [type, +(ghost.x - cc.x).toFixed(2), +(ghost.z - cc.z).toFixed(2), ghost.r, Date.now() % 1e6];
     $('.cghost .ok').disabled = true;
     try {
       for (let tries = 0; tries < 3; tries++) {
