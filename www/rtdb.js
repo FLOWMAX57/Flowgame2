@@ -1,6 +1,7 @@
 // اتصال اللاعبين عبر Realtime Database (بدل WebRTC). نفس واجهة IslandRTC بالظبط عشان الجزيرة والكلانات والأونلاين ما يتغيروا.
 // الحالة بتتكتب في rt/<room>/<pid> (مع uid و ts)، والباقي بيتقرأ بالتصويت (polling).
-import { me, idToken } from './social.js';
+import { me } from './social.js';
+import { identity } from './cloud.js';   // نفس المصدر القديم للتوكن، عشان ما يعتمدش على تصدير جديد في social.js
 
 const DB = 'https://last-signal-ba7da-default-rtdb.firebaseio.com/';
 const POLL = 150, BEAT = 3000, FRESH = 10000, EV_TTL = 10000;
@@ -15,7 +16,7 @@ export class IslandRTC {
   }
   base() { return 'rt/' + this.room + '/' + this.pid; }
   async req(method, path, body) {
-    const t = await idToken();
+    const t = (await identity()).token;
     const r = await fetch(DB + path + '.json?auth=' + encodeURIComponent(t), { method, headers: { 'Content-Type': 'application/json' }, body: body !== undefined ? JSON.stringify(body) : undefined });
     if (!r.ok) throw new Error('RTDB_' + r.status);
     return r.status === 204 ? null : r.json();

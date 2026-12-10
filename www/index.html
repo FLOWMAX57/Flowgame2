@@ -1509,6 +1509,7 @@ async function openClans(){
     if(!await hasNet()){ fail('🌐 ماب الكلانات محتاج إنترنت — اتصل وجرب تاني'); islBusy=false; return; }
     islStep(25,'تحميل محرك 3D…');
     await ensureFile('clans.js');   // اللي حدّث من نسخة قديمة ما نزّل clans.js لأن قايمة ملفات النسخة القديمة ما فيها
+    await ensureFile('rtdb.js');    // الاتصال عبر Realtime Database (ملف جديد)
     const [THREE,{createClans}]=await Promise.all([loadThree(),import('./clans.js')]);
     islStep(55,'جاري تجهيز الحساب…');
     const myPid=await Cloud.myId(); if(!myPid)throw new Error('OFFLINE');
