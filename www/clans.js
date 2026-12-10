@@ -23,9 +23,11 @@ export const BUILDS = {
   gate: { n: 'بوابة', ic: '🚪', w: 6, i: 4, sx: 6, sz: .9, hp: 350 },
   tower: { n: 'برج حراسة', ic: '🗼', w: 12, i: 10, sx: 3, sz: 3, hp: 500 },
   store: { n: 'مخزن', ic: '📦', w: 15, i: 6, sx: 6, sz: 4, hp: 400 },
+  clinic: { n: 'عيادة', ic: '⚕️', w: 12, i: 8, sx: 4, sz: 4, hp: 300 },
+  trap: { n: 'فخ شائك', ic: '⚠️', w: 4, i: 4, sx: 1.4, sz: 1.4, hp: 120 },
   flag: { n: 'علم الكلان', ic: '🚩', w: 3, i: 2, sx: .6, sz: .6, hp: 100 },
 };
-const MAX_BUILDS = 80, WAR_MS = 30 * 60 * 1000, TOWER_R = 14, HIT_R = 2.8, MAX_HP = 100;
+const MAX_BUILDS = 80, WAR_MS = 30 * 60 * 1000, TOWER_R = 14, CLINIC_R = 6, TRAP_R = 2.4, HIT_R = 2.8, MAX_HP = 100;
 export const CLAN_COLORS = ['#e0453a', '#2f8fe0', '#2fbf5a', '#e0b42f', '#9b4ae0', '#e07a2f', '#2fd0c8', '#e04a9b'];
 const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 
@@ -256,6 +258,16 @@ export function createClans(THREE, o) {
     } else if (type === 'store') {
       add(new THREE.BoxGeometry(6, 3.2, 4), woodM, 0, 1.6, 0); const r = add(new THREE.CylinderGeometry(2.1, 2.1, 6.1, 10, 1, false, 0, Math.PI), roofM, 0, 3.2, 0); r.rotation.z = Math.PI / 2; r.rotation.y = Math.PI / 2;
       add(new THREE.BoxGeometry(2.2, 2.4, .1), darkWoodM, 0, 1.2, 2.02); add(new THREE.BoxGeometry(.6, .6, .6), woodM, 2.4, .3, 2.4); add(new THREE.BoxGeometry(.6, .6, .6), woodM, -2.4, .3, 2.4);
+    } else if (type === 'clinic') {
+      add(new THREE.BoxGeometry(3.6, 2.4, 3.6), new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: .7 }), 0, 1.2, 0);
+      const r = add(new THREE.BoxGeometry(3.9, .25, 3.9), roofM, 0, 2.5, 0);
+      add(new THREE.BoxGeometry(1.1, 1.1, .08), new THREE.MeshStandardMaterial({ color: 0xe0453a }), 0, 1.5, 1.82);
+      add(new THREE.BoxGeometry(.3, .9, .1), new THREE.MeshStandardMaterial({ color: 0xffffff }), 0, 1.5, 1.87);
+      add(new THREE.BoxGeometry(.9, .3, .1), new THREE.MeshStandardMaterial({ color: 0xffffff }), 0, 1.5, 1.87);
+    } else if (type === 'trap') {
+      add(new THREE.CylinderGeometry(.7, .75, .12, 10), darkWoodM, 0, .06, 0);
+      for (let n = 0; n < 6; n++) { const a = n / 6 * Math.PI * 2; add(new THREE.ConeGeometry(.08, .4, 5), ironM, Math.cos(a) * .4, .25, Math.sin(a) * .4); }
+      add(new THREE.ConeGeometry(.1, .5, 5), ironM, 0, .3, 0);
     } else if (type === 'flag') {
       add(new THREE.CylinderGeometry(.08, .1, 6, 6), ironM, 0, 3, 0);
       const f = add(new THREE.PlaneGeometry(2, 1.2, 6, 1), new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#888'), side: THREE.DoubleSide, roughness: .9 }), 1, 5.3, 0); g.userData.cloth = f;
@@ -267,7 +279,7 @@ export function createClans(THREE, o) {
   function renderPlot(cid, data) {
     const old = plots.get(cid); if (old && old.g) { scene.remove(old.g); old.g.traverse(m => { if (m.geometry) m.geometry.dispose(); }); }
     const i = +cid.slice(1), c = plotCenter(i), g = new THREE.Group(); g.position.set(c.x, 0, c.z);
-    const rec = { g, data, t: performance.now(), cols: [], towers: [], cloths: [], stores: [] };
+    const rec = { g, data, t: performance.now(), cols: [], towers: [], cloths: [], stores: [], clinics: [], traps: [] };
     if (data) {
       const tint = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), new THREE.MeshBasicMaterial({ color: new THREE.Color(data.color || '#888'), transparent: true, opacity: .16, depthWrite: false }));
       tint.rotation.x = -Math.PI / 2; tint.position.y = .03; g.add(tint);
@@ -276,6 +288,7 @@ export function createClans(THREE, o) {
         if (!BUILDS[type]) continue; const m = buildMesh(type, data.color); m.position.set(bx, 0, bz); m.rotation.y = (r | 0) * Math.PI / 2; g.add(m);
         const f = footprint(type, c.x + bx, c.z + bz, r); if (type !== 'flag') rec.cols.push(f);
         if (type === 'tower') rec.towers.push({ x: c.x + bx, z: c.z + bz }); if (type === 'store') rec.stores.push({ x: c.x + bx, z: c.z + bz });
+        if (type === 'clinic') rec.clinics.push({ x: c.x + bx, z: c.z + bz }); if (type === 'trap') rec.traps.push({ x: c.x + bx, z: c.z + bz, cd: 0 });
         if (m.userData.cloth) rec.cloths.push(m.userData.cloth);
       }
     }
@@ -292,7 +305,7 @@ export function createClans(THREE, o) {
     }
     want.sort((a, b) => a[0] - b[0]);
     for (const [, cid] of want.slice(0, 3)) {
-      loading++; const ph = plots.get(cid) || { t: now, g: null, cols: [], towers: [], cloths: [], stores: [] }; ph.t = now; plots.set(cid, ph);
+      loading++; const ph = plots.get(cid) || { t: now, g: null, cols: [], towers: [], cloths: [], stores: [], clinics: [], traps: [] }; ph.t = now; plots.set(cid, ph);
       Clan.builds(cid).then(d => { renderPlot(cid, d); if (clan && cid === clan.id) { clanB = d; resUI(); } }).catch(() => {}).finally(() => loading--);
     }
   }
@@ -631,7 +644,16 @@ export function createClans(THREE, o) {
     // برج الحراسة: لو جوة أرض عدو في حرب وقريب من برجه، بيضربك
     if (war && !dead && (towerT += dt) > 1) {
       towerT = 0; const p = plotAt(me.x, me.z), foe = war.a === (clan && clan.id) ? war.b : war.a;
-      if (p >= 0 && 'p' + p === foe) { const rec = plots.get(foe); if (rec && rec.towers.some(t => Math.hypot(t.x - me.x, t.z - me.z) < TOWER_R)) { say('🗼 برج العدو بيضربك!', 900); hurt(7, null); } }
+      if (p >= 0 && 'p' + p === foe) {
+        const rec = plots.get(foe);
+        if (rec && rec.towers.some(t => Math.hypot(t.x - me.x, t.z - me.z) < TOWER_R)) { say('🗼 برج العدو بيضربك!', 900); hurt(7, null); }
+        if (rec && rec.traps && rec.traps.some(t => Math.hypot(t.x - me.x, t.z - me.z) < TRAP_R)) { say('⚠️ دُست فخ!', 900); hurt(10, null); }
+      }
+      // عيادتك: تعافي تدريجي وأنت واقف جوة أرضكم قريب منها
+      if (clan && hp < MAX_HP && p >= 0 && 'p' + p === clan.id) {
+        const own = plots.get(clan.id);
+        if (own && own.clinics && own.clinics.some(c => Math.hypot(c.x - me.x, c.z - me.z) < CLINIC_R)) { hp = Math.min(MAX_HP, hp + 15); resUI(); }
+      }
     }
     for (const [, q] of others) {
       if (!q.got) { q.a.visible = false; continue; } q.a.visible = true;
