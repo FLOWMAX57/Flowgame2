@@ -130,6 +130,8 @@ export function buildCharacter(THREE, cfg) {
     tube(.083, .066, UPPER, jacket, arm, 0, -UPPER / 2, 0);
     box(.012, .13, .09, shoeB, arm, s * .075, -.13, 0);
     const elbow = group(arm, 0, -UPPER, 0);
+    const elbowShade = M(new THREE.Color(cfg.jacket).offsetHSL(0, 0, -.07).getHex(), .9);   // ظل الثنية عند الكوع
+    ball(.075, elbowShade, elbow, 0, 0, 0);
     ball(.068, jacket, elbow, 0, 0, 0);
     tube(.066, .048, .22, jacket, elbow, 0, -.11, 0);
     tube(.054, .054, .035, trim, elbow, 0, -.22, 0, false);
