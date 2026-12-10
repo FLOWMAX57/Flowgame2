@@ -64,11 +64,18 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
       # تحديث التطبيق من داخل اللعبة: بيتنشر كـ GitHub Release (اللعبة بتقرا آخر إصدار وتنزّل الـ APK منو)
       - name: Publish in-app update
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        # بيتنشر تلقائي مع أي رفع على main، أو يدوي بخيار publish
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NOTES: ${{ inputs.notes }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
         run: |
+          # مع الرفع: سطور رسالة الـ commit اللي بتبدأ بـ «📝» بتبقى ملاحظات التحديث
+          if [ -z "$NOTES" ]; then
+            NOTES="$(printf '%s\n' "$HEAD_MSG" | sed -n 's/^📝 *//p' | paste -sd'|' -)"
+            [ -z "$NOTES" ] && NOTES='تحسينات وإصلاحات'
+          fi
           if [ -z "$DEBUG_KEYSTORE_PATH" ]; then
             echo "::error::DEBUG_KEYSTORE_BASE64 غير مضاف — التحديث ما حيتثبت فوق النسخة القديمة (توقيع مختلف). أضف المفتاح الثابت أولاً."
             exit 1
