@@ -492,6 +492,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
       <b style="font-size:15px">📦 مركز الملفات</b>
       <div style="opacity:.75;font-size:12px;margin:4px 0 8px">شخصيات وعربيات وإضافات بسيطة بتتنزل هنا بدون APK</div>
       <button class="pbtn alt sm" id="openDl">📦 افتح مركز الملفات</button>
+      <button class="pbtn alt sm" id="netChk" style="margin-top:6px">📡 فحص الاتصال (أونلاين)</button><div id="netOut" style="font-size:12px;line-height:1.7;margin-top:6px;white-space:pre-wrap"></div>
       <hr style="border:0;border-top:1px solid #ffffff22;margin:10px 0">
       <b style="font-size:15px">🔄 تحديث التطبيق</b>
       <div style="opacity:.75;font-size:12px;margin:4px 0 8px">نسخة جديدة من اللعبة نفسها (APK)</div>
@@ -1027,7 +1028,7 @@ async function showUpdatePage(rem){
   };
   $('upSkip').onclick=()=>{ pg.style.display='none'; updShown=false; };
 }
-$('updCheck').onclick=()=>{ $('ver').textContent='جاري الفحص…'; checkAppUpdate(true); }; $('openDl').onclick=()=>go('dl');
+$('updCheck').onclick=()=>{ $('ver').textContent='جاري الفحص…'; checkAppUpdate(true); }; $('openDl').onclick=()=>go('dl'); $('netChk').onclick=async()=>{ const o=$('netOut'); o.textContent='جاري الفحص… (حوالي 15 ثانية)'; try{ const {netDiag}=await import('./rtc.js'); o.textContent=(await netDiag(Media.config.ice||[])).join('\n'); }catch(e){ o.textContent='فشل الفحص: '+e; } };
 
 /* ---- تحديث التطبيق الكامل (APK) من داخل اللعبة ----
    المصدر: آخر GitHub Release باسم apk-<رقم البناء>. لو رقمه أكبر من versionCode التطبيق المثبّت، الشاشة بتقفل لحدي ما يحدّث.
