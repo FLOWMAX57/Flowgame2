@@ -491,7 +491,7 @@ export function createClans(THREE, o) {
     try {
       const d = await Clan.builds(clan.id); if (!d) return;
       if (dir > 0) { d.bank.w += inv.w; d.bank.i += inv.i; await Clan.saveBuilds(clan.id, d, d.ut); say(`📦 خزّنت ${inv.w} خشب و ${inv.i} حديد`, 2500); inv.w = inv.i = 0; }
-      else { const w = Math.min(20, d.bank.w), i = Math.min(20, d.bank.i); d.bank.w -= w; d.bank.i -= i; await Clan.saveBuilds(clan.id, d, d.ut); inv.w += w; inv.i += i; say(`📦 سحبت ${w} خشب و ${i} حديد`, 2500); }
+      else { const w = d.bank.w, i = d.bank.i;   // سحب كل المخزن (كان حد 20) d.bank.w -= w; d.bank.i -= i; await Clan.saveBuilds(clan.id, d, d.ut); inv.w += w; inv.i += i; say(`📦 سحبت ${w} خشب و ${i} حديد`, 2500); }
       saveInv(); clanB = d; resUI();
     } catch (e) { say('المخزن اتغيّر — جرّب تاني', 2000); }
   }
