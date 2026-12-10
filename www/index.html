@@ -250,6 +250,23 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #isl .iemo{position:absolute;right:14px;bottom:calc(22px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,46px);gap:8px}
 #isl .iemo button{width:46px;height:46px;border-radius:50%;font-size:24px;padding:0;background:rgba(14,16,22,.6);border:1px solid #ffffff33}
 .pbtn.isl{background:linear-gradient(#1e8fb8,#126080)!important}
+/* ===== واجهة اللوبي (تصميم جديد): أسود + أحمر ناري + رمادي معدني، بدون صور جديدة ===== */
+@keyframes lsPulse{0%,100%{box-shadow:0 0 18px #ff2a2a66,0 0 2px #ff5a5a inset}50%{box-shadow:0 0 34px #ff2a2aaa,0 0 4px #ff8a8a inset}}
+@keyframes lsSheen{0%{transform:translateX(-120%) skewX(-20deg)}100%{transform:translateX(220%) skewX(-20deg)}}
+#play{position:relative;overflow:hidden;background:linear-gradient(180deg,#ff3b3b 0%,#c3121a 55%,#7a0a10 100%)!important;border:2px solid #ff8a8a55!important;border-radius:14px!important;color:#fff!important;font-weight:900!important;letter-spacing:.5px;text-shadow:0 2px 8px #000a;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);animation:lsPulse 2.2s ease-in-out infinite;transition:transform .12s,filter .2s}
+#play::after{content:'';position:absolute;top:0;bottom:0;width:30%;background:linear-gradient(90deg,transparent,#ffffff55,transparent);animation:lsSheen 3.2s ease-in-out infinite}
+#play:active{transform:scale(.96);filter:brightness(1.25)}
+#play:hover{filter:brightness(1.1)}
+.hinfo{background:linear-gradient(135deg,#1a0a0cdd,#0b0c10dd)!important;border:1px solid #ff3b3b44!important;border-right:4px solid #ff3b3b!important;border-radius:14px!important;box-shadow:0 0 24px #ff2a2a22}
+.hinfo .n{font-style:italic;letter-spacing:2px;text-shadow:0 0 12px #ff3b3b88}
+.qcard{background:linear-gradient(90deg,#0c0d12cc,#1b1d25aa);border:1px solid #ffffff14;border-radius:12px;transition:transform .15s,border-color .2s,background .2s}
+.qcard:hover{background:linear-gradient(90deg,#2a0c0ecc,#1b1d25aa);border-color:#ff3b3b66}
+.qcard:active{transform:scale(.97)}
+.qcard .t{text-transform:none;letter-spacing:.3px}
+#menu .nav,#menu .glass{transition:transform .15s,box-shadow .2s,border-color .2s}
+#menu .nav:hover{box-shadow:0 0 14px #ff3b3b55;border-color:#ff3b3b88!important}
+#menu .nav:active{transform:scale(.94)}
+#menu .nav.on,#menu .nav.active{background:linear-gradient(180deg,#ff3b3b,#8f0c12)!important;box-shadow:0 0 18px #ff2a2a88}
 </style>
 </head>
 <body>
