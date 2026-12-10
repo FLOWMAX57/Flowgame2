@@ -1372,6 +1372,13 @@ function renderVault(){
     body.appendChild(gr);
   }
 }
+function fitQcards(){
+  const qc=document.querySelector('.qcards'), hi=document.querySelector('.hinfo');
+  if(!qc||!hi||qc.style.display==='none')return;
+  const gap=12, avail=hi.getBoundingClientRect().top-qc.getBoundingClientRect().top-gap;
+  qc.style.maxHeight=Math.max(70,avail)+'px'; qc.style.overflowY='auto';
+}
+addEventListener('resize',fitQcards);
 function go(p){
   if(page==='chars'&&p!=='chars'&&preview!==selected){ preview=selected; if(lobby)lobby.setChar(selected); }
   if(page==='vault'&&p!=='vault'){ vsel=null; if(lobby){ lobby.setWeapon(null); lobby.setChar(selected); } preview=selected; }
@@ -1381,6 +1388,7 @@ function go(p){
   if(p!=='set') $('pg-guide').classList.remove('on');
   $('hero').style.display=(p==='home')?'':'none';
   document.querySelector('.qcards').style.display=(p==='home')?'':'none';
+  if(p==='home')fitQcards();
   if(lobby)lobby.setMode(MODE[p]);
   if(p==='chars')renderCards(); if(p==='vault')renderVault();
   if(p==='shop')renderShop();
