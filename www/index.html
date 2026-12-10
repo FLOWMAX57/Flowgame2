@@ -984,12 +984,13 @@ async function runUpdate(say,prog,remObj){
   }
 }
 const reloadNew=()=>setTimeout(()=>location.href=location.pathname+'?u='+Date.now(),700);
-$('upd').onclick=async()=>{ let ro=null; try{ ro=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); }catch{} if(await runUpdate(t=>$('ver').textContent=t,null,ro)){ $('ver').textContent='تم التحديث بالكامل — يعاد التشغيل…'; reloadNew(); } };
+$('upd').onclick=async()=>{ if(Net.isNative()){ $('ver').textContent='جاري الفحص…'; checkAppUpdate(true); return; } let ro=null; try{ ro=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); }catch{} if(await runUpdate(t=>$('ver').textContent=t,null,ro)){ $('ver').textContent='تم التحديث بالكامل — يعاد التشغيل…'; reloadNew(); } };
 
 /* ---- فحص التحديث الجديد: لو في إصدار أحدث، تسجيل خروج + صفحة التحديث بالصور ---- */
 let updShown=false;
 async function checkUpdate(manual){
   if(updShown)return false;
+  if(Net.isNative()){ if(manual)checkAppUpdate(true); return false; }   // داخل التطبيق: الملفات بتتحمّل من الـ APK نفسه، فالتحديث بيجي كـ APK جديد
   const say=t=>{ if(manual)$('ver').textContent=t; };
   if(!navigator.onLine){ say('وصّل بالإنترنت أولاً.'); return false; }
   let loc=null, rem=null;
@@ -1022,20 +1023,22 @@ async function showUpdatePage(rem){
   $('upSkip').onclick=()=>{ pg.style.display='none'; updShown=false; };
 }
 $('updCheck').onclick=()=>{ $('ver').textContent='جاري الفحص…'; checkUpdate(true); };
+if(Net.isNative()){ $('upd').style.display='none'; $('updCheck').textContent='🔍 فحص وجود نسخة جديدة من التطبيق'; }
 
 /* ---- تحديث التطبيق الكامل (APK) من داخل اللعبة ----
    المصدر: آخر GitHub Release باسم apk-<رقم البناء>. لو رقمه أكبر من versionCode التطبيق المثبّت، الشاشة بتقفل لحدي ما يحدّث.
    التطبيق الجديد فيه إضافة AppUpdate بتنزّل وتثبّت مباشرة؛ النسخ القديمة (بدون الإضافة) بتفتح رابط التنزيل في المتصفح. */
 function updPlugin(){ const c=window.Capacitor; return c&&((c.Plugins&&c.Plugins.AppUpdate)||(c.registerPlugin&&c.registerPlugin('AppUpdate')))||null; }
 let appUpdShown=false;
-async function checkAppUpdate(){
-  if(appUpdShown||!Net.isNative()||!navigator.onLine)return;
-  let rel; try{ const r=await fetch('https://api.github.com/repos/FLOWMAX57/Flowgame2/releases/latest',{cache:'no-store'}); if(!r.ok)return; rel=await r.json(); }catch{ return; }
+async function checkAppUpdate(manual){
+  const say=t=>{ if(manual===true)$('ver').textContent=t; };
+  if(appUpdShown||!Net.isNative()||!navigator.onLine){ say(navigator.onLine?'':'وصّل بالإنترنت أولاً.'); return; }
+  let rel; try{ const r=await fetch('https://api.github.com/repos/FLOWMAX57/Flowgame2/releases/latest',{cache:'no-store'}); if(!r.ok){ say('ما قدرنا نفحص — جرب تاني بعد شوية.'); return; } rel=await r.json(); }catch{ say('ما قدرنا نفحص — جرب تاني.'); return; }
   const n=+String(rel.tag_name||'').replace(/^apk-/,''), asset=(rel.assets||[]).find(a=>/\.apk$/i.test(a.name));
   if(!(n>0)||!asset)return;
   const P=updPlugin(); let vc=0, hasP=false;
   try{ if(P){ const i=await P.info(); vc=+i.versionCode||0; hasP=true; } }catch{}   // النسخ القديمة: ما فيها الإضافة ← vc=0
-  if(!(n>vc))return;
+  if(!(n>vc)){ say('أنت على آخر نسخة ✔ (1.'+vc+')'); return; }
   showAppUpdate(rel,n,asset,hasP?P:null);
 }
 function showAppUpdate(rel,n,asset,P){
