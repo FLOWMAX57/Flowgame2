@@ -132,6 +132,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 .qcard:hover{background:#ffffff14}
 .qcard .t{font-size:12px;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:6px}
 .qcard .d{font-size:10.5px;line-height:1.35;color:#9aa1b2;margin-top:2px}
+@media (max-height:520px){.qcard .d{display:none}.qcard{padding:7px 10px}.qcards{gap:5px}}   /* الجوال بالعرض: عناوين بس عشان الكروت ما تغطي كرت الشخصية */
 .panel{position:absolute;inset:0;z-index:30;padding:0 max(18px,env(safe-area-inset-right)) 16px max(18px,env(safe-area-inset-left));overflow-y:auto;touch-action:pan-y;display:none;border-radius:0;border:0;background:linear-gradient(135deg,#0b0d14f2,#12151ff2);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 /* الشخصيات والخزنة والمتجر: نص شاشة عشان الشخصية تفضل ظاهرة */
 #pg-chars,#pg-vault,#pg-shop{left:auto;width:min(460px,60vw);border-left:1px solid #ffffff1c}
@@ -951,7 +952,9 @@ async function runUpdate(say,prog,remObj){
   say('جاري تنزيل التحديث…');
   try{ await navigator.serviceWorker.register('./sw.js').catch(()=>{}); }catch{}
   try{
-    const c=await caches.open('ls-cache-v3'), files=UPDATE_FILES.filter(f=>f!=='update.json');
+    try{ if(!remObj){ remObj=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); } }catch{}
+    const extra=(remObj&&Array.isArray(remObj.files)?remObj.files:[]).filter(f=>typeof f==='string'&&/^[\w./-]+$/.test(f)&&!f.includes('..'));
+    const c=await caches.open('ls-cache-v3'), files=[...new Set([...UPDATE_FILES,...extra])].filter(f=>f!=='update.json');
     let ok=0, failed=[], i=0, meta=null;
     for(const f of files){
       try{ const bytes=await ghFile(f); await c.put('./'+f,new Response(bytes,{headers:{'Content-Type':CTYPE(f)}})); ok++; }
@@ -1462,6 +1465,11 @@ async function openIsland(room,roomName,title){
   }
   islBusy=false;
 }
+// ملف جديد ممكن ما يكون في الكاش (التحديث من نسخة قديمة بينزّل قايمتها هي): ننزّله من GitHub ونخزّنه
+async function ensureFile(f){
+  try{ const r=await fetch('./'+f,{method:'HEAD',cache:'no-store'}); if(r.ok)return; }catch{}
+  try{ const c=await caches.open('ls-cache-v3'); if(await c.match('./'+f))return; const bytes=await ghFile(f); await c.put('./'+f,new Response(bytes,{headers:{'Content-Type':CTYPE(f)}})); }catch{}
+}
 // ماب الكلانات (عام للكل): نفس طريقة فتح الجزيرة
 async function openClans(){
   if(isl||islBusy)return; islBusy=true;
@@ -1470,6 +1478,7 @@ async function openClans(){
   try{
     if(!await hasNet()){ fail('🌐 ماب الكلانات محتاج إنترنت — اتصل وجرب تاني'); islBusy=false; return; }
     islStep(25,'تحميل محرك 3D…');
+    await ensureFile('clans.js');   // اللي حدّث من نسخة قديمة ما نزّل clans.js لأن قايمة ملفات النسخة القديمة ما فيها
     const [THREE,{createClans}]=await Promise.all([loadThree(),import('./clans.js')]);
     islStep(55,'جاري تجهيز الحساب…');
     const myPid=await Cloud.myId(); if(!myPid)throw new Error('OFFLINE');
