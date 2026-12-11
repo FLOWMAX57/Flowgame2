@@ -709,6 +709,41 @@ export function createClans(THREE, o) {
   function openPanel(html) { panel.innerHTML = `<h3><span>${html.title}</span><button class="cb gry" data-p="close">✕</button></h3>` + html.body; panel.classList.remove('hidden'); }
   const SOL_MAX = 4, SOL_PRICE = 1000;   // كل لاعب يبدأ بصفر جنود، والحد 4، والجندي بـ1000 عملة
   let mySol = 0;
+
+  // ---- الجنود المحليين: موديل مبسّط يتبع اللاعب، ويهاجم الأعداء القريبين وقت الحرب (محلي، بدون مزامنة) ----
+  const SOL_RANGE = 6, SOL_DMG = 12, SOL_CD = 1.0;
+  const sols = [];   // { a, x, z, ry, walkT, cd }
+  function ensureSols() {
+    while (sols.length < mySol) { const a = avatar(o.me.char, o.me.outfit, 'جندي'); sols.push({ a, x: me.x, z: me.z, ry: me.ry, walkT: 0, cd: 0 }); }
+    while (sols.length > mySol) { const s = sols.pop(); scene.remove(s.a); }
+  }
+  function updSols(dt) {
+    if (!sols.length) return;
+    const enemies = [...others.entries()].filter(([, q]) => q.got && q.enemy);
+    sols.forEach((s, i) => {
+      const ang = me.ry + Math.PI + (i - (sols.length - 1) / 2) * .9;   // خلف اللاعب بزوايا مختلفة
+      const fx = me.x + Math.sin(ang) * 2.4, fz = me.z + Math.cos(ang) * 2.4;
+      let tgt = null, bd = SOL_RANGE;
+      for (const [pid, q] of enemies) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < bd) { bd = d; tgt = [pid, q]; } }
+      let gx = fx, gz = fz, speed = 5.5, moving = Math.hypot(fx - s.x, fz - s.z) > 1.8;
+      if (tgt) { gx = tgt[1].x; gz = tgt[1].z; speed = 6.5; moving = bd > 1.4; }
+      if (moving) {
+        const dx = gx - s.x, dz = gz - s.z, d = Math.hypot(dx, dz) || 1, st = Math.min(d, speed * dt);
+        s.x += dx / d * st; s.z += dz / d * st;
+        s.ry += (Math.atan2(dx, dz) - s.ry) * Math.min(1, dt * 8);
+        s.walkT += speed * dt * 3.6;
+      } else if (tgt) {
+        s.ry += (Math.atan2(tgt[1].x - s.x, tgt[1].z - s.z) - s.ry) * Math.min(1, dt * 8);   // يلف للهدف ويضرب
+      }
+      s.cd -= dt;
+      if (tgt && !moving && s.cd <= 0 && rtc) { rtc.reliable({ t: 'hit', to: tgt[0], d: SOL_DMG }); s.cd = SOL_CD; }
+      s.a.visible = true; s.a.position.set(s.x, 0, s.z); s.a.rotation.y = s.ry;
+      animateCharacter(s.a, s.walkT, moving ? Math.min(1, speed / 5.2) : 0);
+    });
+  }
+  // عدد الجنود محفوظ على السيرفر؛ نحدّثه كل 10 ثواني
+  async function syncSols() { try { const m = clan ? await Clan.mine(ids.uid) : null; const n = m ? (m.s | 0) : 0; if (n !== mySol) { mySol = n; } } catch {} }
+  setInterval(syncSols, 10000); syncSols();
   async function buySoldier() {
     const msg = panel.querySelector('#solMsg'), say2 = t => { if (msg) msg.textContent = t; };
     if (!clan) return;
@@ -718,7 +753,7 @@ export function createClans(THREE, o) {
       if (cur >= SOL_MAX) return say2('❌ وصلت الحد الأقصى ' + SOL_MAX + ' جنود');
       if (o.garage.coins() < SOL_PRICE) return say2('❌ عملاتك ما تكفي (محتاج ' + SOL_PRICE + ')');
       o.garage.add(-SOL_PRICE);
-      try { await Clan.setSoldiers(ids.uid, cur + 1); mySol = cur + 1; say('🪖 اشتريت جندي — عندك ' + mySol + ' / ' + SOL_MAX, 2000); boardUI('sol'); }
+      try { await Clan.setSoldiers(ids.uid, cur + 1); mySol = cur + 1; ensureSols(); say('🪖 اشتريت جندي — عندك ' + mySol + ' / ' + SOL_MAX, 2000); boardUI('sol'); }
       catch (e) { o.garage.add(SOL_PRICE); say2('❌ تعذّر الشراء: ' + errText(e)); }
     } catch (e) { say2('❌ تعذّر الشراء: ' + errText(e)); }
   }
@@ -1054,6 +1089,8 @@ export function createClans(THREE, o) {
     const u = me.a.userData; u.walkT += me.v * dt * 3.6; me.swing = Math.max(0, me.swing - dt);
     me.a.position.set(me.x, me.y, me.z); me.a.rotation.y = me.ry; me.a.visible = !dead && !inh.on && !drv.on;
     u.war = !!war && !dead;   // في حرب: وضعية السلاح الجاهز
+    if (sols.length !== mySol) ensureSols();
+    updSols(dt);
     animateCharacter(me.a, u.walkT, Math.min(1, me.v / 5.2)); gpsUpdate(now / 1000);
     if (me.swing > 0 && u.arms) u.arms[1].rotation.x = -2.2 * Math.sin(me.swing / .3 * Math.PI);
     if (clan) setTag(me.a, o.me.name, clan.tag, clan.color);
