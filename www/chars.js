@@ -6,6 +6,9 @@ export const CHARS = {
   flow:{ name:'FLOW', ar:'فلو', role:'سريع / مراوغ',
     skin:0x6e4631, jacket:0x0e0e10, tee:0xffffff, pants:0x111113,
     shoeA:0xf4f4f4, shoeB:0x111111, scarf:false, backpack:false, text:'FLOW', crown:'#ffffff', accent:'#e8e8e8' },
+  saski:{ name:'SASKI', ar:'ساسكي', role:'مقاتل قريب / سريع في الحرب',   // شخصية أصلية: معطف أخضر مزرق وعصابة رأس فاتحة
+    skin:0xb07a52, jacket:0x1f4a48, tee:0xe8e2d0, pants:0x2a2f38,
+    shoeA:0x1a1a1a, shoeB:0x7fd1c7, scarf:true, scarfA:'#1f4a48', scarfB:'#7fd1c7', backpack:false, text:'SASKI', crown:'#7fd1c7', accent:'#7fd1c7' },
   zain:{ name:'ZAIN', ar:'زين', role:'قناص هادئ / رمال',
     skin:0x9a6a44, jacket:0x6b6a4a, tee:0xd9cfae, pants:0x8a7d5a,
     shoeA:0x5a4630, shoeB:0xc9a24a, scarf:true, scarfA:'#e8dcb8', scarfB:'#8a6a3a', turban:0xe8e0c8, turbanBand:0x6b4a2a, backpack:true, text:'ZAIN', crown:'#e0b34a', accent:'#e0b34a' }
@@ -396,6 +399,10 @@ function animBase(ch, walkT, amp) {
   const R = u.hr || (u.hr = new T.Vector3()), L = u.hl || (u.hl = new T.Vector3());
   R.fromArray(H[0]); L.fromArray(H[1]);
   const aim = ease('aimK', u.aim ? 1 : 0), carry = run * (1 - aim), kick = u.kick || 0; u.kick = Math.max(0, kick - dt * 7);
+  // وضعية الحرب: السلاح مرفوع للجاهزية، وتتأرجح مع خطوة الجري
+  const wr = ease('wr', u.war ? 1 : 0, 6), ready = wr * (1 - aim) * (1 - carry);
+  R.y += ready * .03 + Math.sin(walkT * 2) * .02 * move * wr; L.y += ready * .03 + Math.sin(walkT * 2 + .5) * .02 * move * wr;
+  L.z -= ready * .06;
   const bob = Math.sin(walkT * 2) * .018 * move + br * .006;
   R.y += bob + aim * .09; L.y += bob + aim * .09; R.z -= kick * .07; L.z -= kick * .07; R.y += kick * .025;
   let pitch = -kick * .22, yaw = 0;
