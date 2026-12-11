@@ -1081,10 +1081,41 @@ async function checkUpdate(manual){
   try{ rem=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); }catch{ say('ما قدرنا نفحص التحديث — جرب تاني.'); return false; }
   let lv=(loc&&loc.v)||0; try{ lv=Math.max(lv,+localStorage.ls_upd_v||0); }catch{}
   if(!rem||!(rem.v>lv)){ say('أنت على آخر إصدار ✔'); return false; }
-  showUpdatePage(rem); return true;
+  if(manual){ showUpdatePage(rem); return true; }
+  scheduleUpdate(rem); return true;   // تحديث تلقائي: عداد 15 دقيقة، وبعدها تنفتح صفحة التحديث
+}
+/* ---- عداد التحديث: 15 دقيقة من أول ما يظهر، وبعدها تنفتح صفحة التحديث لوحدها ---- */
+const UPD_WAIT=15*60*1000;
+function scheduleUpdate(rem){
+  let sv=null; try{ sv=JSON.parse(localStorage.ls_upd_sched||'null'); }catch{}
+  let dl=(sv&&sv.v===rem.v)?sv.dl:0;
+  if(!dl){ dl=Date.now()+UPD_WAIT; try{ localStorage.ls_upd_sched=JSON.stringify({v:rem.v,dl}); }catch{} }
+  if(dl<=Date.now()){ showUpdatePage(rem); return; }      // المهلة خلصت من قبل
+  window.__updRem=rem; window.__updDl=dl; showUpdBanner();
+}
+function showUpdBanner(){
+  let b=$('updBanner');
+  if(!b){
+    b=document.createElement('div'); b.id='updBanner';
+    b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:490;background:#1d2a44f2;color:#fff;border:1px solid #ffb347;border-radius:14px;padding:8px 12px;font-size:13px;direction:rtl;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px #0008;max-width:94vw';
+    b.innerHTML='<span id="updCd" style="line-height:1.5"></span><button id="updNow" style="border:0;border-radius:10px;padding:6px 10px;background:#e02b2b;color:#fff;font-weight:700;font-family:inherit;white-space:nowrap">⬆️ حدّث الآن</button>';
+    document.body.appendChild(b);
+    $('updNow').onclick=()=>{ if(window.__updRem) showUpdatePage(window.__updRem); };
+  }
+  b.style.display='flex';
+  if(window.__updTicking) return; window.__updTicking=true;
+  const tick=()=>{
+    if(updShown||!window.__updRem){ window.__updTicking=false; return; }
+    const left=window.__updDl-Date.now();
+    if(left<=0){ window.__updTicking=false; showUpdatePage(window.__updRem); return; }
+    const m=Math.floor(left/60000), sec=Math.floor(left/1000)%60;
+    $('updCd').textContent='🔔 تحديث جديد (الإصدار '+window.__updRem.v+') بعد '+m+':'+String(sec).padStart(2,'0')+' — اللعبة بتتقفل وتتحدث. تقدر تضغط «حدّث الآن».';
+    setTimeout(tick,1000);
+  };
+  tick();
 }
 async function showUpdatePage(rem){
-  updShown=true;
+  updShown=true; const ub=$('updBanner'); if(ub) ub.style.display='none';
   try{ Cloud.signOut(); accUI(); }catch{}                       // الإصدار القديم يسجّل خروجه
   if(isl){ try{ await closeIsland(); }catch{} }
   const pg=$('updPage'); pg.style.display='block';
