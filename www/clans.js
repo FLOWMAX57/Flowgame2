@@ -186,7 +186,8 @@ export function createClans(THREE, o) {
 
   /* ---- لوحة الإعلانات في الساحة ---- */
   const woodM = new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: .85 }), darkWoodM = new THREE.MeshStandardMaterial({ color: 0x4e3320, roughness: .9 });
-  const stoneM = new THREE.MeshStandardMaterial({ color: 0x9a968c, roughness: .95 }), ironM = new THREE.MeshStandardMaterial({ color: 0x5d6168, roughness: .5, metalness: .6 });
+  const stoneTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'); x.fillStyle = '#8f8b80'; x.fillRect(0, 0, 1024, 1024); for (let r = 0; r < 8; r++) for (let k = -1; k < 6; k++) { const ox = (r % 2) * 80; const g = 150 + Math.random() * 40 | 0; x.fillStyle = `rgb(${g},${g - 6},${g - 14})`; x.fillRect(k * 170 + ox + 3, r * 128 + 3, 164, 122); x.fillStyle = 'rgba(0,0,0,.12)'; for (let n = 0; n < 6; n++) x.fillRect(k * 170 + ox + Math.random() * 160, r * 128 + Math.random() * 120, 3 + Math.random() * 6, 2); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+  const stoneM = new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xffffff, roughness: .95 }), ironM = new THREE.MeshStandardMaterial({ color: 0x5d6168, roughness: .5, metalness: .6 });
   const roofM = new THREE.MeshStandardMaterial({ color: 0x8e3a2a, roughness: .8 });
   // نسيج إجرائي 2048 مشترك: طوب للحيطان وألواح للخشب. (4K كان بياكل ~64MB لكل نسيج وممكن يوقّف الموبايل، فاخترت 2048)
   const mkTex = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 2048; const x = c.getContext('2d'); draw(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
@@ -256,7 +257,7 @@ export function createClans(THREE, o) {
   const INV_KEY = 'ls_cln_inv';
   const inv = { w: 0, i: 0, ...J(localStorage[INV_KEY], {}) };
   // أسلحة القتال: كل سلاح ليه مستوى (1-5)، والمستوى بيزوّد الضرر والمدى. الترقية بتكلّف حديد وخشب من مخزونك
-  const WEAPONS = { knife: { n: 'سكين', ic: '🔪', dmg: 12, r: 0, unlock: [0, 0] }, axe: { n: 'فأس', ic: '🪓', dmg: 16, r: .4, unlock: [3, 3] }, hammer: { n: 'مطرقة', ic: '🔨', dmg: 22, r: .2, unlock: [5, 2] } };
+  const WEAPONS = { knife: { n: 'سكين', ic: '🔪', dmg: 12, r: 0, unlock: [0, 0] }, axe: { n: 'فأس', ic: '🪓', dmg: 16, r: .4, unlock: [3, 3] }, hammer: { n: 'مطرقة', ic: '🔨', dmg: 22, r: .2, unlock: [5, 2] }, cannon: { n: 'مدفع سليم شاذلي', ic: '💣', dmg: 45, r: .9, unlock: [10, 8] } };
   const WKEY = 'ls_cln_wpn';
   const wpn = { lv: { knife: 1, axe: 0, hammer: 0 }, eq: 'knife', ...J(localStorage[WKEY], {}) };
   const saveWpn = () => { try { localStorage[WKEY] = JSON.stringify(wpn); } catch {} };
