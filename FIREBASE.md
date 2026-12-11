@@ -105,6 +105,18 @@ service cloud.firestore {
         && warOpponentOk(request.resource.data.lastWar, cid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['b', 'lastWar', 'ts']);
     }
+    // خزنة الكلان: سجل تحويلات (إيداع/سحب/تحويل بين الأعضاء)، ما في تعديل ولا حذف
+    match /clan_tx/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && isMember(request.resource.data.cid)
+        && request.resource.data.amt is int && request.resource.data.amt > 0 && request.resource.data.amt <= 100000
+        && ((request.resource.data.kind == 'dep' && request.resource.data.from == 'coins' && request.resource.data.to == request.auth.uid)
+          || (request.resource.data.kind == 'wd' && request.resource.data.from == request.auth.uid && request.resource.data.to == 'coins')
+          || (request.resource.data.kind == 'pay' && request.resource.data.from == request.auth.uid
+              && exists(/databases/$(database)/documents/clan_members/$(request.resource.data.to))
+              && clanOf(request.resource.data.to) == request.resource.data.cid));
+      allow update, delete: if false;
+    }
     match /clan_wars/{id} {
       allow read: if request.auth != null;
       allow create: if leads(request.resource.data.a) && request.resource.data.ka == 0 && request.resource.data.kb == 0;

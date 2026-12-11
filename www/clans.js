@@ -86,6 +86,9 @@ export const Clan = {
   board() { return query('clans', [['open', 'EQUAL', '1']], 40); },
   async find(name) { return query('clans', [['name', 'EQUAL', String(name).trim()]], 10); },
   members(cid) { return query('clan_members', [['clan', 'EQUAL', cid]], 60); },
+  // خزنة الكلان: سجل تحويلات (إيداع/سحب/تحويل بين الأعضاء)، الرصيد = الداخل - الخارج
+  txs(cid) { return query('clan_tx', [['cid', 'EQUAL', cid]], 300); },
+  addTx(cid, from, to, amt, kind) { const id = 'tx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); return call('PATCH', '/clan_tx/' + id, toDoc({ cid, from, to, amt, kind, ts: Date.now() })); },
   async wars(cid) {
     const [a, b] = await Promise.all([query('clan_wars', [['a', 'EQUAL', cid]], 20), query('clan_wars', [['b', 'EQUAL', cid]], 20)]);
     return [...a, ...b].sort((x, y) => y.ts - x.ts);
@@ -803,13 +806,14 @@ export function createClans(THREE, o) {
   const SOL_RANGE = 6, SOL_DMG = 12, SOL_CD = 1.0;
   const sols = [];   // { a, x, z, ry, walkT, cd }
   function ensureSols() {
-    while (sols.length < mySol) { const a = avatar(o.me.char, o.me.outfit, 'جندي'); sols.push({ a, x: me.x, z: me.z, ry: me.ry, walkT: 0, cd: 0 }); }
+    while (sols.length < mySol) { const a = avatar(o.me.char, o.me.outfit, 'جندي'); sols.push({ a, x: me.x, z: me.z, ry: me.ry, walkT: 0, cd: 0, hp: 100 }); }
     while (sols.length > mySol) { const s = sols.pop(); scene.remove(s.a); }
   }
   function updSols(dt) {
     if (!sols.length) return;
     const enemies = [...others.entries()].filter(([, q]) => q.got && q.enemy);
-    sols.forEach((s, i) => {
+    [...sols].forEach((s, i) => {
+      if (s.dead) return;
       const ang = me.ry + Math.PI + (i - (sols.length - 1) / 2) * .9;   // خلف اللاعب بزوايا مختلفة
       const fx = me.x + Math.sin(ang) * 2.4, fz = me.z + Math.cos(ang) * 2.4;
       let tgt = null, bd = SOL_RANGE;
@@ -818,12 +822,15 @@ export function createClans(THREE, o) {
       if (tgt) { gx = tgt[1].x; gz = tgt[1].z; speed = 6.5; moving = bd > 1.4; }
       if (moving) {
         const dx = gx - s.x, dz = gz - s.z, d = Math.hypot(dx, dz) || 1, st = Math.min(d, speed * dt);
-        s.x += dx / d * st; s.z += dz / d * st;
+        const [nx, nz] = collide(s.x + dx / d * st, s.z + dz / d * st); s.x = nx; s.z = nz;
         s.ry += (Math.atan2(dx, dz) - s.ry) * Math.min(1, dt * 8);
         s.walkT += speed * dt * 3.6;
       } else if (tgt) {
         s.ry += (Math.atan2(tgt[1].x - s.x, tgt[1].z - s.z) - s.ry) * Math.min(1, dt * 8);   // يلف للهدف ويضرب
       }
+      // أعداء قريبين بيضربوا الجندي (محلياً): الجندي بيقع لو صحته خلصت
+      for (const [, q] of enemies) if (Math.hypot(q.x - s.x, q.z - s.z) < 1.8) s.hp -= 15 * dt;
+      if (s.hp <= 0 && !s.dead) { s.dead = true; scene.remove(s.a); sols.splice(sols.indexOf(s), 1); Clan.setSoldiers(ids.uid, Math.max(0, mySol - 1)).catch(() => {}); mySol = Math.max(0, mySol - 1); say('💀 مات جندي — خسرت واحد', 2000); return; }
       s.cd -= dt;
       if (tgt && !moving && s.cd <= 0 && rtc) { rtc.reliable({ t: 'hit', to: tgt[0], d: SOL_DMG }); s.cd = SOL_CD; }
       s.a.visible = true; s.a.position.set(s.x, 0, s.z); s.a.rotation.y = s.ry;
@@ -833,6 +840,35 @@ export function createClans(THREE, o) {
   // عدد الجنود محفوظ على السيرفر؛ نحدّثه كل 10 ثواني
   async function syncSols() { try { const m = clan ? await Clan.mine(ids.uid) : null; const n = m ? (m.s | 0) : 0; if (n !== mySol) { mySol = n; } } catch {} }
   setInterval(syncSols, 10000); syncSols();
+  async function clanBal(uid) { const rows = await Clan.txs(clan.id); let b = 0; for (const t of rows) { if (t.to === uid) b += t.amt; if (t.from === uid) b -= t.amt; } return b; }
+  async function refreshBank() {
+    try {
+      const bal = await clanBal(ids.uid); const el = panel.querySelector('#bkBal'); if (el) el.textContent = bal;
+      const ms = await Clan.members(clan.id); const r = panel.querySelector('#bkRoster');
+      if (r) r.innerHTML = ms.filter(m => m.uid !== ids.uid).map(m => `<div class="crow"><div class="tx"><b>${esc(m.name)}</b></div><button class="cb" data-p="bk:pay" data-to="${m.uid}">حوّل 100</button></div>`).join('') || 'ما في أعضاء آخرين';
+    } catch {}
+  }
+  async function bankAct(kind, to) {
+    const msg = panel.querySelector('#bkMsg'), say2 = t => { if (msg) msg.textContent = t; };
+    if (!clan) return; const AMT = 100;
+    try {
+      const bal = await clanBal(ids.uid);
+      if (kind === 'bk:dep') {
+        if (o.garage.coins() < AMT) return say2('❌ عملاتك ما تكفي');
+        o.garage.add(-AMT);
+        try { await Clan.addTx(clan.id, 'coins', ids.uid, AMT, 'dep'); } catch (e) { o.garage.add(AMT); return say2('❌ ' + errText(e)); }
+      } else if (kind === 'bk:wd') {
+        if (bal < AMT) return say2('❌ رصيدك في الخزنة ما يكفي');
+        try { await Clan.addTx(clan.id, ids.uid, 'coins', AMT, 'wd'); } catch (e) { return say2('❌ ' + errText(e)); }
+        o.garage.add(AMT);
+      } else {
+        if (to === ids.uid) return say2('❌ ما تقدر تحوّل لنفسك');
+        if (bal < AMT) return say2('❌ رصيدك في الخزنة ما يكفي');
+        try { await Clan.addTx(clan.id, ids.uid, to, AMT, 'pay'); } catch (e) { return say2('❌ ' + errText(e)); }
+      }
+      boardUI('bank');
+    } catch (e) { say2('❌ ' + errText(e)); }
+  }
   async function buySoldier() {
     const msg = panel.querySelector('#solMsg'), say2 = t => { if (msg) msg.textContent = t; };
     if (!clan) return;
@@ -847,7 +883,7 @@ export function createClans(THREE, o) {
     } catch (e) { say2('❌ تعذّر الشراء: ' + errText(e)); }
   }
   async function boardUI(tab = clan ? 'clan' : 'list') {
-    const tabs = `<div style="display:flex;flex-wrap:wrap;margin-bottom:6px">${clan ? `<button class="cb ${tab === 'clan' ? '' : 'gry'}" data-p="t:clan">🛡 كلاني</button><button class="cb ${tab === 'war' ? '' : 'gry'}" data-p="t:war">⚔️ الحرب</button><button class="cb ${tab === 'sol' ? '' : 'gry'}" data-p="t:sol">🪖 الجنود</button>` : `<button class="cb ${tab === 'new' ? '' : 'gry'}" data-p="t:new">➕ أنشئ كلان</button>`}<button class="cb ${tab === 'list' ? '' : 'gry'}" data-p="t:list">📜 الكلانات</button><button class="cb ${tab === 'build' ? '' : 'gry'}" data-p="t:build">🔨 البناء</button><button class="cb ${tab === 'garage' ? '' : 'gry'}" data-p="t:garage">🚗 المعرض</button></div>`;
+    const tabs = `<div style="display:flex;flex-wrap:wrap;margin-bottom:6px">${clan ? `<button class="cb ${tab === 'clan' ? '' : 'gry'}" data-p="t:clan">🛡 كلاني</button><button class="cb ${tab === 'war' ? '' : 'gry'}" data-p="t:war">⚔️ الحرب</button><button class="cb ${tab === 'sol' ? '' : 'gry'}" data-p="t:sol">🪖 الجنود</button><button class="cb ${tab === 'bank' ? '' : 'gry'}" data-p="t:bank">💰 خزنة الكلان</button>` : `<button class="cb ${tab === 'new' ? '' : 'gry'}" data-p="t:new">➕ أنشئ كلان</button>`}<button class="cb ${tab === 'list' ? '' : 'gry'}" data-p="t:list">📜 الكلانات</button><button class="cb ${tab === 'build' ? '' : 'gry'}" data-p="t:build">🔨 البناء</button><button class="cb ${tab === 'garage' ? '' : 'gry'}" data-p="t:garage">🚗 المعرض</button></div>`;
     const show = body => openPanel({ title: '📜 لوحة الكلانات', body: tabs + body });
     if (tab === 'new') {
       show(`<div class="csub">الكلان بياخد قطعة أرض فاضية (${PLOT}×${PLOT} متر) وبيكون فيها علمكم. أنت القائد.</div>
@@ -882,6 +918,14 @@ export function createClans(THREE, o) {
         <h3 style="margin-top:12px">جنود الكلان</h3><div id="solRoster" class="csub">جاري التحميل…</div>`);
       Clan.mine(ids.uid).then(m => { mySol = (m && m.s) | 0; const el = panel.querySelector('#solN'); if (el) el.textContent = mySol; }).catch(() => {});
       Clan.members(clan.id).then(ms => { const el = panel.querySelector('#solRoster'); if (el) el.innerHTML = ms.map(m => `<div class="crow"><div class="tx"><b>${esc(m.name)}</b><small>🪖 ${(m.s | 0)} / ${SOL_MAX}</small></div></div>`).join('') || 'ما في أعضاء'; }).catch(() => {});
+      return;
+    }
+    if (tab === 'bank' && clan) {
+      show(`<div class="csub">رصيدك في خزنة الكلان: <b id="bkBal">…</b> ⬤ • عملاتك الشخصية: <b>${o.garage.coins()}</b> ⬤</div>
+        <div class="csub">كل عملية 100 عملة. الخزنة تقدر تحوّل بين الأعضاء.</div>
+        <button class="cb" data-p="bk:dep">⬇️ إيداع 100</button> <button class="cb" data-p="bk:wd">⬆️ سحب 100</button><div class="csub" id="bkMsg"></div>
+        <h3 style="margin-top:12px">حوّل لعضو</h3><div id="bkRoster" class="csub">جاري التحميل…</div>`);
+      refreshBank();
       return;
     }
     if (tab === 'garage') { show(`<div class="csub" id="gMsg">اشترِ بعملاتك: <b id="gCoins">${o.garage.coins()}</b> ⬤</div>${garageHTML()}`); return; }
@@ -947,6 +991,7 @@ export function createClans(THREE, o) {
     if (b.dataset.col) { panel.dataset.col = b.dataset.col; panel.querySelectorAll('[data-col]').forEach(x => (x.style.outline = x === b ? '3px solid #fff' : '')); return; }
     const p = b.dataset.p;
     if (p === 'sol:buy') buySoldier();
+    else if (p === 'bk:dep' || p === 'bk:wd' || p === 'bk:pay') bankAct(p, b.dataset.to);
     else if (p === 'close') closePanel();
     else if (p.startsWith('t:')) boardUI(p.slice(2));
     else if (p.startsWith('b:')) startBuild(p.slice(2));
