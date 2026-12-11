@@ -188,6 +188,12 @@ export function createClans(THREE, o) {
   const woodM = new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: .85 }), darkWoodM = new THREE.MeshStandardMaterial({ color: 0x4e3320, roughness: .9 });
   const stoneM = new THREE.MeshStandardMaterial({ color: 0x9a968c, roughness: .95 }), ironM = new THREE.MeshStandardMaterial({ color: 0x5d6168, roughness: .5, metalness: .6 });
   const roofM = new THREE.MeshStandardMaterial({ color: 0x8e3a2a, roughness: .8 });
+  // نسيج إجرائي 2048 مشترك: طوب للحيطان وألواح للخشب. (4K كان بياكل ~64MB لكل نسيج وممكن يوقّف الموبايل، فاخترت 2048)
+  const mkTex = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 2048; const x = c.getContext('2d'); draw(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const brickTex = mkTex(x => { x.fillStyle = '#a65e3d'; x.fillRect(0, 0, 2048, 2048); for (let r = 0; r < 32; r++) for (let c = -1; c < 16; c++) { const ox = (r % 2) * 64; x.fillStyle = `hsl(${14 + Math.random() * 8},${45 + Math.random() * 15}%,${34 + Math.random() * 10}%)`; x.fillRect(c * 128 + ox + 4, r * 64 + 4, 120, 56); } x.fillStyle = '#d8cfbf'; for (let r = 0; r <= 32; r++) x.fillRect(0, r * 64, 2048, 4); });
+  const plankTex = mkTex(x => { x.fillStyle = '#7a5232'; x.fillRect(0, 0, 2048, 2048); for (let p = 0; p < 16; p++) { x.fillStyle = `hsl(25,${35 + Math.random() * 10}%,${26 + Math.random() * 8}%)`; x.fillRect(p * 128, 0, 124, 2048); } x.fillStyle = '#3a2517'; for (let p = 0; p <= 16; p++) x.fillRect(p * 128, 0, 4, 2048); });
+  const wallM = new THREE.MeshStandardMaterial({ map: brickTex, roughness: .9 }), plankM = new THREE.MeshStandardMaterial({ map: plankTex, roughness: .85 });
+  const trimM = new THREE.MeshStandardMaterial({ color: 0xd9cdb4, roughness: .7 }), glassM = new THREE.MeshStandardMaterial({ color: 0xffd98a, emissive: 0x6b4a10, roughness: .2 });
   function textTex(lines, w = 512, h = 320, bg = '#e9dcc0') {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
     g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = '#3a2a1a'; g.textAlign = 'center'; g.direction = 'rtl';
@@ -236,6 +242,27 @@ export function createClans(THREE, o) {
   /* ---- حالة اللاعب ---- */
   const INV_KEY = 'ls_cln_inv';
   const inv = { w: 0, i: 0, ...J(localStorage[INV_KEY], {}) };
+  // أسلحة القتال: كل سلاح ليه مستوى (1-5)، والمستوى بيزوّد الضرر والمدى. الترقية بتكلّف حديد وخشب من مخزونك
+  const WEAPONS = { knife: { n: 'سكين', ic: '🔪', dmg: 12, r: 0, unlock: [0, 0] }, axe: { n: 'فأس', ic: '🪓', dmg: 16, r: .4, unlock: [3, 3] }, hammer: { n: 'مطرقة', ic: '🔨', dmg: 22, r: .2, unlock: [5, 2] } };
+  const WKEY = 'ls_cln_wpn';
+  const wpn = { lv: { knife: 1, axe: 0, hammer: 0 }, eq: 'knife', ...J(localStorage[WKEY], {}) };
+  const saveWpn = () => { try { localStorage[WKEY] = JSON.stringify(wpn); } catch {} };
+  const wDmg = () => { const w = WEAPONS[wpn.eq], l = wpn.lv[wpn.eq] || 1; return Math.round(w.dmg * (1 + .3 * (l - 1))); };
+  const wRange = () => { const w = WEAPONS[wpn.eq], l = wpn.lv[wpn.eq] || 1; return w.r + .15 * (l - 1); };
+  const wNext = () => { const l = wpn.lv[wpn.eq] || 1; return l >= 5 ? null : [2 * l, 2 * l]; };  // [حديد، خشب]
+  function upgradeWeapon() {
+    const cur = wpn.eq, lvl = wpn.lv[cur] || 0;
+    if (!lvl) { const [ni, nw] = WEAPONS[cur].unlock; if (inv.i < ni || inv.w < nw) return say(`تفتح ${WEAPONS[cur].n} محتاج ${ni} حديد و${nw} خشب`, 2200); inv.i -= ni; inv.w -= nw; wpn.lv[cur] = 1; saveWpn(); saveInv(); return say(`🔓 فتحت ${WEAPONS[cur].n}`, 1600); }
+    const c = wNext(); if (!c) return say(`${WEAPONS[cur].n} وصل أعلى مستوى`, 1600);
+    if (inv.i < c[0] || inv.w < c[1]) return say(`الترقية محتاجة ${c[0]} حديد و${c[1]} خشب`, 2200);
+    inv.i -= c[0]; inv.w -= c[1]; wpn.lv[cur] = lvl + 1; saveWpn(); saveInv();
+    say(`⬆️ ${WEAPONS[cur].n} مستوى ${lvl + 1} — ضرر ${wDmg()} ومدى ${wRange().toFixed(2)}+`, 2400);
+  }
+  function cycleWeapon() {
+    const order = Object.keys(WEAPONS).filter(k => wpn.lv[k]);
+    const at = order.indexOf(wpn.eq); wpn.eq = order[(at + 1) % order.length]; saveWpn();
+    say(`${WEAPONS[wpn.eq].ic} سلاحك: ${WEAPONS[wpn.eq].n} (مستوى ${wpn.lv[wpn.eq]})`, 1600);
+  }
   const saveInv = () => { try { localStorage[INV_KEY] = JSON.stringify(inv); } catch {} resUI(); };
   let ids = null, clan = null, clanB = null, war = null, hp = MAX_HP, dead = 0;
   function resUI() {
@@ -299,9 +326,27 @@ export function createClans(THREE, o) {
     const g = new THREE.Group(), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = SH; m.receiveShadow = SH; g.add(m); return m; };
     const cm = new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#888'), roughness: .8 });
     if (type === 'house') {
-      add(new THREE.BoxGeometry(5, 3, 5), woodM, 0, 1.5, 0);
-      const r = add(new THREE.ConeGeometry(4.1, 2.2, 4), roofM, 0, 4.1, 0); r.rotation.y = Math.PI / 4;
-      add(new THREE.BoxGeometry(1.1, 2, .1), darkWoodM, 0, 1, 2.52); add(new THREE.BoxGeometry(.9, .7, .1), cm, 1.5, 1.9, 2.52);
+      // جسم البيت: طوب من تحت وألواح فوق، مع إفريز وقاعدة
+      add(new THREE.BoxGeometry(5, 2.2, 5), wallM, 0, 1.1, 0);
+      add(new THREE.BoxGeometry(5.3, .3, 5.3), trimM, 0, 2.3, 0);
+      add(new THREE.BoxGeometry(4.8, 1.2, 4.8), plankM, 0, 2.95, 0);
+      add(new THREE.BoxGeometry(5.5, .18, 5.5), darkWoodM, 0, 0.1, 0);
+      // سقف جملون (مثلث) من لوحين مايلين
+      const rf = new THREE.BoxGeometry(3.5, .22, 6.2);
+      const r1 = add(rf, roofM, -1.35, 4.35, 0); r1.rotation.z = 0.7;
+      const r2 = add(rf, roofM, 1.35, 4.35, 0); r2.rotation.z = -0.7;
+      add(new THREE.BoxGeometry(.25, .45, 6.2), trimM, 0, 5.35, 0);
+      // مدخنة
+      add(new THREE.BoxGeometry(.6, 1.4, .6), stoneM, 1.5, 5.2, -1.1);
+      // باب بإطار + درجة
+      add(new THREE.BoxGeometry(1.5, 2.2, .12), darkWoodM, 0, 1.15, 2.53);
+      add(new THREE.BoxGeometry(1.7, .15, .16), trimM, 0, 2.3, 2.55); add(new THREE.BoxGeometry(.15, 2.3, .16), trimM, -0.8, 1.15, 2.55); add(new THREE.BoxGeometry(.15, 2.3, .16), trimM, 0.8, 1.15, 2.55);
+      add(new THREE.BoxGeometry(1.9, .15, .7), stoneM, 0, .08, 2.9);
+      // شبابيك بإطار على الواجهة وعلى الجنبين
+      for (const [x, y, z, ry] of [[-1.65, 1.5, 2.52, 0], [1.65, 1.5, 2.52, 0], [2.52, 1.5, 1.2, Math.PI / 2], [-2.52, 1.5, -1.2, Math.PI / 2]]) {
+        const w = add(new THREE.BoxGeometry(.95, .95, .06), glassM, x, y, z); w.rotation.y = ry;
+        const f = add(new THREE.BoxGeometry(1.1, 1.1, .05), trimM, x, y, z - (z > 0 ? 0.02 : 0)); f.rotation.y = ry;
+      }
     } else if (type === 'wall') { add(new THREE.BoxGeometry(6, 2.6, .7), stoneM, 0, 1.3, 0); for (let x = -2.5; x <= 2.5; x += 1.25) add(new THREE.BoxGeometry(.6, .5, .75), stoneM, x, 2.85, 0); }
     else if (type === 'gate') {
       add(new THREE.BoxGeometry(1.5, 3.4, .9), stoneM, -2.25, 1.7, 0); add(new THREE.BoxGeometry(1.5, 3.4, .9), stoneM, 2.25, 1.7, 0);
@@ -449,9 +494,9 @@ export function createClans(THREE, o) {
   function gotKill(q) { if (!war || !clan) return; big('⚔️ قتلت ' + q.name + '!', 1600); Clan.kill(war.id, war.a === clan.id ? 'ka' : 'kb').then(() => loadWar()).catch(() => {}); }
   function attack() {
     if (dead) return; me.swing = .3;
-    let best = null, bd = HIT_R;
+    let best = null, bd = HIT_R + wRange();
     for (const [pid, q] of others) { if (!q.got || !q.enemy) continue; const dx = q.x - me.x, dz = q.z - me.z, d = Math.hypot(dx, dz); if (d < bd && Math.cos(Math.atan2(dx, dz) - me.ry) > .3) { bd = d; best = pid; } }
-    if (best) { rtc.reliable({ t: 'hit', to: best, d: 20 }); say('💥 ضربة!', 600); } else say(war ? 'ما في عدو قريب قدامك' : 'القتال بس وقت الحرب ⚔️', 1200);
+    if (best) { rtc.reliable({ t: 'hit', to: best, d: wDmg() }); say('💥 ضربة! (' + wDmg() + ')', 600); } else say(war ? 'ما في عدو قريب قدامك' : 'القتال بس وقت الحرب ⚔️', 1200);
   }
 
   /* ---- الحرب ---- */
@@ -741,6 +786,7 @@ export function createClans(THREE, o) {
       if (up.on) list.push(['scope', up.scope ? '🔙 رجّع النظر' : '🔭 منظار'], ['down', '⬇️ نزول']);
       else if (inh.on) { if (nearBed()) list.push(['sleep', inh.sleep > 0 ? '💤 نايم…' : '🛏 نام']); list.push(['leavehouse', '🚪 اطلع من البيت']); }
       else {
+      if (inMyPlot()) { list.push(['upgrade', '🛠 طوّر ' + WEAPONS[wpn.eq].n]); if (Object.keys(WEAPONS).filter(k => wpn.lv[k]).length > 1) list.push(['cycle', '🔁 بدّل السلاح']); }
       if (nearOwnTower()) list.push(['climb', '🪜 اطلع البرج']);
       if (nearOwnHouse()) list.push(['enter', '🚪 ادخل البيت']);
       { const pr = nearProc(); if (pr) list.push(pr.t === 'refin' ? ['refine', '⚙️ صفّي الحديد'] : pr.t === 'mill' ? ['mill', '🪚 انشر الخشب'] : ['ammo', '🔫 اصنع ذخيرة']); }
@@ -773,6 +819,7 @@ export function createClans(THREE, o) {
       if (z === 'climb') climbUp(); else if (z === 'down') climbDown(); else if (z === 'enter') enterHouse(); else if (z === 'leavehouse') leaveHouse();
       else if (z === 'refine') refine('refin'); else if (z === 'mill') refine('mill'); else if (z === 'ammo') refine('factory');
       else if (z === 'ghostno') cancelGhost();
+      else if (z === 'upgrade') upgradeWeapon(); else if (z === 'cycle') cycleWeapon();
       else if (z === 'sleep') { if (nearBed() && inh.sleep <= 0) { inh.sleep = 4; say('💤 نايم…', 1500); } } else if (z === 'scope') { if (up.on) up.scope = !up.scope; }
       else if (z === 'gather') gather(); else if (z === 'board') boardUI(); else if (z === 'build') boardUI('build'); else if (z === 'atk') attack();
       else if (z === 'dep') bank(1); else if (z === 'wd') bank(-1); else if (z === 'home') visit(clan); else if (z === 'hub') gpsTo({ x: HUB.x, z: HUB.z + 4 }, 'الساحة المركزية');
