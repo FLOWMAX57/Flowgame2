@@ -217,6 +217,16 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 @media (max-height:360px){.nav{gap:3px;padding:4px}.nav button{padding:2px;font-size:7.5px;gap:1px}.nav button svg{width:14px;height:14px}}
 #loading{background:radial-gradient(ellipse at 50% 30%,#2a0d10 0%,#05060a 75%)}
 #loading h2{margin:0;font-size:clamp(22px,4vw,38px);letter-spacing:6px}#loading h2 span{color:#e02b2b}
+/* شاشة البداية: 5 ثواني + فحص الملفات */
+#intro{position:fixed;inset:0;z-index:480;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at 50% 35%,#3a0a0c 0%,#0b0406 60%,#030304 100%);color:#fff;direction:rtl;padding:0 16px;text-align:center}
+#intro.hidden{display:none}
+#intro .in-logo{font-size:clamp(26px,6vw,46px);font-weight:900;letter-spacing:6px;font-style:italic}
+#intro .in-logo span{color:#e02b2b}
+#intro .in-sub{font-size:12px;letter-spacing:3px;opacity:.7}
+#intro .in-txt{font-size:14px;opacity:.85;margin-top:18px;min-height:20px}
+#intro .in-bar{width:min(70vw,420px);height:8px;border-radius:6px;background:#ffffff22;overflow:hidden}
+#intro .in-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e02b2b,#ffb347)}
+#intro #introPct{font-size:12px;opacity:.7}
 #lpct{font-size:13px;color:#9aa3b5;direction:ltr}
 #ltip{color:#7c8497;font-size:12px;max-width:80vw;text-align:center;min-height:16px}
 
@@ -571,6 +581,14 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div class="bar"><i id="lbar"></i></div><div id="lpct">0%</div><div id="ltip"></div>
   <div id="err"></div>
   <button id="retry" class="alt hidden">إعادة المحاولة</button>
+</div>
+
+<div id="intro" class="hidden">
+  <div class="in-logo">LAST <span>SIGNAL</span></div>
+  <div class="in-sub">آخر إشارة</div>
+  <div id="introTxt" class="in-txt">جاري فحص الملفات…</div>
+  <div class="in-bar"><i id="introBar"></i></div>
+  <div id="introPct">0%</div>
 </div>
 
 <div id="hud" class="hidden">
@@ -1062,6 +1080,29 @@ async function showUpdatePage(rem){
   };
   $('upSkip').onclick=()=>{ pg.style.display='none'; updShown=false; };
 }
+/* ---- شاشة البداية: 5 ثواني، وفي نفس الوقت تفحص الملفات. لو في تحديث، صفحة التحديث بتظهر فوقها ---- */
+(function(){
+  const intro=$('intro'), bar=$('introBar'), pct=$('introPct'), txt=$('introTxt');
+  if(!intro) return;
+  intro.classList.remove('hidden');
+  const t0=performance.now(), DUR=5000;
+  let animDone=false, finished=false;
+  const finish=()=>{ if(finished) return; finished=true; intro.classList.add('hidden'); };
+  const tick=()=>{
+    const k=Math.min(1,(performance.now()-t0)/DUR);
+    bar.style.width=(k*100).toFixed(1)+'%'; pct.textContent=Math.round(k*100)+'%';
+    if(k<1) requestAnimationFrame(tick); else { animDone=true; if(checkedOk) finish(); }
+  };
+  let checkedOk=false;
+  requestAnimationFrame(tick);
+  // أمان: لو الفحص علّق، نفتح اللعبة بعد 12 ثانية بالكثير
+  setTimeout(finish,12000);
+  checkUpdate(false).then(found=>{
+    checkedOk=true;
+    if(found){ txt.textContent='فيه تحديث جديد'; finish(); }
+    else { txt.textContent=Net.isNative()?'جاري التحميل…':!navigator.onLine?'بدون نت — نفحص التحديث لما يرجع النت':'أنت على آخر إصدار ✔'; if(animDone) finish(); }
+  }).catch(()=>{ checkedOk=true; txt.textContent='ما قدرنا نفحص التحديث'; if(animDone) finish(); });
+})();
 $('updCheck').onclick=()=>{ $('ver').textContent='جاري الفحص…'; checkAppUpdate(true); }; $('openDl').onclick=()=>go('dl');
 
 /* ---- تحديث التطبيق الكامل (APK) من داخل اللعبة ----
