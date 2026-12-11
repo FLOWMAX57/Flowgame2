@@ -79,6 +79,8 @@ export const Clan = {
   },
   join(uid, pid, myName, cid, role = 'member') { return call('PATCH', '/clan_members/' + uid, toDoc({ uid, pid, name: myName, clan: cid, role, ts: Date.now() })); },
   leave(uid) { return call('DELETE', '/clan_members/' + uid); },
+  // عدد جنود اللاعب (0 لـ 4) محفوظ في وثيقة عضويته؛ بنحفظ الوثيقة كاملة عشان PATCH ما يمسح الحقول
+  async setSoldiers(uid, n) { const m = await Clan.mine(uid); if (!m) throw new Error('NOCLAN'); return call('PATCH', '/clan_members/' + uid, toDoc({ ...m, s: n, ts: Date.now() })); },
   async disband(cid, uid) { await call('DELETE', '/clan_builds/' + cid).catch(() => {}); await call('DELETE', '/clans/' + cid).catch(() => {}); await this.leave(uid); },
   setInfo(cid, c) { return call('PATCH', '/clans/' + cid, toDoc(c)); },
   board() { return query('clans', [['open', 'EQUAL', '1']], 40); },
@@ -705,8 +707,23 @@ export function createClans(THREE, o) {
   const errText = e => ({ OFFLINE: 'ما في إنترنت', DENIED: 'قاعدة البيانات رافضة — انشر قواعد Firestore الجديدة (FIREBASE.md)', NO_PLOT: 'ما لقينا قطعة فاضية — جرّب تاني', GONE: 'الكلان اتحذف' }[e && e.message] || ((e && e.message) || 'خطأ'));
   function closePanel() { panel.classList.add('hidden'); panel.innerHTML = ''; }
   function openPanel(html) { panel.innerHTML = `<h3><span>${html.title}</span><button class="cb gry" data-p="close">✕</button></h3>` + html.body; panel.classList.remove('hidden'); }
+  const SOL_MAX = 4, SOL_PRICE = 1000;   // كل لاعب يبدأ بصفر جنود، والحد 4، والجندي بـ1000 عملة
+  let mySol = 0;
+  async function buySoldier() {
+    const msg = panel.querySelector('#solMsg'), say2 = t => { if (msg) msg.textContent = t; };
+    if (!clan) return;
+    try {
+      const cur = ((await Clan.mine(ids.uid)) || {}).s | 0;   // نقرأ العدد الحالي من السيرفر عشان ما نغلطش
+      mySol = cur;
+      if (cur >= SOL_MAX) return say2('❌ وصلت الحد الأقصى ' + SOL_MAX + ' جنود');
+      if (o.garage.coins() < SOL_PRICE) return say2('❌ عملاتك ما تكفي (محتاج ' + SOL_PRICE + ')');
+      o.garage.add(-SOL_PRICE);
+      try { await Clan.setSoldiers(ids.uid, cur + 1); mySol = cur + 1; say('🪖 اشتريت جندي — عندك ' + mySol + ' / ' + SOL_MAX, 2000); boardUI('sol'); }
+      catch (e) { o.garage.add(SOL_PRICE); say2('❌ تعذّر الشراء: ' + errText(e)); }
+    } catch (e) { say2('❌ تعذّر الشراء: ' + errText(e)); }
+  }
   async function boardUI(tab = clan ? 'clan' : 'list') {
-    const tabs = `<div style="display:flex;flex-wrap:wrap;margin-bottom:6px">${clan ? `<button class="cb ${tab === 'clan' ? '' : 'gry'}" data-p="t:clan">🛡 كلاني</button><button class="cb ${tab === 'war' ? '' : 'gry'}" data-p="t:war">⚔️ الحرب</button>` : `<button class="cb ${tab === 'new' ? '' : 'gry'}" data-p="t:new">➕ أنشئ كلان</button>`}<button class="cb ${tab === 'list' ? '' : 'gry'}" data-p="t:list">📜 الكلانات</button><button class="cb ${tab === 'build' ? '' : 'gry'}" data-p="t:build">🔨 البناء</button><button class="cb ${tab === 'garage' ? '' : 'gry'}" data-p="t:garage">🚗 المعرض</button></div>`;
+    const tabs = `<div style="display:flex;flex-wrap:wrap;margin-bottom:6px">${clan ? `<button class="cb ${tab === 'clan' ? '' : 'gry'}" data-p="t:clan">🛡 كلاني</button><button class="cb ${tab === 'war' ? '' : 'gry'}" data-p="t:war">⚔️ الحرب</button><button class="cb ${tab === 'sol' ? '' : 'gry'}" data-p="t:sol">🪖 الجنود</button>` : `<button class="cb ${tab === 'new' ? '' : 'gry'}" data-p="t:new">➕ أنشئ كلان</button>`}<button class="cb ${tab === 'list' ? '' : 'gry'}" data-p="t:list">📜 الكلانات</button><button class="cb ${tab === 'build' ? '' : 'gry'}" data-p="t:build">🔨 البناء</button><button class="cb ${tab === 'garage' ? '' : 'gry'}" data-p="t:garage">🚗 المعرض</button></div>`;
     const show = body => openPanel({ title: '📜 لوحة الكلانات', body: tabs + body });
     if (tab === 'new') {
       show(`<div class="csub">الكلان بياخد قطعة أرض فاضية (${PLOT}×${PLOT} متر) وبيكون فيها علمكم. أنت القائد.</div>
@@ -732,6 +749,15 @@ export function createClans(THREE, o) {
         <button class="cb" data-p="home">🚩 وديني أرضنا</button><button class="cb" data-p="parkCar">🚗 حط عربيتي برا السور</button><button class="cb red" data-p="leave">${clan.leader === ids.uid ? '🗑 حل الكلان' : '🚪 اطلع من الكلان'}</button>
         <h3 style="margin-top:12px">الأعضاء</h3><div id="cMem" class="csub">جاري التحميل…</div>`);
       Clan.members(clan.id).then(ms => { const el = panel.querySelector('#cMem'); if (el) el.innerHTML = ms.map(m => `<div class="crow"><div class="tx"><b>${m.role === 'leader' ? '👑 ' : ''}${esc(m.name)}</b><small>#${esc(m.pid)}</small></div></div>`).join('') || 'ما في أعضاء'; }).catch(() => {});
+      return;
+    }
+    if (tab === 'sol' && clan) {
+      show(`<div class="csub">جنودك: <b id="solN">…</b> / ${SOL_MAX} • سعر الجندي <b>${SOL_PRICE}</b> ⬤ • عملاتك: <b>${o.garage.coins()}</b> ⬤</div>
+        <div class="csub">كل لاعب يبدأ بصفر جنود، والحد ${SOL_MAX} لكل واحد.</div>
+        <button class="cb" data-p="sol:buy">🪖 اشتري جندي (${SOL_PRICE} ⬤)</button><div class="csub" id="solMsg"></div>
+        <h3 style="margin-top:12px">جنود الكلان</h3><div id="solRoster" class="csub">جاري التحميل…</div>`);
+      Clan.mine(ids.uid).then(m => { mySol = (m && m.s) | 0; const el = panel.querySelector('#solN'); if (el) el.textContent = mySol; }).catch(() => {});
+      Clan.members(clan.id).then(ms => { const el = panel.querySelector('#solRoster'); if (el) el.innerHTML = ms.map(m => `<div class="crow"><div class="tx"><b>${esc(m.name)}</b><small>🪖 ${(m.s | 0)} / ${SOL_MAX}</small></div></div>`).join('') || 'ما في أعضاء'; }).catch(() => {});
       return;
     }
     if (tab === 'garage') { show(`<div class="csub" id="gMsg">اشترِ بعملاتك: <b id="gCoins">${o.garage.coins()}</b> ⬤</div>${garageHTML()}`); return; }
@@ -796,7 +822,8 @@ export function createClans(THREE, o) {
     if (b.dataset.flag !== undefined && !b.dataset.p) { panel.dataset.flag = b.dataset.flag; panel.querySelectorAll('[data-flag]').forEach(x => x.classList.toggle('on', x === b)); return; }
     if (b.dataset.col) { panel.dataset.col = b.dataset.col; panel.querySelectorAll('[data-col]').forEach(x => (x.style.outline = x === b ? '3px solid #fff' : '')); return; }
     const p = b.dataset.p;
-    if (p === 'close') closePanel();
+    if (p === 'sol:buy') buySoldier();
+    else if (p === 'close') closePanel();
     else if (p.startsWith('t:')) boardUI(p.slice(2));
     else if (p.startsWith('b:')) startBuild(p.slice(2));
     else if (p === 'home') { visit(clan); }
