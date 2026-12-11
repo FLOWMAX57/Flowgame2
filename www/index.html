@@ -2649,7 +2649,7 @@ function runGame(THREE){
       pts.push([x,z,.8+rnd()*1.1,rnd()*6.28]);
     }
     const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.22,.38,3,7),new THREE.MeshStandardMaterial({color:0x4b3624,roughness:1}),N);
-    const cones=[0,1,2].map(i=>new THREE.InstancedMesh(new THREE.ConeGeometry(2.2-i*.55,3.6-i*.4,8),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}),N));
+    const cones=[0,1,2].map(i=>new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.5-i*.25,1),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}),N));
     const m=new THREE.Matrix4(), q=new THREE.Quaternion(), col=new THREE.Color();
     pts.forEach(([x,z,s,r],i)=>{
       q.setFromEuler(new THREE.Euler(0,r,0));

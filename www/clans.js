@@ -224,16 +224,29 @@ export function createClans(THREE, o) {
   for (let n = nodes.length - 1; n >= 0; n--) { const q = nodes[n]; if (!inMap(q.x, q.z) || Math.hypot(q.x - HUB.x, q.z - HUB.z) < 9) nodes.splice(n, 1); }
   for (const q of nodes) { q.max = q.t === 'w' ? 5 : 3; q.left = q.max; q.back = 0; q.s = .8 + rnd() * .5; q.r = rnd() * 6; }
   const trees = nodes.filter(q => q.t === 'w'), scraps = nodes.filter(q => q.t === 'i');
+  // تاج الشجرة: كرة مش مخروط، مع تشويش بسيط بالرؤوس عشان ما تبان متماثلة
+  const lumpy = (geo, amt) => { const pos = geo.attributes.position; for (let i = 0; i < pos.count; i++) { const k = 1 + (Math.random() - .5) * 2 * amt; pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k, pos.getZ(i) * k); } geo.computeVertexNormals(); return geo; };
   const trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .32, 2.6, 16), darkWoodM, trees.length);
-  const crownIM = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 3.6, 16), new THREE.MeshStandardMaterial({ color: 0x2f6b2c, flatShading: true, roughness: .9 }), trees.length);
+  const crownIM = new THREE.InstancedMesh(lumpy(new THREE.IcosahedronGeometry(1.8, 2), .14), new THREE.MeshStandardMaterial({ color: 0x2f6b2c, flatShading: true, roughness: .9 }), trees.length);
   const scrapIM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.75, 0), new THREE.MeshStandardMaterial({ color: 0x7b5a44, metalness: .5, roughness: .6, flatShading: true }), scraps.length);
   trunkIM.castShadow = crownIM.castShadow = SH; scene.add(trunkIM, crownIM, scrapIM);
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  const Qf = new THREE.Quaternion(), Qy = new THREE.Quaternion(), AXV = new THREE.Vector3(), BASE = new THREE.Vector3(), OFF = new THREE.Vector3();
+  const fallers = new Set();   // الأشجار اللي لسه بتقع
   function nodeMatrix(q, n) {
     const alive = q.left > 0, k = alive ? q.s * (.65 + .35 * q.left / q.max) : 0.0001;
     if (q.t === 'w') {
-      M4.compose(V.set(q.x, 1.3 * k, q.z), Q.setFromAxisAngle(UP, q.r), SC.set(k, k, k)); trunkIM.setMatrixAt(n, M4);
-      M4.compose(V.set(q.x, (2.6 + 1.6) * k, q.z), Q, SC.set(k, k, k)); crownIM.setMatrixAt(n, M4);
+      if (!q.fallAt) {   // واقفة
+        M4.compose(V.set(q.x, 1.3 * k, q.z), Q.setFromAxisAngle(UP, q.r), SC.set(k, k, k)); trunkIM.setMatrixAt(n, M4);
+        M4.compose(V.set(q.x, (2.6 + 1.6) * k, q.z), Q, SC.set(k, k, k)); crownIM.setMatrixAt(n, M4);
+      } else {   // وقعت: تميل من قاعدتها بعيد عن اللاعب بنعومة (smoothstep)، وبعدين تفضل منبطحة لحد ما تنبت
+        const p = Math.min(1, (performance.now() - q.fallAt) / 1000), e = p * p * (3 - 2 * p), ang = e * Math.PI / 2, ks = q.s;
+        AXV.set(q.fz, 0, -q.fx).normalize();          // محور الميلان = UP × اتجاه الوقعة
+        Qf.setFromAxisAngle(AXV, ang); Qy.setFromAxisAngle(UP, q.r); Q.copy(Qf).multiply(Qy);
+        BASE.set(q.x, .2 * ks * e, q.z);
+        M4.compose(OFF.set(0, 1.3 * ks, 0).applyQuaternion(Qf).add(BASE), Q, SC.set(ks, ks, ks)); trunkIM.setMatrixAt(n, M4);
+        M4.compose(OFF.set(0, 4.2 * ks, 0).applyQuaternion(Qf).add(BASE), Q, SC.set(ks, ks, ks)); crownIM.setMatrixAt(n, M4);
+      }
       trunkIM.instanceMatrix.needsUpdate = crownIM.instanceMatrix.needsUpdate = true;
     } else { M4.compose(V.set(q.x, .35 * k, q.z), Q.setFromAxisAngle(UP, q.r), SC.set(k * 1.3, k * .7, k)); scrapIM.setMatrixAt(n, M4); scrapIM.instanceMatrix.needsUpdate = true; }
   }
@@ -638,7 +651,10 @@ export function createClans(THREE, o) {
     const q = nearNode(); if (!q) return; me.swing = .3; me.ry = Math.atan2(q.x - me.x, q.z - me.z);
     q.left--; if (q.t === 'w') inv.w++; else inv.i++; saveInv(); nodeMatrix(q, q.n);
     say(q.t === 'w' ? '🪓 +1 خشب' : '⛏ +1 حديد', 700);
-    if (q.left <= 0) q.back = performance.now() + 120000;
+    if (q.left <= 0) {
+      q.back = performance.now() + 120000;
+      if (q.t === 'w') { const dl = Math.hypot(q.x - me.x, q.z - me.z) || 1; q.fx = (q.x - me.x) / dl; q.fz = (q.z - me.z) / dl; q.fallAt = performance.now(); fallers.add(q); }
+    }
   }
 
   /* ---- اللوحة (لوحة الإعلانات / الكلان / الحرب) ---- */
@@ -935,7 +951,7 @@ export function createClans(THREE, o) {
     if (clan) setTag(me.a, o.me.name, clan.tag, clan.color);
     if (ghost) ghostPlace();
     // الموارد بترجع بعد دقيقتين
-    if ((nearT += dt) > 1) { nearT = 0; const t = performance.now(); for (const q of nodes) if (q.left <= 0 && q.back && t > q.back) { q.left = q.max; q.back = 0; nodeMatrix(q, q.n); } refreshNear(); }
+    if ((nearT += dt) > 1) { nearT = 0; const t = performance.now(); for (const q of nodes) if (q.left <= 0 && q.back && t > q.back) { q.left = q.max; q.back = 0; q.fallAt = 0; fallers.delete(q); nodeMatrix(q, q.n); } refreshNear(); }
     // برج الحراسة: لو جوة أرض عدو في حرب وقريب من برجه، بيضربك
     if (war && !dead && (towerT += dt) > 1) {
       towerT = 0; const p = plotAt(me.x, me.z), foe = war.a === (clan && clan.id) ? war.b : war.a;
@@ -960,6 +976,7 @@ export function createClans(THREE, o) {
     }
     for (const rec of plots.values()) for (const f of rec.cloths) { const pa = f.geometry.attributes.position; for (let n = 0; n < pa.count; n++) { const x = pa.getX(n); pa.setZ(n, Math.sin(now / 300 + x * 2.2) * .12 * (x + 1)); } pa.needsUpdate = true; }
     if (rtc && (sendT += dt) > .1) { sendT = 0; rtc.send({ t: 'p', x: +me.x.toFixed(2), z: +me.z.toFixed(2), r: +me.ry.toFixed(2), w: me.swing > 0 ? 1 : 0, c: clan ? clan.id : '', cn: clan ? clan.tag : '', cc: clan ? clan.color : '' }); }
+    for (const q of fallers) { nodeMatrix(q, q.n); if (performance.now() - q.fallAt > 1000) fallers.delete(q); }
     if ((uiT += dt) > .2) { uiT = 0; try { actions(); } catch (err) { console.warn('actions', err); }if (war) { warUI(); if (Date.now() > war.ends) { const w = war; loadWar().then(() => { if (!war) big(w.ka === w.kb ? '🤝 الحرب انتهت تعادل' : ((w.a === clan.id) === (w.ka > w.kb) ? '🏆 فزتوا بالحرب!' : '💀 خسرتوا الحرب'), 3500); }); war = null; } } }
     if ((warT += dt) > 20) { warT = 0; loadWar(); }
     if ((mapT += dt) > .3) { mapT = 0; drawMap(); }

@@ -138,7 +138,7 @@ export function buildWorld(THREE, scene, opt = {}) {
       colliders.push([x, z, .5 * s]); n++;
     }
     trunk.count = n; leaf.count = li; trunk.castShadow = leaf.castShadow = true; scene.add(trunk, leaf); }
-  { const N = 70, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .2, 1.4, 5).translate(0, .7, 0), M(0x5a3b22), N), c1 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.5, 3.2, 7).translate(0, 2.8, 0), M(0x1f6b3a), N), c2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.1, 2.6, 7).translate(0, 4.4, 0), M(0x24783f), N);
+  { const N = 70, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .2, 1.4, 5).translate(0, .7, 0), M(0x5a3b22), N), c1 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.45, 1).translate(0, 2.7, 0), M(0x1f6b3a), N), c2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.0, 1).translate(0, 4.3, 0), M(0x24783f), N);
     let n = 0;
     for (let tries = 0; n < N && tries < 4000; tries++) {
       const a = rnd() * 6.283, r = Math.sqrt(rnd()) * FOREST.r, x = FOREST.x + Math.cos(a) * r, z = FOREST.z + Math.sin(a) * r;
