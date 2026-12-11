@@ -528,6 +528,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <h4>🎁 هدية للجميع</h4>
     <div class="lc">
       <label>العنوان (مثلاً احتفال رمضان)</label><input id="gTitle" value="احتفال رمضان" maxlength="40">
+      <label>تنتهي بعد (أيام، 0 = ما تنتهي)</label><input type="number" id="gDays" min="0" max="365" value="0">
       <label>عملات لكل لاعب</label><input type="number" id="gCoins" min="0" max="100000" value="5000">
       <label>عربيات</label><div id="gVeh" class="sub"></div>
       <label>أسلحة</label><div id="gWep" class="sub"></div>
@@ -1526,7 +1527,7 @@ const readProf=()=>{ try{ return JSON.parse(localStorage.ls_prof||'{}'); }catch{
 const charName=k=>{ const c=CHARS[k]||CHARS.rmox; return c.name+' — '+c.ar+'، '+c.role; };
 let mailTab='inbox', frPending=0;
 const inboxSeen=()=>+localStorage.ls_inbox_seen||0;
-const unreadInbox=()=>(Media.config.inbox||[]).filter(m=>m.ts>inboxSeen()).length;
+const unreadInbox=()=>(Media.config.inbox||[]).filter(m=>m.ts>inboxSeen()).length+giftsCache.length;
 function badge(el,n){ el.textContent=n>9?'9+':n; el.classList.toggle('hidden',!n); }
 function badges(){ badge($('inbBdg'),unreadInbox()); badge($('frBdg'),frPending); badge($('mailBdg'),unreadInbox()+frPending); }
 $('bMail').onclick=()=>go(page==='mail'?'home':'mail');
@@ -1672,8 +1673,14 @@ async function renderMail(){
   const box=$('mailBody'), my=mailTab; box.innerHTML='';
   if(my==='inbox'){
     const list=[...(Media.config.inbox||[])].sort((a,b)=>b.ts-a.ts), seen=inboxSeen();
-    if(!list.length)return note(box,'ما في رسائل جديدة. إعلانات الإدارة بتجي هنا.');
+    const gl=(await giftsPending()).list;
+    if(!list.length&&!gl.length)return note(box,'ما في رسائل جديدة. إعلانات الإدارة والهدايا بتجي هنا.');
     const g=document.createElement('div'); g.className='mgrid';
+    gl.forEach(gf=>{ const d=document.createElement('div'); d.className='mc new';
+      const parts=[]; if(gf.coins) parts.push('💰 '+gf.coins+' عملة'); if(gf.vehicles.length) parts.push('🚗 '+gf.vehicles.length+' عربية'); if(gf.weapons.length) parts.push('🔫 '+gf.weapons.length+' سلاح');
+      d.innerHTML='<b>🎁 '+esc(gf.title)+'</b><div class="t">'+(gf.exp?'تنتهي: '+new Date(gf.exp).toLocaleDateString('ar'):'هدية من الإدارة')+'</div><div class="x">'+esc(parts.join(' • ')||'هدية')+'</div><button class="pbtn sm" style="margin-top:6px">✔ استلم</button>';
+      d.querySelector('button').onclick=async()=>{ const r=await claimGift(gf.id); if(r){ renderMail(); badges(); } };
+      g.appendChild(d); });
     list.forEach(m=>{ const d=document.createElement('div'); d.className='mc'+(m.ts>seen?' new':''); d.innerHTML='<b>'+(m.ts>seen?'🆕 ':'📢 ')+esc(m.title)+'</b><div class="t">'+new Date(m.ts).toLocaleString('ar')+'</div><div class="x">'+esc(m.text)+'</div>'; g.appendChild(d); });
     box.appendChild(g);
     localStorage.ls_inbox_seen=String(Math.max(...list.map(m=>m.ts))); badges();
@@ -1842,19 +1849,26 @@ $('spGoogle').onclick=async()=>{
 /* ---- هدايا الإدارة: كل لاعب يستلم الهدايا الجديدة مرة وحدة، أول ما يدخل اللعبة ---- */
 const GIFT_WEAPONS=[['pistol','مسدس'],['rifle','بندقية'],['sniper','قناصة'],['knife','سكين']];
 function giftPop(t){ const d=document.createElement('div'); d.textContent=t; d.style.cssText='position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:600;background:#7a1a1a;color:#fff;padding:12px 20px;border-radius:14px;font-size:15px;text-align:center;max-width:86vw;box-shadow:0 6px 22px #000a'; document.body.appendChild(d); setTimeout(()=>d.remove(),4500); }
-async function claimGifts(){
-  let uid=null; try{ uid=(await Cloud.identity()).uid; }catch{ return; }
-  const key='ls_gift_ts_'+uid; let last=0; try{ last=+localStorage.getItem(key)||0; }catch{}
-  let list=[]; try{ list=await Cloud.fetchGifts(); }catch{ return; }
-  const fresh=list.filter(g=>g.ts>last); if(!fresh.length) return;
-  for(const g of fresh){
-    if(g.coins) addCoins(g.coins);
-    try{ const o=JSON.parse(localStorage.ls_garage||'{}'); for(const v of g.vehicles) o[v]=1; localStorage.ls_garage=JSON.stringify(o); }catch{}
-    try{ const s=readSave(); s.owned=s.owned||{}; for(const w of g.weapons) s.owned[w]=1; localStorage.ls_save=JSON.stringify(s); }catch{}
-  }
-  try{ localStorage.setItem(key,String(Math.max(...fresh.map(g=>g.ts)))); }catch{}
-  refreshTop(); logEvent('🎁 استلمت '+fresh.length+' هدية من الإدارة');
-  giftPop('🎁 هدية من الإدارة: '+fresh.map(g=>g.title).join(' ، ')+(fresh.some(g=>g.coins)?'\n💰 عملات مضافة':''));
+/* الهدايا بتوصل البريد (تبويب الوارد). اللاعب يضغط «استلم» وتنضاف. المستلم بيتسجل محلياً لكل حساب */
+let giftsCache=[];
+const giftClaimedKey=uid=>'ls_gift_claimed_'+uid;
+async function giftsPending(){
+  let uid=null; try{ uid=(await Cloud.identity()).uid; }catch{ return {uid:null,list:[]}; }
+  let claimed={}; try{ claimed=JSON.parse(localStorage.getItem(giftClaimedKey(uid))||'{}'); }catch{}
+  let all=[]; try{ all=await Cloud.fetchGifts(); }catch{ return {uid,list:giftsCache}; }
+  const now=Date.now();
+  const list=all.filter(g=>!claimed[g.id] && (!g.exp || g.exp>now));
+  giftsCache=list; return {uid,list};
+}
+async function refreshGiftBadge(){ try{ await giftsPending(); }catch{} badges(); }
+async function claimGift(id){
+  const {uid,list}=await giftsPending(); const g=list.find(x=>x.id===id); if(!g||!uid) return null;
+  if(g.coins) addCoins(g.coins);
+  try{ const o=JSON.parse(localStorage.ls_garage||'{}'); for(const v of g.vehicles) o[v]=1; localStorage.ls_garage=JSON.stringify(o); }catch{}
+  try{ const s=readSave(); s.owned=s.owned||{}; for(const w of g.weapons) s.owned[w]=1; localStorage.ls_save=JSON.stringify(s); }catch{}
+  try{ const c=JSON.parse(localStorage.getItem(giftClaimedKey(uid))||'{}'); c[id]=1; localStorage.setItem(giftClaimedKey(uid),JSON.stringify(c)); }catch{}
+  refreshTop(); logEvent('🎁 استلمت هدية: '+g.title); giftPop('🎁 استلمت: '+g.title);
+  return g;
 }
 function renderGiftForm(){
   const v=$('gVeh'), w=$('gWep'); if(!v||!w||v.dataset.ready) return; v.dataset.ready='1';
@@ -1870,14 +1884,14 @@ $('gSend').onclick=async()=>{
   if(!coins&&!vehicles.length&&!weapons.length){ msg('اختار شي للهدية'); return; }
   if(!confirm('ترسل «'+title+'» لكل اللاعبين؟')) return;
   msg('جاري الإرسال…');
-  try{ await Cloud.sendGift({title,coins,vehicles,weapons}); msg('✔ اتبعتت — بتتستلم أول ما كل واحد يدخل اللعبة'); }
+  try{ await Cloud.sendGift({title,coins,vehicles,weapons,days:+$('gDays').value||0}); msg('✔ اتبعتت — بتوصل بريد كل اللاعبين'); }
   catch(e){ msg('تعذّر الإرسال: '+(e.message||e)); }
 };
 
 /* بعد شاشة البداية: لو الحساب مسجّل وصالح → شاشة الحساب القصيرة ثم اللعبة. غير كده → شاشة تسجيل الدخول */
 async function afterIntro(){
   if(updShown) return;
-  claimGifts();
+  refreshGiftBadge();
   const u=Cloud.user(); let verified=false;
   if(u){ try{ const id=await Cloud.identity(); verified=(id&&id.uid===u.uid); }catch{} }
   if(!verified){ splash.classList.remove('hidden'); applySplash(); pullMedia(); return; }
