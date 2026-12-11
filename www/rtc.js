@@ -2,6 +2,8 @@
 import { call, query, toDoc, me } from './social.js';
 
 const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+// ريلاي احتياطي: شبكات الجوال (CGNAT) غالباً ما بتسمح بالاتصال المباشر بين لاعبين. لو عندك TURN خاص حطه من لوحة الأدمن وبيتقدم على ده
+const TURN = [{ urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp', 'turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }];
 const MAX_PEERS = 5, FRESH = 30000, STALE_DEL = 60000;
 const sid = () => Math.random().toString(36).slice(2, 8);
 const finite = (...v) => v.every(Number.isFinite);
@@ -71,7 +73,7 @@ export class IslandRTC {
 
   make(r, forceSid) {
     const info = { pid: r.pid, uid: r.uid, name: r.name, char: r.char, o: (() => { try { return JSON.parse(r.o || '{}'); } catch { return {}; } })() };
-    const pc = new RTCPeerConnection({ iceServers: [...STUN, ...this.ice] });
+    const pc = new RTCPeerConnection({ iceServers: [...this.ice, ...STUN, ...TURN] });
     const p = { info, pc, sid: forceSid || sid(), seen: Date.now(), t0: Date.now(), connected: false, queue: [], haveRemote: false };
     if (this.stream) this.stream.getTracks().forEach(t => pc.addTrack(t, this.stream)); else pc.addTransceiver('audio', { direction: 'recvonly' });
     pc.onicecandidate = e => e.candidate && this.sig(p, 'ice', JSON.stringify(e.candidate)).catch(() => {});
@@ -172,3 +174,24 @@ export class IslandRTC {
   }
 }
 export { finite };
+
+// فحص الاتصال: يجرب Firestore (الإشارات) وSTUN (العنوان العام) وTURN (الريلاي) ويقول النتيجة بالعربي
+export async function netDiag(ice = []) {
+  const out = [];
+  const t0 = Date.now();
+  try { await me(); out.push('✅ السيرفر (Firestore) شغال — ' + (Date.now() - t0) + ' مللي'); } catch (e) { out.push('❌ ما قدرت أتصل بسيرفر الإشارات (Firestore): ' + ((e && e.message) || e) + ' — فحص الإنترنت أو القواعد'); }
+  if (!window.RTCPeerConnection) { out.push('❌ الجهاز ما بدعم WebRTC'); return out; }
+  const run = (servers, ms) => new Promise(res => {
+    const types = {}; let pc; try { pc = new RTCPeerConnection({ iceServers: servers }); } catch (e) { return res({ err: String(e) }); }
+    pc.createDataChannel('d'); pc.onicecandidate = e => { if (e.candidate) { const m = / typ (\w+)/.exec(e.candidate.candidate); if (m) types[m[1]] = (types[m[1]] || 0) + 1; } else done(); };
+    let fin = 0; const done = () => { if (fin) return; fin = 1; try { pc.close(); } catch {} res({ types }); };
+    pc.createOffer().then(o => pc.setLocalDescription(o)).catch(() => done()); setTimeout(done, ms);
+  });
+  const a = await run(STUN, 5000);
+  if (a.err || !a.types || !a.types.srflx) out.push('⚠️ STUN: ما لقيت عنوانك العام — الشبكة بتحجب UDP، الاتصال المباشر صعب');
+  else out.push('✅ STUN شغال (عنوان عام موجود)');
+  const b = await run([...ice, ...TURN], 8000);
+  if (b.types && b.types.relay) out.push('✅ الريلاي (TURN) شغال — الاتصال بيمشي حتى بين شبكات الجوال');
+  else out.push('❌ الريلاي (TURN) ما اشتغل — لو شبكتك وشبكة صاحبك CGNAT (زين/سوداني/MTN) ما بتتصلوا. ضيف TURN خاص من لوحة الأدمن (حقل ICE)');
+  return out;
+}
