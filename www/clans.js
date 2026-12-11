@@ -704,14 +704,14 @@ export function createClans(THREE, o) {
   function nearBuilding() {
     if (!clan) return null; const rec = plots.get(clan.id); if (!rec || !rec.data) return null;
     const c = plotCenter(+clan.id.slice(1)); let best = -1, bd = 3.5;
-    rec.data.b.forEach(([t, x, z], n) => { if (t === 'flag') return; const d = Math.hypot(c.x + x - me.x, c.z + z - me.z) - Math.max(BUILDS[t].sx, BUILDS[t].sz) / 2; if (d < bd) { bd = d; best = n; } });
+    rec.data.b.forEach(([t, x, z], n) => { if (t === 'flag' || !BUILDS[t]) return; const d = Math.hypot(c.x + x - me.x, c.z + z - me.z) - Math.max(BUILDS[t].sx, BUILDS[t].sz) / 2; if (d < bd) { bd = d; best = n; } });
     return best >= 0 ? { n: best, t: rec.data.b[best][0] } : null;
   }
   function actions() {
     const list = [];
     if (dead) list.push(['', '💀 ' + Math.ceil(dead)]);
     else {
-      if (ghost) { actsEl.innerHTML = ''; actSig = 'g'; return; }
+      if (ghost) { actsEl.innerHTML = '<button data-z="ghostno">✕ إلغاء البناء</button>'; actSig = 'g'; return; }
       if (up.on) list.push(['scope', up.scope ? '🔙 رجّع النظر' : '🔭 منظار'], ['down', '⬇️ نزول']);
       else if (inh.on) { if (nearBed()) list.push(['sleep', inh.sleep > 0 ? '💤 نايم…' : '🛏 نام']); list.push(['leavehouse', '🚪 اطلع من البيت']); }
       else {
@@ -746,6 +746,7 @@ export function createClans(THREE, o) {
       const z = d.z;
       if (z === 'climb') climbUp(); else if (z === 'down') climbDown(); else if (z === 'enter') enterHouse(); else if (z === 'leavehouse') leaveHouse();
       else if (z === 'refine') refine('refin'); else if (z === 'mill') refine('mill');
+      else if (z === 'ghostno') cancelGhost();
       else if (z === 'sleep') { if (nearBed() && inh.sleep <= 0) { inh.sleep = 4; say('💤 نايم…', 1500); } } else if (z === 'scope') { if (up.on) up.scope = !up.scope; }
       else if (z === 'gather') gather(); else if (z === 'board') boardUI(); else if (z === 'build') boardUI('build'); else if (z === 'atk') attack();
       else if (z === 'dep') bank(1); else if (z === 'wd') bank(-1); else if (z === 'home') visit(clan); else if (z === 'hub') gpsTo({ x: HUB.x, z: HUB.z + 4 }, 'الساحة المركزية');
@@ -886,7 +887,7 @@ export function createClans(THREE, o) {
     }
     for (const rec of plots.values()) for (const f of rec.cloths) { const pa = f.geometry.attributes.position; for (let n = 0; n < pa.count; n++) { const x = pa.getX(n); pa.setZ(n, Math.sin(now / 300 + x * 2.2) * .12 * (x + 1)); } pa.needsUpdate = true; }
     if (rtc && (sendT += dt) > .1) { sendT = 0; rtc.send({ t: 'p', x: +me.x.toFixed(2), z: +me.z.toFixed(2), r: +me.ry.toFixed(2), w: me.swing > 0 ? 1 : 0, c: clan ? clan.id : '', cn: clan ? clan.tag : '', cc: clan ? clan.color : '' }); }
-    if ((uiT += dt) > .2) { uiT = 0; actions(); if (war) { warUI(); if (Date.now() > war.ends) { const w = war; loadWar().then(() => { if (!war) big(w.ka === w.kb ? '🤝 الحرب انتهت تعادل' : ((w.a === clan.id) === (w.ka > w.kb) ? '🏆 فزتوا بالحرب!' : '💀 خسرتوا الحرب'), 3500); }); war = null; } } }
+    if ((uiT += dt) > .2) { uiT = 0; try { actions(); } catch (err) { console.warn('actions', err); }if (war) { warUI(); if (Date.now() > war.ends) { const w = war; loadWar().then(() => { if (!war) big(w.ka === w.kb ? '🤝 الحرب انتهت تعادل' : ((w.a === clan.id) === (w.ka > w.kb) ? '🏆 فزتوا بالحرب!' : '💀 خسرتوا الحرب'), 3500); }); war = null; } } }
     if ((warT += dt) > 20) { warT = 0; loadWar(); }
     if ((mapT += dt) > .3) { mapT = 0; drawMap(); }
     const dist = 6, cx = me.x + Math.sin(yaw) * dist * Math.cos(pitch), cz = me.z + Math.cos(yaw) * dist * Math.cos(pitch), ty = 1.4 + me.y, cy2 = ty + .1 + dist * Math.sin(pitch);
