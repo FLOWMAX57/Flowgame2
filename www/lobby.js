@@ -106,7 +106,8 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, applyOutfit,
     g.fillStyle = 'rgba(10,12,18,.72)'; g.beginPath(); g.roundRect ? g.roundRect(8, 10, 240, 44, 14) : g.rect(8, 10, 240, 44); g.fill();
     g.fillStyle = '#fff'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(text).slice(0, 12), 128, 33);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(1.1, .275, 1); return sp;
+    // لوحة اسم تحت الشخصية (دايماً ظاهرة)
+    const pl = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); pl.scale.set(.9, .225, 1); return pl;
   }
   function setSquad(list) {
     mates.forEach(m => { squad.remove(m.g); m.tag.material.map.dispose(); m.tag.material.dispose(); }); mates = [];
@@ -115,7 +116,7 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, applyOutfit,
       const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
       const c = buildCharacter(THREE, CHARS[k]); g.add(c);
       const pd = new THREE.Mesh(pad.geometry, padMat); pd.position.y = -.06; pd.scale.setScalar(.7); g.add(pd);
-      const tag = nameTag(p.name || 'لاعب'); tag.position.set(0, -.34, .42); g.add(tag);   // الاسم على الأرض تحت الشخصية
+      const tag = nameTag(p.name || 'لاعب'); tag.position.set(0, -.12, .0); g.add(tag);   // الاسم على الأرض تحت الشخصية
       squad.add(g); mates.push({ g, c, tag, ph: i * 1.7 });
     });
   }
