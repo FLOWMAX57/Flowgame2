@@ -60,7 +60,7 @@ export const Clan = {
     const o = fromDoc(d); return { ...o, b: J(o.b, []), bank: { w: 0, i: 0, ...J(o.bank, {}) }, ut: d.updateTime };
   },
   async saveBuilds(cid, o, ut) {
-    const doc = toDoc({ name: o.name, tag: o.tag, color: o.color, flag: okFlag(o.flag) ? o.flag : '', b: JSON.stringify(o.b), bank: JSON.stringify(o.bank), ts: Date.now() });
+    const doc = toDoc({ name: o.name, tag: o.tag, color: o.color, flag: okFlag(o.flag) ? o.flag : '', b: JSON.stringify(o.b), bank: JSON.stringify(o.bank), lastWar: o.lastWar || '', ts: Date.now() });
     return call('PATCH', '/clan_builds/' + cid + (ut ? '?currentDocument.updateTime=' + encodeURIComponent(ut) : ''), doc);
   },
   async create(uid, pid, myName, name, tag, color, open, flag = '') {
@@ -510,12 +510,51 @@ export function createClans(THREE, o) {
     if (dead) return; me.swing = .3;
     let best = null, bd = HIT_R + wRange();
     for (const [pid, q] of others) { if (!q.got || !q.enemy) continue; const dx = q.x - me.x, dz = q.z - me.z, d = Math.hypot(dx, dz); if (d < bd && Math.cos(Math.atan2(dx, dz) - me.ry) > .3) { bd = d; best = pid; } }
-    if (best) { rtc.reliable({ t: 'hit', to: best, d: wDmg() }); say('💥 ضربة! (' + wDmg() + ')', 600); } else say(war ? 'ما في عدو قريب قدامك' : 'القتال بس وقت الحرب ⚔️', 1200);
+    if (best) { rtc.reliable({ t: 'hit', to: best, d: wDmg() }); say('💥 ضربة! (' + wDmg() + ')', 600); }
+    else if (war && clan) attackBuilding();
+    else say(war ? 'ما في عدو قريب قدامك' : 'القتال بس وقت الحرب ⚔️', 1200);
+  }
+
+  /* ---- ضرب مباني العدو وقت الحرب ---- */
+  // كل مبنى (ما عدا العلم) عنده نقاط حياة = حياته الأصلية. الضربة بتنقص حسب سلاحك، ولما يوصل صفر بيتدمر ويتشال من أرضهم.
+  // الحياة المتبقية بتتحفظ في عنصر سادس [5] جوه بيانات المبنى.
+  let bHitBusy = false, bHitT = 0;
+  async function attackBuilding() {
+    if (bHitBusy || !war || !clan || performance.now() < bHitT) return;
+    const eid = war.a === clan.id ? war.b : war.a;
+    bHitBusy = true; bHitT = performance.now() + 350;
+    try {
+      const d = await Clan.builds(eid); if (!d || !d.b) return;
+      const pc = plotCenter(+eid.slice(1)); let best = -1, bd = HIT_R + wRange() + 1.2;
+      d.b.forEach((e, i) => {
+        if (e[0] === 'flag') return;
+        const dx = pc.x + e[1] - me.x, dz = pc.z + e[2] - me.z, dist = Math.hypot(dx, dz);
+        if (dist < bd && Math.cos(Math.atan2(dx, dz) - me.ry) > .2) { bd = dist; best = i; }
+      });
+      if (best < 0) return say('ما في مبنى للعدو قدامك', 1000);
+      const e = d.b[best], full = (BUILDS[e[0]] || { hp: 200 }).hp, hp = (e[5] ?? full) - wDmg() * 2, name = (BUILDS[e[0]] || { n: 'مبنى' }).n;
+      if (hp <= 0) { d.b.splice(best, 1); d.lastWar = war.id; await Clan.saveBuilds(eid, d, d.ut); say('💥 دمّرت ' + name + ' ✅', 2200); }
+      else { e[5] = hp; d.lastWar = war.id; await Clan.saveBuilds(eid, d, d.ut); say('💥 ' + name + ' — باقي ' + Math.max(0, hp) + ' من ' + full, 1200); }
+    } catch (err) { say('ما قدرنا نوصل للمبنى — جرّب تاني', 1400); }
+    finally { bHitBusy = false; }
+  }
+  // مكافأة الفوز: الكلان اللي عنده كills أكتر من التاني يكسب 500 عملة. كل لاعب يستلمها مرة وحدة لكل حرب.
+  async function claimWarRewards() {
+    if (!clan) return;
+    let ws = []; try { ws = await Clan.wars(clan.id); } catch { return; }
+    for (const w of ws) {
+      if (w.ends > Date.now() || w.ka === w.kb) continue;
+      const key = 'ls_war_claim_' + w.id; try { if (localStorage[key]) continue; } catch { continue; }
+      const winner = w.ka > w.kb ? w.a : w.b; if (winner !== clan.id) continue;
+      try { localStorage[key] = '1'; } catch {}
+      o.garage.add(500); say('🏆 فزتو الحرب! استلمت 500 عملة', 3000);
+    }
   }
 
   /* ---- الحرب ---- */
   async function loadWar() {
     if (!clan) { war = null; warUI(); return; }
+    claimWarRewards();
     try { const ws = await Clan.wars(clan.id); const prev = war && war.id; war = ws.find(w => w.ends > Date.now()) || null; if ((war && war.id) !== prev) { warUI(); if (live) { if (war) say('⚔️ حرب ضد ' + (war.a === clan.id ? war.bn : war.an) + ' — بننقلك لساحة الحرب', 3500); connect().catch(() => {}); } } warUI(); } catch {}
   }
   function warUI() {

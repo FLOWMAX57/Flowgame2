@@ -75,6 +75,10 @@ service cloud.firestore {
     // ===== ماب الكلانات =====
     function clanOf(uid) { return get(/databases/$(database)/documents/clan_members/$(uid)).data.clan; }
     function isMember(cid) { return request.auth != null && exists(/databases/$(database)/documents/clan_members/$(request.auth.uid)) && clanOf(request.auth.uid) == cid; }
+    function warOpponentOk(wid, cid) {
+      let w = get(/databases/$(database)/documents/clan_wars/$(wid)).data;
+      return w.ends > request.time.toMillis() && ((w.a == cid && isMember(w.b)) || (w.b == cid && isMember(w.a)));
+    }
     function leads(cid) { return request.auth != null && get(/databases/$(database)/documents/clans/$(cid)).data.leader == request.auth.uid; }
     match /clans/{cid} {
       allow read: if request.auth != null;
@@ -96,6 +100,10 @@ service cloud.firestore {
     match /clan_builds/{cid} {
       allow read: if request.auth != null;
       allow write: if isMember(cid) && (request.resource == null || request.resource.data.b.size() < 20000);
+      // ضرب مباني العدو وقت الحرب: لاعب من الكلان المعادي بس، والحرب لسه شغالة
+      allow update: if request.auth != null && request.resource.data.lastWar is string && request.resource.data.lastWar != ''
+        && warOpponentOk(request.resource.data.lastWar, cid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['b', 'lastWar', 'ts']);
     }
     match /clan_wars/{id} {
       allow read: if request.auth != null;
