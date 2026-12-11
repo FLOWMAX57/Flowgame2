@@ -26,6 +26,8 @@ export const BUILDS = {
   clinic: { n: 'عيادة', ic: '⚕️', w: 12, i: 8, sx: 4, sz: 4, hp: 300 },
   trap: { n: 'فخ شائك', ic: '⚠️', w: 4, i: 4, sx: 1.4, sz: 1.4, hp: 120 },
   flag: { n: 'علم الكلان', ic: '🚩', w: 3, i: 2, sx: .6, sz: .6, hp: 100 },
+  refin: { n: 'مصفاة حديد', ic: '🏭', w: 10, i: 6, sx: 4, sz: 4, hp: 350 },
+  mill: { n: 'منشرة خشب', ic: '🪚', w: 8, i: 4, sx: 4, sz: 4, hp: 350 },
 };
 const MAX_BUILDS = 80, WAR_MS = 30 * 60 * 1000, TOWER_R = 14, CLINIC_R = 6, TRAP_R = 2.4, HIT_R = 2.8, MAX_HP = 100;
 // أعلام الكلانات: لوحة واحدة flags.png (16 عمود × 64 بكسل) — Kenney Flag Pack (CC0)
@@ -308,6 +310,17 @@ export function createClans(THREE, o) {
     } else if (type === 'store') {
       add(new THREE.BoxGeometry(6, 3.2, 4), woodM, 0, 1.6, 0); const r = add(new THREE.CylinderGeometry(2.1, 2.1, 6.1, 28, 1, false, 0, Math.PI), roofM, 0, 3.2, 0); r.rotation.z = Math.PI / 2; r.rotation.y = Math.PI / 2;
       add(new THREE.BoxGeometry(2.2, 2.4, .1), darkWoodM, 0, 1.2, 2.02); add(new THREE.BoxGeometry(.6, .6, .6), woodM, 2.4, .3, 2.4); add(new THREE.BoxGeometry(.6, .6, .6), woodM, -2.4, .3, 2.4);
+    } else if (type === 'refin') {
+      const steel = new THREE.MeshStandardMaterial({ color: 0x6b6f76, roughness: .5, metalness: .6 });
+      add(new THREE.BoxGeometry(3.4, 2.6, 3.4), steel, 0, 1.3, 0);
+      add(new THREE.CylinderGeometry(.35, .45, 3.6, 12), steel, 1.1, 3.3, -1.1);
+      add(new THREE.BoxGeometry(3.6, .18, 3.6), darkWoodM, 0, 2.7, 0);
+      add(new THREE.BoxGeometry(1.2, .9, .08), new THREE.MeshStandardMaterial({ color: 0xe0453a, emissive: 0x551a14 }), 0, .9, 1.72);
+    } else if (type === 'mill') {
+      add(new THREE.BoxGeometry(3.6, 2.2, 3.6), woodM, 0, 1.1, 0);
+      const r = add(new THREE.BoxGeometry(3.8, .25, 3.8), roofM, 0, 2.3, 0);
+      const blade = add(new THREE.CylinderGeometry(1.5, 1.5, .08, 20), new THREE.MeshStandardMaterial({ color: 0xb8b8b0, metalness: .5, roughness: .4 }), 0, 1.4, 2.0);
+      blade.rotation.x = Math.PI / 2;
     } else if (type === 'clinic') {
       add(new THREE.BoxGeometry(3.6, 2.4, 3.6), new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: .7 }), 0, 1.2, 0);
       const r = add(new THREE.BoxGeometry(3.9, .25, 3.9), roofM, 0, 2.5, 0);
@@ -331,7 +344,7 @@ export function createClans(THREE, o) {
   function renderPlot(cid, data) {
     const old = plots.get(cid); if (old && old.g) { scene.remove(old.g); old.g.traverse(m => { if (m.geometry) m.geometry.dispose(); }); }
     const i = +cid.slice(1), c = plotCenter(i), g = new THREE.Group(); g.position.set(c.x, 0, c.z);
-    const rec = { g, data, t: performance.now(), cols: [], towers: [], houses: [], cloths: [], stores: [], clinics: [], traps: [] };
+    const rec = { g, data, t: performance.now(), cols: [], towers: [], houses: [], proc: [], cloths: [], stores: [], clinics: [], traps: [] };
     if (data) {
       const tint = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), new THREE.MeshBasicMaterial({ color: new THREE.Color(data.color || '#888'), transparent: true, opacity: .16, depthWrite: false }));
       tint.rotation.x = -Math.PI / 2; tint.position.y = .03; g.add(tint);
@@ -346,6 +359,7 @@ export function createClans(THREE, o) {
         if (!BUILDS[type]) continue; const m = buildMesh(type, data.color, data.flag); m.position.set(bx, 0, bz); m.rotation.y = (r | 0) * Math.PI / 2; g.add(m);
         const f = footprint(type, c.x + bx, c.z + bz, r); if (type !== 'flag') rec.cols.push(f);
         if (type === 'house') rec.houses.push({ x: c.x + bx, z: c.z + bz });
+        if (type === 'refin' || type === 'mill') rec.proc.push({ t: type, x: c.x + bx, z: c.z + bz });
         if (type === 'tower') rec.towers.push({ x: c.x + bx, z: c.z + bz }); if (type === 'store') rec.stores.push({ x: c.x + bx, z: c.z + bz });
         if (type === 'clinic') rec.clinics.push({ x: c.x + bx, z: c.z + bz }); if (type === 'trap') rec.traps.push({ x: c.x + bx, z: c.z + bz, cd: 0 });
         if (m.userData.cloth) rec.cloths.push(m.userData.cloth);
@@ -364,7 +378,7 @@ export function createClans(THREE, o) {
     }
     want.sort((a, b) => a[0] - b[0]);
     for (const [, cid] of want.slice(0, 3)) {
-      loading++; const ph = plots.get(cid) || { t: now, g: null, cols: [], towers: [], houses: [], cloths: [], stores: [], clinics: [], traps: [] }; ph.t = now; plots.set(cid, ph);
+      loading++; const ph = plots.get(cid) || { t: now, g: null, cols: [], towers: [], houses: [], proc: [], cloths: [], stores: [], clinics: [], traps: [] }; ph.t = now; plots.set(cid, ph);
       Clan.builds(cid).then(d => { renderPlot(cid, d); if (clan && cid === clan.id) { clanB = d; resUI(); } }).catch(() => {}).finally(() => loading--);
     }
   }
@@ -533,6 +547,20 @@ export function createClans(THREE, o) {
     } catch (e) { say('المخزن اتغيّر — جرّب تاني', 2000); }
   }
 
+  // المصفاة والمنشرة: تحويل من مخزن الكلان. مصفاة: 2 حديد → سبيكة. منشرة: 3 خشب → لوح.
+  async function refine(kind) {
+    if (!clan) return;
+    const r = kind === 'refin' ? { k: 'i', n: 2, out: 'ig', label: 'سبيكة حديد', raw: 'حديد' } : { k: 'w', n: 3, out: 'pl', label: 'لوح خشب', raw: 'خشب' };
+    try {
+      const d = await Clan.builds(clan.id); if (!d) return;
+      if ((d.bank[r.k] || 0) < r.n) { say(`محتاج ${r.n} ${r.raw} في مخزن الكلان`, 2500); return; }
+      d.bank[r.k] -= r.n; d.bank[r.out] = (d.bank[r.out] || 0) + 1;
+      await Clan.saveBuilds(clan.id, d, d.ut); clanB = d; resUI();
+      say(`✅ طلع ${r.label} — عندكم ${d.bank[r.out]} في المخزن`, 2500);
+    } catch (e) { say('المخزن اتغيّر — جرّب تاني', 2000); }
+  }
+  const nearProc = () => { const rec = clan && plots.get(clan.id); if (!rec || !rec.proc) return null; return rec.proc.find(p => Math.hypot(p.x - me.x, p.z - me.z) < 3.4) || null; };
+
   /* ---- جمع الموارد ---- */
   const nearNode = () => { let best = null, bd = 2.6; for (const q of nodes) { if (q.left <= 0) continue; const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < bd) { bd = d; best = q; } } return best; };
   function gather() {
@@ -689,6 +717,7 @@ export function createClans(THREE, o) {
       else {
       if (nearOwnTower()) list.push(['climb', '🪜 اطلع البرج']);
       if (nearOwnHouse()) list.push(['enter', '🚪 ادخل البيت']);
+      { const pr = nearProc(); if (pr) list.push(pr.t === 'refin' ? ['refine', '⚙️ صفّي الحديد'] : ['mill', '🪚 انشر الخشب']); }
       if (nearNode()) list.push(['gather', nearNode().t === 'w' ? '🪓 اقطع' : '⛏ اجمع حديد']);
       if (Math.hypot(me.x - HUB.x, me.z - HUB.z) < 5) list.push(['board', '📜 اللوحة']);
       if (inMyPlot()) list.push(['build', '🔨 ابني']);
@@ -716,6 +745,7 @@ export function createClans(THREE, o) {
     else if (d.z) {
       const z = d.z;
       if (z === 'climb') climbUp(); else if (z === 'down') climbDown(); else if (z === 'enter') enterHouse(); else if (z === 'leavehouse') leaveHouse();
+      else if (z === 'refine') refine('refin'); else if (z === 'mill') refine('mill');
       else if (z === 'sleep') { if (nearBed() && inh.sleep <= 0) { inh.sleep = 4; say('💤 نايم…', 1500); } } else if (z === 'scope') { if (up.on) up.scope = !up.scope; }
       else if (z === 'gather') gather(); else if (z === 'board') boardUI(); else if (z === 'build') boardUI('build'); else if (z === 'atk') attack();
       else if (z === 'dep') bank(1); else if (z === 'wd') bank(-1); else if (z === 'home') visit(clan); else if (z === 'hub') gpsTo({ x: HUB.x, z: HUB.z + 4 }, 'الساحة المركزية');
