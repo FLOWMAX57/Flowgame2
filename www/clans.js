@@ -338,6 +338,85 @@ export function createClans(THREE, o) {
       if ('colorSpace' in flagImg && THREE.SRGBColorSpace) flagImg.colorSpace = THREE.SRGBColorSpace;
     }
   }
+
+  // تفاصيل إضافية للمباني: مواد مشتركة تتعمل مرة وحدة
+  const DM = {};
+  const dm = (k, make) => DM[k] || (DM[k] = make());
+  const sandM = () => dm('sand', () => new THREE.MeshStandardMaterial({ color: 0xa8956a, roughness: 1 }));
+  const lampM = () => dm('lamp', () => new THREE.MeshStandardMaterial({ color: 0xffe2a0, emissive: 0x9a6a20, roughness: .4 }));
+  const pipeM = () => dm('pipe', () => new THREE.MeshStandardMaterial({ color: 0x4a4e55, roughness: .45, metalness: .7 }));
+  const leafM = () => dm('leaf', () => new THREE.MeshStandardMaterial({ color: 0x3e7a34, roughness: .9 }));
+  const stripeA = () => dm('stA', () => new THREE.MeshStandardMaterial({ color: 0xc23b2e, roughness: .9 }));
+  const stripeB = () => dm('stB', () => new THREE.MeshStandardMaterial({ color: 0xf1ebd8, roughness: .9 }));
+  // يضيف تفاصيل واقعية لكل نوع مبنى (فوق الجسم الأساسي)
+  function addDetails(type, add, g) {
+    const cyl = (r1, r2, h, seg = 16) => new THREE.CylinderGeometry(r1, r2, h, seg);
+    if (type === 'house') {
+      add(new THREE.BoxGeometry(2.2, .12, 1.2), darkWoodM, 0, 2.95 + .05, 3.0).rotation.x = 0;   // سقيفة فوق الباب
+      add(new THREE.BoxGeometry(.1, 1.2, .1), trimM, -1.0, 2.1, 3.35); add(new THREE.BoxGeometry(.1, 1.2, .1), trimM, 1.0, 2.1, 3.35);
+      add(new THREE.BoxGeometry(.2, .2, .2), lampM(), -1.05, 1.9, 2.75); add(new THREE.BoxGeometry(.2, .2, .2), lampM(), 1.05, 1.9, 2.75);
+      for (const x of [-1.65, 1.65]) add(new THREE.BoxGeometry(1.1, .18, .3), dm('pot', () => new THREE.MeshStandardMaterial({ color: 0x8a5a3a, roughness: .9 })), x, .9, 2.7);
+      for (const x of [-1.65, 1.65]) add(new THREE.BoxGeometry(1.0, .22, .26), leafM(), x, .95, 2.72);   // نباتات الشبابيك
+      add(new THREE.BoxGeometry(.9, .2, .9), stoneM, 0, 5.85, -1.1);   // غطا المدخنة
+    } else if (type === 'wall') {
+      add(new THREE.BoxGeometry(6.3, .4, 1.0), stoneM, 0, .2, 0);   // قاعدة حجر
+      for (let x = -2.7; x <= 2.71; x += .9) add(new THREE.BoxGeometry(.5, .45, .8), stoneM, x, 2.85, 0);   // شرفات (مسنّنات)
+      add(new THREE.BoxGeometry(5.8, .12, .5), plankM, 0, 2.3, -.42);   // ممشى خشب من جوا
+      for (const x of [-2.9, 2.9]) add(new THREE.BoxGeometry(.5, 2.9, 1.05), stoneM, x, 1.45, 0);   // دعامات أطراف
+    } else if (type === 'gate') {
+      add(new THREE.BoxGeometry(6.3, .35, 1.1), stoneM, 0, .18, 0);
+      for (const x of [-2.25, 2.25]) for (let k = -1; k <= 1; k++) add(new THREE.BoxGeometry(.35, .4, .95), stoneM, x + k * .5, 3.55 + (k === 0 ? .25 : 0), 0);   // مسنّنات البرجين
+      add(new THREE.BoxGeometry(2.8, .3, .9), darkWoodM, 0, 2.7, 0);   // عتبة بوابة خشب
+      for (let x = -1.2; x <= 1.21; x += .6) add(new THREE.BoxGeometry(.08, 2.8, .1), ironM, x, 1.5, .1);   // قضبان الحديد
+      for (const y of [.8, 1.8, 2.5]) add(new THREE.BoxGeometry(2.6, .07, .12), ironM, 0, y, .1);
+      add(new THREE.CylinderGeometry(.09, .09, .3, 8), ironM, -1.45, 2.3, .55).rotation.x = Math.PI / 2;   // مفصلات
+      add(new THREE.CylinderGeometry(.09, .09, .3, 8), ironM, 1.45, 2.3, .55).rotation.x = Math.PI / 2;
+    } else if (type === 'tower') {
+      add(cyl(1.5, 1.7, 3.2, 20), stoneM, 0, 1.6, 0);   // قاعدة حجر دائرية
+      add(new THREE.BoxGeometry(3.7, .15, 3.7), plankM, 0, 7.12, 0);
+      for (const [x, z] of [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]]) add(new THREE.BoxGeometry(.12, 1.0, .12), darkWoodM, x, 7.65, z);   // حواجز
+      for (const z of [-1.7, 1.7]) add(new THREE.BoxGeometry(3.7, .1, .1), darkWoodM, 0, 8.15, z);
+      for (const x of [-1.7, 1.7]) add(new THREE.BoxGeometry(.1, .1, 3.7), darkWoodM, x, 8.15, 0);
+      for (const y of [4.2, 5.3, 6.4]) { add(new THREE.BoxGeometry(.08, .08, .3), darkWoodM, 2.1, y, 1.5); }   // سلم
+      add(new THREE.BoxGeometry(.07, 3.0, .07), darkWoodM, 1.95, 4.5, 1.5); add(new THREE.BoxGeometry(.07, 3.0, .07), darkWoodM, 2.25, 4.5, 1.5);
+      add(new THREE.CylinderGeometry(.04, .04, 1.2, 6), ironM, 0, 9.9, 0);   // عمود العلم
+    } else if (type === 'store') {
+      for (const [x, z] of [[-2.9, -1.9], [2.9, -1.9], [-2.9, 1.9], [2.9, 1.9]]) add(new THREE.BoxGeometry(.25, 3.2, .25), darkWoodM, x, 1.6, z);   // أعمدة خشب
+      for (let k = 0; k < 6; k++) add(new THREE.BoxGeometry(.9, .6, .08), k % 2 ? stripeB() : stripeA(), -2.6 + k * .9 + .45 - .45, 3.25, 2.25).rotation.y = 0;   // شراع مخطط
+      add(new THREE.BoxGeometry(3.4, .5, .1), trimM, 0, 3.7, 2.05);   // لوحة اسم
+      add(new THREE.BoxGeometry(1.4, .9, .1), darkWoodM, -1.6, 1.6, 2.02); add(new THREE.BoxGeometry(1.4, .9, .1), glassM, -1.6, 1.6, 2.04);   // شباك عرض
+      add(new THREE.BoxGeometry(1.1, .12, .8), darkWoodM, 1.6, .6, 2.45);   // طاولة بضاعة
+      for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(.3, .25, .3), sandM(), 1.2 + k * .4, .85, 2.45);
+    } else if (type === 'clinic') {
+      add(new THREE.BoxGeometry(4.0, .3, 1.4), new THREE.MeshStandardMaterial({ color: 0xc9c9c2, roughness: .9 }), 0, .15, 2.0);   // درجة
+      for (const x of [-1.2, 1.2]) add(new THREE.BoxGeometry(.8, .6, .08), glassM, x, 1.5, 1.85);   // شباك
+      add(new THREE.BoxGeometry(3.7, .1, .1), trimM, 0, 2.6, 1.9);   // إفريز
+    } else if (type === 'apt') {
+      for (let f = 0; f < 3; f++) add(new THREE.BoxGeometry(4.2, .12, .6), ironM, 0, 1.9 + f * 2.2, 2.9);   // بلكونات
+      for (let f = 0; f < 3; f++) for (const sx of [-1.1, 1.1]) add(new THREE.BoxGeometry(.7, .5, .2), dm('ac', () => new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: .6 })), sx, 2.6 + f * 2.2, 2.55);   // مكيفات
+      add(new THREE.BoxGeometry(1.2, 2.2, .1), darkWoodM, 0, 1.1, 2.33);   // باب المدخل
+    } else if (type === 'barracks') {
+      for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(.7, .35, .35), sandM(), -2.1 + (k % 2) * .7, .2 + (k >> 1) * .35, 2.2);   // أكياس رمل
+      add(new THREE.BoxGeometry(5.9, .12, 3.5), darkWoodM, 0, .08, 0);
+      for (const x of [-2.6, 2.6]) add(new THREE.BoxGeometry(.2, 2.6, .2), darkWoodM, x, 1.3, 1.9);   // أعمدة الحافة
+    } else if (type === 'factory') {
+      for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(.9, .9, .08), glassM, -1.6 + k * 1.6, 2.1, 1.93);   // شبابيك
+      add(new THREE.CylinderGeometry(.08, .08, 4.2, 8), pipeM(), 0, 2.0, 2.05).rotation.z = Math.PI / 2;   // أنابيب
+      add(new THREE.CylinderGeometry(.08, .08, 4.2, 8), pipeM(), -2.6, 2.4, 0).rotation.x = Math.PI / 2;
+      add(new THREE.BoxGeometry(2.0, .12, .9), ironM, 0, .2, 2.5);   // رصيف تحميل
+    } else if (type === 'refin') {
+      add(cyl(.4, .4, 2.3, 14), pipeM(), -1.1, 1.6, 1.1);   // خزان جانبي
+      add(new THREE.CylinderGeometry(.06, .06, 2.0, 8), pipeM(), 0, 2.85, 1.72).rotation.z = Math.PI / 2;
+      add(new THREE.BoxGeometry(.9, .1, .9), ironM, -1.1, 2.8, 1.1);
+      for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(.5, .45, .5), dm('ingot', () => new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: .7, roughness: .4 })), -.6 + k * .5, .25, 2.4);   // سبائك حديد
+    } else if (type === 'mill') {
+      add(new THREE.BoxGeometry(1.6, .9, 1.4), dm('sacks', () => new THREE.MeshStandardMaterial({ color: 0xd8c8a0, roughness: 1 })), 2.6, .45, 1.8);   // أكياس دقيق
+      add(new THREE.BoxGeometry(.6, .6, .6), darkWoodM, -2.4, .3, 2.2);   // أخشاب مكومة
+      add(new THREE.BoxGeometry(.6, .6, .6), darkWoodM, -2.4, .3, 1.4);
+    } else if (type === 'flag') {
+      add(cyl(.22, .24, .25, 14), stoneM, 0, .12, 0);   // قاعدة حجر للعلم
+    }
+  }
   function buildMesh(type, color, flag) {
     const g = new THREE.Group(), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = SH; m.receiveShadow = SH; g.add(m); return m; };
     const cm = new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#888'), roughness: .8 });
@@ -418,6 +497,7 @@ export function createClans(THREE, o) {
       const f = add(new THREE.PlaneGeometry(okFlag(flag) ? 1.7 : 2, okFlag(flag) ? 1.5 : 1.2, 6, 1), fm, okFlag(flag) ? .85 : 1, 5.3, 0); g.userData.cloth = f;
       flagTexture(flag, t => { fm.map = t; fm.color.set(0xffffff); fm.needsUpdate = true; });
     }
+    addDetails(type, add, g);
     return g;
   }
   // صندوق تصادم محاذي للمحاور (الدوران مضاعفات 90°)
@@ -591,6 +671,15 @@ export function createClans(THREE, o) {
     const room = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.8, 4.6), wood); room.position.y = 1.4; g.add(room);
     const bed = new THREE.Mesh(new THREE.BoxGeometry(1.6, .5, .9), new THREE.MeshStandardMaterial({ color: '#b33a3a', roughness: .9 }));
     bed.position.set(-1.2, .3, -1.2); bed.userData.bed = true; g.add(bed);
+    // أثاث داخل البيت: سجادة، طاولة وكراسي، رف، لمبة، وشباك بضوء
+    const wd = new THREE.MeshStandardMaterial({ color: '#6a4426', roughness: .85 }), fab = (w, hh, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), c instanceof THREE.Material ? c : new THREE.MeshStandardMaterial({ color: c, roughness: .9 })); m.position.set(x, y, z); g.add(m); return m; };
+    fab(2.4, .02, 1.6, '#7a2e2e', 0.2, .02, .5);   // سجادة
+    fab(1.2, .08, .8, wd, 1.2, .95, -.8); for (const [lx, lz] of [[-.5, -.3], [.5, -.3], [-.5, .3], [.5, .3]]) fab(.08, .9, .08, wd, 1.2 + lx, .45, -.8 + lz);   // طاولة
+    fab(.5, .08, .5, wd, 1.2, .5, .35); fab(.5, .7, .06, wd, 1.2, .85, .6);   // كرسي
+    fab(1.4, 1.6, .4, wd, 1.4, 1.1, -2.05);   // رف
+    fab(.5, .5, .5, lampM(), -1.8, 1.45, -.9); fab(.08, 1.0, .08, '#3a2a1a', -1.8, .5, -.9);   // لمبة
+    fab(1.2, 1.0, .05, new THREE.MeshStandardMaterial({ color: '#bfe6ff', emissive: '#4a7a9a', roughness: .2 }), 0, 1.5, 2.28);   // شباك بضوء النهار
+    fab(1.3, .07, .07, '#4a2e18', 0, 1.5, 2.25); fab(.07, 1.0, .07, '#4a2e18', 0, 1.5, 2.26);
     g.position.set(h.x, 0, h.z); scene.add(g); inh.roomG = g;
     say('🏠 جوه البيت — تقدر تنام على السرير', 1800);
   }
