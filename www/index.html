@@ -1857,7 +1857,7 @@ async function giftsPending(){
   let claimed={}; try{ claimed=JSON.parse(localStorage.getItem(giftClaimedKey(uid))||'{}'); }catch{}
   let all=[]; try{ all=await Cloud.fetchGifts(); }catch{ return {uid,list:giftsCache}; }
   const now=Date.now();
-  const list=all.filter(g=>!claimed[g.id] && (!g.exp || g.exp>now));
+  const list=all.filter(g=>!claimed[g.id] && (!g.exp || g.exp>now) && (!g.to || !g.to.length || g.to.includes(uid)));
   giftsCache=list; return {uid,list};
 }
 async function refreshGiftBadge(){ try{ await giftsPending(); }catch{} badges(); }
@@ -1882,9 +1882,9 @@ $('gSend').onclick=async()=>{
   const vehicles=[...document.querySelectorAll('#gVeh input:checked')].map(i=>i.value);
   const weapons=[...document.querySelectorAll('#gWep input:checked')].map(i=>i.value);
   if(!coins&&!vehicles.length&&!weapons.length){ msg('اختار شي للهدية'); return; }
-  if(!confirm('ترسل «'+title+'» لكل اللاعبين؟')) return;
+  if(!confirm('ترسل «'+title+'» للاعبين المتصلين الآن بس؟')) return;
   msg('جاري الإرسال…');
-  try{ await Cloud.sendGift({title,coins,vehicles,weapons,days:+$('gDays').value||0}); msg('✔ اتبعتت — بتوصل بريد كل اللاعبين'); }
+  try{ const on=await Social.onlineNow(200); const to=[...new Set(on.map(r=>r.uid).filter(Boolean))]; if(!to.length){ msg('ما في لاعبين متصلين الآن'); return; } await Cloud.sendGift({title,coins,vehicles,weapons,days:+$('gDays').value||0,to}); msg('✔ اتبعتت لـ '+to.length+' لاعب متصل الآن'); }
   catch(e){ msg('تعذّر الإرسال: '+(e.message||e)); }
 };
 
