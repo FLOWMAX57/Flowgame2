@@ -227,6 +227,13 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #intro .in-bar{width:min(70vw,420px);height:8px;border-radius:6px;background:#ffffff22;overflow:hidden}
 #intro .in-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e02b2b,#ffb347)}
 #intro #introPct{font-size:12px;opacity:.7}
+/* شاشة الحساب بعد الدخول التلقائي */
+#accIn{position:fixed;inset:0;z-index:470;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse at 50% 30%,#2a0d10 0%,#05060a 75%);color:#fff;direction:rtl;font-family:inherit}
+#accIn.hidden{display:none}
+#accIn .ai-av{width:86px;height:86px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;background:linear-gradient(135deg,#e02b2b,#7a1414);box-shadow:0 0 0 3px #ffffff22}
+#accIn .ai-hi{font-size:13px;opacity:.7;letter-spacing:2px}
+#accIn .ai-name{font-size:22px;font-weight:800}
+#accIn .ai-go{margin-top:14px;padding:12px 30px;border-radius:14px;border:0;background:#e02b2b;color:#fff;font-size:17px;font-weight:800;font-family:inherit}
 #lpct{font-size:13px;color:#9aa3b5;direction:ltr}
 #ltip{color:#7c8497;font-size:12px;max-width:80vw;text-align:center;min-height:16px}
 
@@ -589,6 +596,13 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div id="introTxt" class="in-txt">جاري فحص الملفات…</div>
   <div class="in-bar"><i id="introBar"></i></div>
   <div id="introPct">0%</div>
+</div>
+
+<div id="accIn" class="hidden">
+  <div id="accInLetter" class="ai-av">S</div>
+  <div class="ai-hi">مرحباً</div>
+  <div id="accInName" class="ai-name"></div>
+  <button id="accInGo" class="ai-go">🎮 ادخل اللعبة</button>
 </div>
 
 <div id="hud" class="hidden">
@@ -1087,7 +1101,7 @@ async function showUpdatePage(rem){
   intro.classList.remove('hidden');
   const t0=performance.now(), DUR=5000;
   let animDone=false, finished=false;
-  const finish=()=>{ if(finished) return; finished=true; intro.classList.add('hidden'); };
+  const finish=()=>{ if(finished) return; finished=true; intro.classList.add('hidden'); afterIntro(); };
   const tick=()=>{
     const k=Math.min(1,(performance.now()-t0)/DUR);
     bar.style.width=(k*100).toFixed(1)+'%'; pct.textContent=Math.round(k*100)+'%';
@@ -1815,7 +1829,19 @@ $('spGoogle').onclick=async()=>{
   try{ await Cloud.signInGoogle(); accUI(); closeSplash(); await cloudSync(); }catch(e){ spMsg(Cloud.errText(e)); }
   $('spGoogle').disabled=false;
 };
-if(!Cloud.user()){ splash.classList.remove('hidden'); applySplash(); pullMedia(); }
+/* بعد شاشة البداية: لو الحساب مسجّل وصالح → شاشة الحساب القصيرة ثم اللعبة. غير كده → شاشة تسجيل الدخول */
+async function afterIntro(){
+  if(updShown) return;
+  const u=Cloud.user(); let verified=false;
+  if(u){ try{ const id=await Cloud.identity(); verified=(id&&id.uid===u.uid); }catch{} }
+  if(!verified){ splash.classList.remove('hidden'); applySplash(); pullMedia(); return; }
+  const who=$('accInName'); const nm=(u.email||'').split('@')[0]||'Survivor';
+  who.textContent=nm; $('accInLetter').textContent=nm.charAt(0).toUpperCase();
+  $('accIn').classList.remove('hidden');
+  const enter=()=>{ if(!$('accIn').classList.contains('hidden')){ $('accIn').classList.add('hidden'); } };
+  $('accInGo').onclick=enter;
+  setTimeout(enter,2500);
+}
 fetch('./version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{ $('spVer').textContent='v'+j.v; }).catch(()=>{});
 accUI(); cloudSync();
 setInterval(cloudSync,30000); addEventListener('online',cloudSync);
