@@ -99,7 +99,7 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, applyOutfit,
     if (ch && applyOutfit) applyOutfit(ch, curOutfit || {});
   }
   /* ---------- الفرقة: أصدقاء واقفين جنبك في اللوبي (حتى 3) ---------- */
-  const SLOTS = [[-1.75, -.35, .28], [1.75, -.35, -.28], [-3.3, -1.1, .45]];
+  const SLOTS = [[-2.1, -.2, .28], [2.1, -.2, -.28], [-3.9, -.9, .45]];   // صف واحد متوازن حول اللاعب
   const squad = new THREE.Group(); scene.add(squad); let mates = [];
   function nameTag(text) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
@@ -115,7 +115,7 @@ export function createLobby(THREE, canvas, { CHARS, buildCharacter, applyOutfit,
       const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
       const c = buildCharacter(THREE, CHARS[k]); g.add(c);
       const pd = new THREE.Mesh(pad.geometry, padMat); pd.position.y = -.06; pd.scale.setScalar(.7); g.add(pd);
-      const tag = nameTag(p.name || 'لاعب'); tag.position.set(0, 2.25, 0); g.add(tag);
+      const tag = nameTag(p.name || 'لاعب'); tag.position.set(0, -.34, .42); g.add(tag);   // الاسم على الأرض تحت الشخصية
       squad.add(g); mates.push({ g, c, tag, ph: i * 1.7 });
     });
   }
