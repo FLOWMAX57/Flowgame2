@@ -183,6 +183,36 @@ export async function chargeCoins(pid, amount) {
   return next;
 }
 
+/* ---------- هدايا الإدارة لكل اللاعبين (collection: gifts) ---------- */
+export async function sendGift(g) {
+  const t = await authToken(); if (!t) throw new Error('LOGIN');
+  const fields = {
+    title: { stringValue: String(g.title || 'هدية').slice(0, 40) },
+    coins: { integerValue: String(g.coins | 0) },
+    vehicles: { stringValue: JSON.stringify(g.vehicles || []) },
+    weapons: { stringValue: JSON.stringify(g.weapons || []) },
+    ts: { integerValue: String(Date.now()) },
+    exp: { integerValue: String(g.days > 0 ? Date.now() + g.days * 86400000 : 0) },
+    to: { stringValue: JSON.stringify(g.to || []) },
+  };
+  const r = await fetch(DOCS + 'gifts?documentId=g' + Date.now(), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ fields }) });
+  if (!r.ok) throw new Error('HTTP_' + r.status);
+  return true;
+}
+export async function fetchGifts() {
+  const { token } = await identity();
+  const r = await fetch(DOCS + 'gifts?pageSize=200', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP_' + r.status);
+  const j = await r.json();
+  const sv = (f, k) => (f[k] && f[k].stringValue) || '';
+  const list = (j.documents || []).map(d => {
+    const f = d.fields || {};
+    let vehicles = [], weapons = [], to = []; try { vehicles = JSON.parse(sv(f, 'vehicles') || '[]'); weapons = JSON.parse(sv(f, 'weapons') || '[]'); to = JSON.parse(sv(f, 'to') || '[]'); } catch {}
+    return { id: d.name.split('/').pop(), title: sv(f, 'title') || 'هدية', coins: +((f.coins && f.coins.integerValue) || 0), vehicles, weapons, to, ts: +((f.ts && f.ts.integerValue) || 0), exp: +((f.exp && f.exp.integerValue) || 0) };
+  });
+  return list.sort((a, b) => a.ts - b.ts);
+}
+
 /* ---------- فحص محفظتي: لو الإدارة شحنت عملات، تنضاف محلياً ---------- */
 export async function claimWallet(addCoinsFn, onLog) {
   try {

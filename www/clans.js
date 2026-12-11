@@ -1,7 +1,7 @@
 // ماب الكلانات: أرض فاضية فيها 500 قطعة. كل كلان يحجز قطعة، يجمعوا خشب وحديد من الغابات والخردة بين القطع،
 // ويبنوا (بيت/سور/بوابة/برج/مخزن/علم). المباني محفوظة في Firestore والكل بيشوفها. الحرب: القائد يعلن، والقتال مباشر 30 دقيقة.
 // اللاعبين الأحياء بيتشافوا عبر WebRTC (غرفة لكل كلان، أو غرفة حرب مشتركة بين الكلانين، أو غرف عامة للبدون كلان).
-import { IslandRTC } from './rtc.js';
+import { IslandRTC } from './rtdb.js';
 import { call, query, toDoc, fromDoc, me as myIds } from './social.js';
 
 /* ---------------- الخريطة ---------------- */
@@ -26,6 +26,11 @@ export const BUILDS = {
   clinic: { n: 'عيادة', ic: '⚕️', w: 12, i: 8, sx: 4, sz: 4, hp: 300 },
   trap: { n: 'فخ شائك', ic: '⚠️', w: 4, i: 4, sx: 1.4, sz: 1.4, hp: 120 },
   flag: { n: 'علم الكلان', ic: '🚩', w: 3, i: 2, sx: .6, sz: .6, hp: 100 },
+  refin: { n: 'مصفاة حديد', ic: '🏭', w: 10, i: 6, sx: 4, sz: 4, hp: 350 },
+  apt: { n: 'عمارة سكنية', ic: '🏢', w: 20, i: 12, sx: 5, sz: 5, hp: 600 },
+  barracks: { n: 'ثكنة', ic: '🏕', w: 14, i: 14, sx: 6, sz: 4, hp: 500 },
+  factory: { n: 'مصنع ذخيرة', ic: '🏭', w: 12, i: 12, sx: 5, sz: 4, hp: 450 },
+  mill: { n: 'منشرة خشب', ic: '🪚', w: 8, i: 4, sx: 4, sz: 4, hp: 350 },
 };
 const MAX_BUILDS = 80, WAR_MS = 30 * 60 * 1000, TOWER_R = 14, CLINIC_R = 6, TRAP_R = 2.4, HIT_R = 2.8, MAX_HP = 100;
 // أعلام الكلانات: لوحة واحدة flags.png (16 عمود × 64 بكسل) — Kenney Flag Pack (CC0)
@@ -55,7 +60,7 @@ export const Clan = {
     const o = fromDoc(d); return { ...o, b: J(o.b, []), bank: { w: 0, i: 0, ...J(o.bank, {}) }, ut: d.updateTime };
   },
   async saveBuilds(cid, o, ut) {
-    const doc = toDoc({ name: o.name, tag: o.tag, color: o.color, flag: okFlag(o.flag) ? o.flag : '', b: JSON.stringify(o.b), bank: JSON.stringify(o.bank), ts: Date.now() });
+    const doc = toDoc({ name: o.name, tag: o.tag, color: o.color, flag: okFlag(o.flag) ? o.flag : '', b: JSON.stringify(o.b), bank: JSON.stringify(o.bank), lastWar: o.lastWar || '', ts: Date.now() });
     return call('PATCH', '/clan_builds/' + cid + (ut ? '?currentDocument.updateTime=' + encodeURIComponent(ut) : ''), doc);
   },
   async create(uid, pid, myName, name, tag, color, open, flag = '') {
@@ -74,11 +79,16 @@ export const Clan = {
   },
   join(uid, pid, myName, cid, role = 'member') { return call('PATCH', '/clan_members/' + uid, toDoc({ uid, pid, name: myName, clan: cid, role, ts: Date.now() })); },
   leave(uid) { return call('DELETE', '/clan_members/' + uid); },
+  // عدد جنود اللاعب (0 لـ 4) محفوظ في وثيقة عضويته؛ بنحفظ الوثيقة كاملة عشان PATCH ما يمسح الحقول
+  async setSoldiers(uid, n) { const m = await Clan.mine(uid); if (!m) throw new Error('NOCLAN'); return call('PATCH', '/clan_members/' + uid, toDoc({ ...m, s: n, ts: Date.now() })); },
   async disband(cid, uid) { await call('DELETE', '/clan_builds/' + cid).catch(() => {}); await call('DELETE', '/clans/' + cid).catch(() => {}); await this.leave(uid); },
   setInfo(cid, c) { return call('PATCH', '/clans/' + cid, toDoc(c)); },
   board() { return query('clans', [['open', 'EQUAL', '1']], 40); },
   async find(name) { return query('clans', [['name', 'EQUAL', String(name).trim()]], 10); },
   members(cid) { return query('clan_members', [['clan', 'EQUAL', cid]], 60); },
+  // خزنة الكلان: سجل تحويلات (إيداع/سحب/تحويل بين الأعضاء)، الرصيد = الداخل - الخارج
+  txs(cid) { return query('clan_tx', [['cid', 'EQUAL', cid]], 300); },
+  addTx(cid, from, to, amt, kind) { const id = 'tx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); return call('PATCH', '/clan_tx/' + id, toDoc({ cid, from, to, amt, kind, ts: Date.now() })); },
   async wars(cid) {
     const [a, b] = await Promise.all([query('clan_wars', [['a', 'EQUAL', cid]], 20), query('clan_wars', [['b', 'EQUAL', cid]], 20)]);
     return [...a, ...b].sort((x, y) => y.ts - x.ts);
@@ -95,7 +105,7 @@ export const Clan = {
 /* ---------------- المشهد ---------------- */
 import { garageHTML, buyVehicle, GARAGE_CSS } from './garage.js';
 export function createClans(THREE, o) {
-  const { CHARS, buildCharacter, applyOutfit, animateCharacter } = o;
+  const { CHARS, buildCharacter, applyOutfit, animateCharacter, ownedModel } = o;
   const root = document.createElement('div'); root.id = 'isl'; root.className = 'cln';
   root.innerHTML = `<canvas></canvas>
   <style>
@@ -172,7 +182,7 @@ export function createClans(THREE, o) {
   }
   // حدود الخريطة: جبال/صخور بسيطة عشان ما تحس بالفراغ
   {
-    const rg = new THREE.ConeGeometry(14, 22, 6), rm = new THREE.MeshStandardMaterial({ color: 0x7d7b70, flatShading: true, roughness: 1 });
+    const rg = new THREE.ConeGeometry(14, 22, 16), rm = new THREE.MeshStandardMaterial({ color: 0x7d7b70, flatShading: true, roughness: 1 });
     const pts = []; for (let x = -MAP_W / 2; x <= MAP_W / 2; x += 26) pts.push([x, -MAP_H / 2 - 10], [x, MAP_H / 2 + 10]); for (let z = -MAP_H / 2; z <= MAP_H / 2; z += 26) pts.push([-MAP_W / 2 - 10, z], [MAP_W / 2 + 10, z]);
     const im = new THREE.InstancedMesh(rg, rm, pts.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
     pts.forEach(([x, z], n) => { const h = .6 + Math.random() * .8; m4.compose(new THREE.Vector3(x, 22 * h / 2 - 1, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6), s.set(1 + Math.random() * .5, h, 1 + Math.random() * .5)); im.setMatrixAt(n, m4); });
@@ -181,8 +191,15 @@ export function createClans(THREE, o) {
 
   /* ---- لوحة الإعلانات في الساحة ---- */
   const woodM = new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: .85 }), darkWoodM = new THREE.MeshStandardMaterial({ color: 0x4e3320, roughness: .9 });
-  const stoneM = new THREE.MeshStandardMaterial({ color: 0x9a968c, roughness: .95 }), ironM = new THREE.MeshStandardMaterial({ color: 0x5d6168, roughness: .5, metalness: .6 });
+  const stoneTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'); x.fillStyle = '#8f8b80'; x.fillRect(0, 0, 1024, 1024); for (let r = 0; r < 8; r++) for (let k = -1; k < 6; k++) { const ox = (r % 2) * 80; const g = 150 + Math.random() * 40 | 0; x.fillStyle = `rgb(${g},${g - 6},${g - 14})`; x.fillRect(k * 170 + ox + 3, r * 128 + 3, 164, 122); x.fillStyle = 'rgba(0,0,0,.12)'; for (let n = 0; n < 6; n++) x.fillRect(k * 170 + ox + Math.random() * 160, r * 128 + Math.random() * 120, 3 + Math.random() * 6, 2); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+  const stoneM = new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xffffff, roughness: .95 }), ironM = new THREE.MeshStandardMaterial({ color: 0x5d6168, roughness: .5, metalness: .6 });
   const roofM = new THREE.MeshStandardMaterial({ color: 0x8e3a2a, roughness: .8 });
+  // نسيج إجرائي 2048 مشترك: طوب للحيطان وألواح للخشب. (4K كان بياكل ~64MB لكل نسيج وممكن يوقّف الموبايل، فاخترت 2048)
+  const mkTex = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 2048; const x = c.getContext('2d'); draw(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const brickTex = mkTex(x => { x.fillStyle = '#a65e3d'; x.fillRect(0, 0, 2048, 2048); for (let r = 0; r < 32; r++) for (let c = -1; c < 16; c++) { const ox = (r % 2) * 64; x.fillStyle = `hsl(${14 + Math.random() * 8},${45 + Math.random() * 15}%,${34 + Math.random() * 10}%)`; x.fillRect(c * 128 + ox + 4, r * 64 + 4, 120, 56); } x.fillStyle = '#d8cfbf'; for (let r = 0; r <= 32; r++) x.fillRect(0, r * 64, 2048, 4); });
+  const plankTex = mkTex(x => { x.fillStyle = '#7a5232'; x.fillRect(0, 0, 2048, 2048); for (let p = 0; p < 16; p++) { x.fillStyle = `hsl(25,${35 + Math.random() * 10}%,${26 + Math.random() * 8}%)`; x.fillRect(p * 128, 0, 124, 2048); } x.fillStyle = '#3a2517'; for (let p = 0; p <= 16; p++) x.fillRect(p * 128, 0, 4, 2048); });
+  const wallM = new THREE.MeshStandardMaterial({ map: brickTex, roughness: .9 }), plankM = new THREE.MeshStandardMaterial({ map: plankTex, roughness: .85 });
+  const trimM = new THREE.MeshStandardMaterial({ color: 0xd9cdb4, roughness: .7 }), glassM = new THREE.MeshStandardMaterial({ color: 0xffd98a, emissive: 0x6b4a10, roughness: .2 });
   function textTex(lines, w = 512, h = 320, bg = '#e9dcc0') {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
     g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = '#3a2a1a'; g.textAlign = 'center'; g.direction = 'rtl';
@@ -213,16 +230,29 @@ export function createClans(THREE, o) {
   for (let n = nodes.length - 1; n >= 0; n--) { const q = nodes[n]; if (!inMap(q.x, q.z) || Math.hypot(q.x - HUB.x, q.z - HUB.z) < 9) nodes.splice(n, 1); }
   for (const q of nodes) { q.max = q.t === 'w' ? 5 : 3; q.left = q.max; q.back = 0; q.s = .8 + rnd() * .5; q.r = rnd() * 6; }
   const trees = nodes.filter(q => q.t === 'w'), scraps = nodes.filter(q => q.t === 'i');
-  const trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .32, 2.6, 6), darkWoodM, trees.length);
-  const crownIM = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 3.6, 7), new THREE.MeshStandardMaterial({ color: 0x2f6b2c, flatShading: true, roughness: .9 }), trees.length);
+  // تاج الشجرة: كرة مش مخروط، مع تشويش بسيط بالرؤوس عشان ما تبان متماثلة
+  const lumpy = (geo, amt) => { const pos = geo.attributes.position; for (let i = 0; i < pos.count; i++) { const k = 1 + (Math.random() - .5) * 2 * amt; pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k, pos.getZ(i) * k); } geo.computeVertexNormals(); return geo; };
+  const trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .32, 2.6, 16), darkWoodM, trees.length);
+  const crownIM = new THREE.InstancedMesh(lumpy(new THREE.IcosahedronGeometry(1.8, 2), .14), new THREE.MeshStandardMaterial({ color: 0x2f6b2c, flatShading: true, roughness: .9 }), trees.length);
   const scrapIM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.75, 0), new THREE.MeshStandardMaterial({ color: 0x7b5a44, metalness: .5, roughness: .6, flatShading: true }), scraps.length);
   trunkIM.castShadow = crownIM.castShadow = SH; scene.add(trunkIM, crownIM, scrapIM);
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  const Qf = new THREE.Quaternion(), Qy = new THREE.Quaternion(), AXV = new THREE.Vector3(), BASE = new THREE.Vector3(), OFF = new THREE.Vector3();
+  const fallers = new Set();   // الأشجار اللي لسه بتقع
   function nodeMatrix(q, n) {
     const alive = q.left > 0, k = alive ? q.s * (.65 + .35 * q.left / q.max) : 0.0001;
     if (q.t === 'w') {
-      M4.compose(V.set(q.x, 1.3 * k, q.z), Q.setFromAxisAngle(UP, q.r), SC.set(k, k, k)); trunkIM.setMatrixAt(n, M4);
-      M4.compose(V.set(q.x, (2.6 + 1.6) * k, q.z), Q, SC.set(k, k, k)); crownIM.setMatrixAt(n, M4);
+      if (!q.fallAt) {   // واقفة
+        M4.compose(V.set(q.x, 1.3 * k, q.z), Q.setFromAxisAngle(UP, q.r), SC.set(k, k, k)); trunkIM.setMatrixAt(n, M4);
+        M4.compose(V.set(q.x, (2.6 + 1.6) * k, q.z), Q, SC.set(k, k, k)); crownIM.setMatrixAt(n, M4);
+      } else {   // وقعت: تميل من قاعدتها بعيد عن اللاعب بنعومة (smoothstep)، وبعدين تفضل منبطحة لحد ما تنبت
+        const p = Math.min(1, (performance.now() - q.fallAt) / 1000), e = p * p * (3 - 2 * p), ang = e * Math.PI / 2, ks = q.s;
+        AXV.set(q.fz, 0, -q.fx).normalize();          // محور الميلان = UP × اتجاه الوقعة
+        Qf.setFromAxisAngle(AXV, ang); Qy.setFromAxisAngle(UP, q.r); Q.copy(Qf).multiply(Qy);
+        BASE.set(q.x, .2 * ks * e, q.z);
+        M4.compose(OFF.set(0, 1.3 * ks, 0).applyQuaternion(Qf).add(BASE), Q, SC.set(ks, ks, ks)); trunkIM.setMatrixAt(n, M4);
+        M4.compose(OFF.set(0, 4.2 * ks, 0).applyQuaternion(Qf).add(BASE), Q, SC.set(ks, ks, ks)); crownIM.setMatrixAt(n, M4);
+      }
       trunkIM.instanceMatrix.needsUpdate = crownIM.instanceMatrix.needsUpdate = true;
     } else { M4.compose(V.set(q.x, .35 * k, q.z), Q.setFromAxisAngle(UP, q.r), SC.set(k * 1.3, k * .7, k)); scrapIM.setMatrixAt(n, M4); scrapIM.instanceMatrix.needsUpdate = true; }
   }
@@ -231,11 +261,34 @@ export function createClans(THREE, o) {
   /* ---- حالة اللاعب ---- */
   const INV_KEY = 'ls_cln_inv';
   const inv = { w: 0, i: 0, ...J(localStorage[INV_KEY], {}) };
+  // أسلحة القتال: كل سلاح ليه مستوى (1-5)، والمستوى بيزوّد الضرر والمدى. الترقية بتكلّف حديد وخشب من مخزونك
+  const WEAPONS = { knife: { n: 'سكين', ic: '🔪', dmg: 12, r: 0, unlock: [0, 0] }, axe: { n: 'فأس', ic: '🪓', dmg: 16, r: .4, unlock: [3, 3] }, hammer: { n: 'مطرقة', ic: '🔨', dmg: 22, r: .2, unlock: [5, 2] }, cannon: { n: 'مدفع سليم شاذلي', ic: '💣', dmg: 45, r: .9, unlock: [10, 8] } };
+  const WKEY = 'ls_cln_wpn';
+  const wpn = { lv: { knife: 1, axe: 0, hammer: 0 }, eq: 'knife', ...J(localStorage[WKEY], {}) };
+  const saveWpn = () => { try { localStorage[WKEY] = JSON.stringify(wpn); } catch {} };
+  const wDmg = () => { const w = WEAPONS[wpn.eq], l = wpn.lv[wpn.eq] || 1; return Math.round(w.dmg * (1 + .3 * (l - 1))); };
+  const wRange = () => { const w = WEAPONS[wpn.eq], l = wpn.lv[wpn.eq] || 1; return w.r + .15 * (l - 1); };
+  const wNext = () => { const l = wpn.lv[wpn.eq] || 1; return l >= 5 ? null : [2 * l, 2 * l]; };  // [حديد، خشب]
+  function upgradeWeapon() {
+    const cur = wpn.eq, lvl = wpn.lv[cur] || 0;
+    if (!lvl) { const [ni, nw] = WEAPONS[cur].unlock; if (inv.i < ni || inv.w < nw) return say(`تفتح ${WEAPONS[cur].n} محتاج ${ni} حديد و${nw} خشب`, 2200); inv.i -= ni; inv.w -= nw; wpn.lv[cur] = 1; saveWpn(); saveInv(); return say(`🔓 فتحت ${WEAPONS[cur].n}`, 1600); }
+    const c = wNext(); if (!c) return say(`${WEAPONS[cur].n} وصل أعلى مستوى`, 1600);
+    if (inv.i < c[0] || inv.w < c[1]) return say(`الترقية محتاجة ${c[0]} حديد و${c[1]} خشب`, 2200);
+    inv.i -= c[0]; inv.w -= c[1]; wpn.lv[cur] = lvl + 1; saveWpn(); saveInv();
+    say(`⬆️ ${WEAPONS[cur].n} مستوى ${lvl + 1} — ضرر ${wDmg()} ومدى ${wRange().toFixed(2)}+`, 2400);
+  }
+  function cycleWeapon() {
+    const order = Object.keys(WEAPONS).filter(k => wpn.lv[k]);
+    const at = order.indexOf(wpn.eq); wpn.eq = order[(at + 1) % order.length]; saveWpn();
+    say(`${WEAPONS[wpn.eq].ic} سلاحك: ${WEAPONS[wpn.eq].n} (مستوى ${wpn.lv[wpn.eq]})`, 1600);
+  }
   const saveInv = () => { try { localStorage[INV_KEY] = JSON.stringify(inv); } catch {} resUI(); };
   let ids = null, clan = null, clanB = null, war = null, hp = MAX_HP, dead = 0;
   function resUI() {
-    $('.rw').textContent = '🪵 ' + inv.w + (clanB ? ' • مخزن ' + clanB.bank.w : '');
-    $('.ri').textContent = '⛓ ' + inv.i + (clanB ? ' • مخزن ' + clanB.bank.i : '');
+    $('.rw').textContent = '🪵 ' + inv.w + (clanB ? ' (مخزن الكلان: ' + clanB.bank.w + ')' : '');
+    $('.rw').title = 'خشب معاك — ومخزن الكلان';
+    $('.ri').textContent = '⛓ ' + inv.i + (clanB ? ' (مخزن الكلان: ' + clanB.bank.i + ')' : '');
+    $('.ri').title = 'حديد معاك — ومخزن الكلان';
     $('.rc').innerHTML = clan ? `<i class="cdot" style="background:${esc(clan.color)}"></i>${flagIc(clan.flag, 16)}[${esc(clan.tag)}] ${esc(clan.name)}` : 'بدون كلان — افتح 📜';
     $('.chp i').style.width = Math.max(0, hp) + '%';
   }
@@ -257,7 +310,15 @@ export function createClans(THREE, o) {
   }
   const home = () => clan ? plotCenter(+clan.id.slice(1)) : HUB;
   const sp0 = home();
-  const me = { x: sp0.x + 2, z: sp0.z + 3, ry: Math.PI, vx: 0, vz: 0, v: 0, a: avatar(o.me.char, o.me.outfit, o.me.name), swing: 0 };
+  const me = { x: sp0.x + 2, y: 0, z: sp0.z + 3, ry: Math.PI, vx: 0, vz: 0, v: 0, a: avatar(o.me.char, o.me.outfit, o.me.name), swing: 0 };
+  // صعود البرج + المنظار: up.on = فوق البرج، up.scope = وضع المنظار
+  const up = { on: false, scope: false, tx: 0, tz: 0 };
+  // دخول البيت: inh.on = جوه البيت، inh.sleep = وقت النوم (ثواني)، roomG = غرفة الداخل
+  const inh = { on: false, x: 0, z: 0, sleep: 0, roomG: null };
+  const scopeEl = document.createElement('div');
+  scopeEl.style.cssText = 'position:absolute;inset:0;pointer-events:none;display:none;background:radial-gradient(circle at 50% 50%,transparent 36%,rgba(0,0,0,.94) 37%)';
+  scopeEl.innerHTML = '<div style="position:absolute;left:50%;top:50%;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;border:2px solid rgba(255,255,255,.55)"></div><div style="position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(255,255,255,.5)"></div><div style="position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(255,255,255,.5)"></div>';
+  cv.insertAdjacentElement('afterend', scopeEl);   // بعد الكانفس، عشان الـHUD يفضل فوق الفلتر
   const others = new Map();
 
   /* ---- المباني في المشهد (تتحمّل للقطع القريبة بس) ---- */
@@ -280,13 +341,110 @@ export function createClans(THREE, o) {
       if ('colorSpace' in flagImg && THREE.SRGBColorSpace) flagImg.colorSpace = THREE.SRGBColorSpace;
     }
   }
+
+  // تفاصيل إضافية للمباني: مواد مشتركة تتعمل مرة وحدة
+  const DM = {};
+  const dm = (k, make) => DM[k] || (DM[k] = make());
+  const sandM = () => dm('sand', () => new THREE.MeshStandardMaterial({ color: 0xa8956a, roughness: 1 }));
+  const lampM = () => dm('lamp', () => new THREE.MeshStandardMaterial({ color: 0xffe2a0, emissive: 0x9a6a20, roughness: .4 }));
+  const pipeM = () => dm('pipe', () => new THREE.MeshStandardMaterial({ color: 0x4a4e55, roughness: .45, metalness: .7 }));
+  const leafM = () => dm('leaf', () => new THREE.MeshStandardMaterial({ color: 0x3e7a34, roughness: .9 }));
+  const stripeA = () => dm('stA', () => new THREE.MeshStandardMaterial({ color: 0xc23b2e, roughness: .9 }));
+  const stripeB = () => dm('stB', () => new THREE.MeshStandardMaterial({ color: 0xf1ebd8, roughness: .9 }));
+  // يضيف تفاصيل واقعية لكل نوع مبنى (فوق الجسم الأساسي)
+  function addDetails(type, add, g) {
+    const cyl = (r1, r2, h, seg = 16) => new THREE.CylinderGeometry(r1, r2, h, seg);
+    if (type === 'house') {
+      add(new THREE.BoxGeometry(2.2, .12, 1.2), darkWoodM, 0, 2.95 + .05, 3.0).rotation.x = 0;   // سقيفة فوق الباب
+      add(new THREE.BoxGeometry(.1, 1.2, .1), trimM, -1.0, 2.1, 3.35); add(new THREE.BoxGeometry(.1, 1.2, .1), trimM, 1.0, 2.1, 3.35);
+      add(new THREE.BoxGeometry(.2, .2, .2), lampM(), -1.05, 1.9, 2.75); add(new THREE.BoxGeometry(.2, .2, .2), lampM(), 1.05, 1.9, 2.75);
+      for (const x of [-1.65, 1.65]) add(new THREE.BoxGeometry(1.1, .18, .3), dm('pot', () => new THREE.MeshStandardMaterial({ color: 0x8a5a3a, roughness: .9 })), x, .9, 2.7);
+      for (const x of [-1.65, 1.65]) add(new THREE.BoxGeometry(1.0, .22, .26), leafM(), x, .95, 2.72);   // نباتات الشبابيك
+      add(new THREE.BoxGeometry(.9, .2, .9), stoneM, 0, 5.85, -1.1);   // غطا المدخنة
+    } else if (type === 'wall') {
+      add(new THREE.BoxGeometry(6.3, .4, 1.0), stoneM, 0, .2, 0);   // قاعدة حجر
+      for (let x = -2.7; x <= 2.71; x += .9) add(new THREE.BoxGeometry(.5, .45, .8), stoneM, x, 2.85, 0);   // شرفات (مسنّنات)
+      add(new THREE.BoxGeometry(5.8, .12, .5), plankM, 0, 2.3, -.42);   // ممشى خشب من جوا
+      for (const x of [-2.9, 2.9]) add(new THREE.BoxGeometry(.5, 2.9, 1.05), stoneM, x, 1.45, 0);   // دعامات أطراف
+    } else if (type === 'gate') {
+      add(new THREE.BoxGeometry(6.3, .35, 1.1), stoneM, 0, .18, 0);
+      for (const x of [-2.25, 2.25]) for (let k = -1; k <= 1; k++) add(new THREE.BoxGeometry(.35, .4, .95), stoneM, x + k * .5, 3.55 + (k === 0 ? .25 : 0), 0);   // مسنّنات البرجين
+      add(new THREE.BoxGeometry(2.8, .3, .9), darkWoodM, 0, 2.7, 0);   // عتبة بوابة خشب
+      for (let x = -1.2; x <= 1.21; x += .6) add(new THREE.BoxGeometry(.08, 2.8, .1), ironM, x, 1.5, .1);   // قضبان الحديد
+      for (const y of [.8, 1.8, 2.5]) add(new THREE.BoxGeometry(2.6, .07, .12), ironM, 0, y, .1);
+      add(new THREE.CylinderGeometry(.09, .09, .3, 8), ironM, -1.45, 2.3, .55).rotation.x = Math.PI / 2;   // مفصلات
+      add(new THREE.CylinderGeometry(.09, .09, .3, 8), ironM, 1.45, 2.3, .55).rotation.x = Math.PI / 2;
+    } else if (type === 'tower') {
+      add(cyl(1.5, 1.7, 3.2, 20), stoneM, 0, 1.6, 0);   // قاعدة حجر دائرية
+      add(new THREE.BoxGeometry(3.7, .15, 3.7), plankM, 0, 7.12, 0);
+      for (const [x, z] of [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]]) add(new THREE.BoxGeometry(.12, 1.0, .12), darkWoodM, x, 7.65, z);   // حواجز
+      for (const z of [-1.7, 1.7]) add(new THREE.BoxGeometry(3.7, .1, .1), darkWoodM, 0, 8.15, z);
+      for (const x of [-1.7, 1.7]) add(new THREE.BoxGeometry(.1, .1, 3.7), darkWoodM, x, 8.15, 0);
+      for (const y of [4.2, 5.3, 6.4]) { add(new THREE.BoxGeometry(.08, .08, .3), darkWoodM, 2.1, y, 1.5); }   // سلم
+      add(new THREE.BoxGeometry(.07, 3.0, .07), darkWoodM, 1.95, 4.5, 1.5); add(new THREE.BoxGeometry(.07, 3.0, .07), darkWoodM, 2.25, 4.5, 1.5);
+      add(new THREE.CylinderGeometry(.04, .04, 1.2, 6), ironM, 0, 9.9, 0);   // عمود العلم
+    } else if (type === 'store') {
+      for (const [x, z] of [[-2.9, -1.9], [2.9, -1.9], [-2.9, 1.9], [2.9, 1.9]]) add(new THREE.BoxGeometry(.25, 3.2, .25), darkWoodM, x, 1.6, z);   // أعمدة خشب
+      for (let k = 0; k < 6; k++) add(new THREE.BoxGeometry(.9, .6, .08), k % 2 ? stripeB() : stripeA(), -2.6 + k * .9 + .45 - .45, 3.25, 2.25).rotation.y = 0;   // شراع مخطط
+      add(new THREE.BoxGeometry(3.4, .5, .1), trimM, 0, 3.7, 2.05);   // لوحة اسم
+      add(new THREE.BoxGeometry(1.4, .9, .1), darkWoodM, -1.6, 1.6, 2.02); add(new THREE.BoxGeometry(1.4, .9, .1), glassM, -1.6, 1.6, 2.04);   // شباك عرض
+      add(new THREE.BoxGeometry(1.1, .12, .8), darkWoodM, 1.6, .6, 2.45);   // طاولة بضاعة
+      for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(.3, .25, .3), sandM(), 1.2 + k * .4, .85, 2.45);
+    } else if (type === 'clinic') {
+      add(new THREE.BoxGeometry(4.0, .3, 1.4), new THREE.MeshStandardMaterial({ color: 0xc9c9c2, roughness: .9 }), 0, .15, 2.0);   // درجة
+      for (const x of [-1.2, 1.2]) add(new THREE.BoxGeometry(.8, .6, .08), glassM, x, 1.5, 1.85);   // شباك
+      add(new THREE.BoxGeometry(3.7, .1, .1), trimM, 0, 2.6, 1.9);   // إفريز
+    } else if (type === 'apt') {
+      for (let f = 0; f < 3; f++) add(new THREE.BoxGeometry(4.2, .12, .6), ironM, 0, 1.9 + f * 2.2, 2.9);   // بلكونات
+      for (let f = 0; f < 3; f++) for (const sx of [-1.1, 1.1]) add(new THREE.BoxGeometry(.7, .5, .2), dm('ac', () => new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: .6 })), sx, 2.6 + f * 2.2, 2.55);   // مكيفات
+      add(new THREE.BoxGeometry(1.2, 2.2, .1), darkWoodM, 0, 1.1, 2.33);   // باب المدخل
+    } else if (type === 'barracks') {
+      for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(.7, .35, .35), sandM(), -2.1 + (k % 2) * .7, .2 + (k >> 1) * .35, 2.2);   // أكياس رمل
+      add(new THREE.BoxGeometry(5.9, .12, 3.5), darkWoodM, 0, .08, 0);
+      for (const x of [-2.6, 2.6]) add(new THREE.BoxGeometry(.2, 2.6, .2), darkWoodM, x, 1.3, 1.9);   // أعمدة الحافة
+    } else if (type === 'factory') {
+      for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(.9, .9, .08), glassM, -1.6 + k * 1.6, 2.1, 1.93);   // شبابيك
+      add(new THREE.CylinderGeometry(.08, .08, 4.2, 8), pipeM(), 0, 2.0, 2.05).rotation.z = Math.PI / 2;   // أنابيب
+      add(new THREE.CylinderGeometry(.08, .08, 4.2, 8), pipeM(), -2.6, 2.4, 0).rotation.x = Math.PI / 2;
+      add(new THREE.BoxGeometry(2.0, .12, .9), ironM, 0, .2, 2.5);   // رصيف تحميل
+    } else if (type === 'refin') {
+      add(cyl(.4, .4, 2.3, 14), pipeM(), -1.1, 1.6, 1.1);   // خزان جانبي
+      add(new THREE.CylinderGeometry(.06, .06, 2.0, 8), pipeM(), 0, 2.85, 1.72).rotation.z = Math.PI / 2;
+      add(new THREE.BoxGeometry(.9, .1, .9), ironM, -1.1, 2.8, 1.1);
+      for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(.5, .45, .5), dm('ingot', () => new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: .7, roughness: .4 })), -.6 + k * .5, .25, 2.4);   // سبائك حديد
+    } else if (type === 'mill') {
+      add(new THREE.BoxGeometry(1.6, .9, 1.4), dm('sacks', () => new THREE.MeshStandardMaterial({ color: 0xd8c8a0, roughness: 1 })), 2.6, .45, 1.8);   // أكياس دقيق
+      add(new THREE.BoxGeometry(.6, .6, .6), darkWoodM, -2.4, .3, 2.2);   // أخشاب مكومة
+      add(new THREE.BoxGeometry(.6, .6, .6), darkWoodM, -2.4, .3, 1.4);
+    } else if (type === 'flag') {
+      add(cyl(.22, .24, .25, 14), stoneM, 0, .12, 0);   // قاعدة حجر للعلم
+    }
+  }
   function buildMesh(type, color, flag) {
     const g = new THREE.Group(), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = SH; m.receiveShadow = SH; g.add(m); return m; };
     const cm = new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#888'), roughness: .8 });
     if (type === 'house') {
-      add(new THREE.BoxGeometry(5, 3, 5), woodM, 0, 1.5, 0);
-      const r = add(new THREE.ConeGeometry(4.1, 2.2, 4), roofM, 0, 4.1, 0); r.rotation.y = Math.PI / 4;
-      add(new THREE.BoxGeometry(1.1, 2, .1), darkWoodM, 0, 1, 2.52); add(new THREE.BoxGeometry(.9, .7, .1), cm, 1.5, 1.9, 2.52);
+      // جسم البيت: طوب من تحت وألواح فوق، مع إفريز وقاعدة
+      add(new THREE.BoxGeometry(5, 2.2, 5), wallM, 0, 1.1, 0);
+      add(new THREE.BoxGeometry(5.3, .3, 5.3), trimM, 0, 2.3, 0);
+      add(new THREE.BoxGeometry(4.8, 1.2, 4.8), plankM, 0, 2.95, 0);
+      add(new THREE.BoxGeometry(5.5, .18, 5.5), darkWoodM, 0, 0.1, 0);
+      // سقف جملون (مثلث) من لوحين مايلين
+      const rf = new THREE.BoxGeometry(3.5, .22, 6.2);
+      const r1 = add(rf, roofM, -1.35, 4.35, 0); r1.rotation.z = 0.7;
+      const r2 = add(rf, roofM, 1.35, 4.35, 0); r2.rotation.z = -0.7;
+      add(new THREE.BoxGeometry(.25, .45, 6.2), trimM, 0, 5.35, 0);
+      // مدخنة
+      add(new THREE.BoxGeometry(.6, 1.4, .6), stoneM, 1.5, 5.2, -1.1);
+      // باب بإطار + درجة
+      add(new THREE.BoxGeometry(1.5, 2.2, .12), darkWoodM, 0, 1.15, 2.53);
+      add(new THREE.BoxGeometry(1.7, .15, .16), trimM, 0, 2.3, 2.55); add(new THREE.BoxGeometry(.15, 2.3, .16), trimM, -0.8, 1.15, 2.55); add(new THREE.BoxGeometry(.15, 2.3, .16), trimM, 0.8, 1.15, 2.55);
+      add(new THREE.BoxGeometry(1.9, .15, .7), stoneM, 0, .08, 2.9);
+      // شبابيك بإطار على الواجهة وعلى الجنبين
+      for (const [x, y, z, ry] of [[-1.65, 1.5, 2.52, 0], [1.65, 1.5, 2.52, 0], [2.52, 1.5, 1.2, Math.PI / 2], [-2.52, 1.5, -1.2, Math.PI / 2]]) {
+        const w = add(new THREE.BoxGeometry(.95, .95, .06), glassM, x, y, z); w.rotation.y = ry;
+        const f = add(new THREE.BoxGeometry(1.1, 1.1, .05), trimM, x, y, z - (z > 0 ? 0.02 : 0)); f.rotation.y = ry;
+      }
     } else if (type === 'wall') { add(new THREE.BoxGeometry(6, 2.6, .7), stoneM, 0, 1.3, 0); for (let x = -2.5; x <= 2.5; x += 1.25) add(new THREE.BoxGeometry(.6, .5, .75), stoneM, x, 2.85, 0); }
     else if (type === 'gate') {
       add(new THREE.BoxGeometry(1.5, 3.4, .9), stoneM, -2.25, 1.7, 0); add(new THREE.BoxGeometry(1.5, 3.4, .9), stoneM, 2.25, 1.7, 0);
@@ -296,8 +454,36 @@ export function createClans(THREE, o) {
       add(new THREE.BoxGeometry(3.4, .3, 3.4), woodM, 0, 7, 0); add(new THREE.BoxGeometry(3.4, .9, .15), woodM, 0, 7.6, 1.65); add(new THREE.BoxGeometry(3.4, .9, .15), woodM, 0, 7.6, -1.65);
       const r = add(new THREE.ConeGeometry(2.6, 1.8, 4), cm, 0, 9, 0); r.rotation.y = Math.PI / 4;
     } else if (type === 'store') {
-      add(new THREE.BoxGeometry(6, 3.2, 4), woodM, 0, 1.6, 0); const r = add(new THREE.CylinderGeometry(2.1, 2.1, 6.1, 10, 1, false, 0, Math.PI), roofM, 0, 3.2, 0); r.rotation.z = Math.PI / 2; r.rotation.y = Math.PI / 2;
+      add(new THREE.BoxGeometry(6, 3.2, 4), woodM, 0, 1.6, 0); const r = add(new THREE.CylinderGeometry(2.1, 2.1, 6.1, 28, 1, false, 0, Math.PI), roofM, 0, 3.2, 0); r.rotation.z = Math.PI / 2; r.rotation.y = Math.PI / 2;
       add(new THREE.BoxGeometry(2.2, 2.4, .1), darkWoodM, 0, 1.2, 2.02); add(new THREE.BoxGeometry(.6, .6, .6), woodM, 2.4, .3, 2.4); add(new THREE.BoxGeometry(.6, .6, .6), woodM, -2.4, .3, 2.4);
+    } else if (type === 'refin') {
+      const steel = new THREE.MeshStandardMaterial({ color: 0x6b6f76, roughness: .5, metalness: .6 });
+      add(new THREE.BoxGeometry(3.4, 2.6, 3.4), steel, 0, 1.3, 0);
+      add(new THREE.CylinderGeometry(.35, .45, 3.6, 12), steel, 1.1, 3.3, -1.1);
+      add(new THREE.BoxGeometry(3.6, .18, 3.6), darkWoodM, 0, 2.7, 0);
+      add(new THREE.BoxGeometry(1.2, .9, .08), new THREE.MeshStandardMaterial({ color: 0xe0453a, emissive: 0x551a14 }), 0, .9, 1.72);
+    } else if (type === 'mill') {
+      add(new THREE.BoxGeometry(3.6, 2.2, 3.6), woodM, 0, 1.1, 0);
+      const r = add(new THREE.BoxGeometry(3.8, .25, 3.8), roofM, 0, 2.3, 0);
+      const blade = add(new THREE.CylinderGeometry(1.5, 1.5, .08, 20), new THREE.MeshStandardMaterial({ color: 0xb8b8b0, metalness: .5, roughness: .4 }), 0, 1.4, 2.0);
+      blade.rotation.x = Math.PI / 2;
+    } else if (type === 'apt') {
+      const brick = new THREE.MeshStandardMaterial({ color: 0xb9a48a, roughness: .9 }), glass = new THREE.MeshStandardMaterial({ color: 0x27415c, roughness: .3, metalness: .2 });
+      add(new THREE.BoxGeometry(4.6, 7.2, 4.6), brick, 0, 3.6, 0);
+      for (let f = 0; f < 3; f++) for (const sx of [-1.1, 1.1]) add(new THREE.BoxGeometry(.9, .9, .06), glass, sx, 1.2 + f * 2.2, 2.33);
+      add(new THREE.BoxGeometry(4.9, .22, 4.9), roofM, 0, 7.3, 0);
+    } else if (type === 'barracks') {
+      const canvas = new THREE.MeshStandardMaterial({ color: 0x5b6b3a, roughness: 1 });
+      add(new THREE.BoxGeometry(5.8, 2, 3.4), woodM, 0, 1, 0);
+      const r = add(new THREE.CylinderGeometry(1.7, 1.7, 5.8, 16, 1, false, 0, Math.PI), canvas, 0, 2, 0); r.rotation.z = Math.PI / 2; r.rotation.y = Math.PI / 2;
+      add(new THREE.CylinderGeometry(.04, .04, 2.2, 6), darkWoodM, 2.4, 3.4, 1.4);
+      add(new THREE.BoxGeometry(.9, .55, .02), new THREE.MeshStandardMaterial({ color: 0x2e8b3e }), 2.9, 4.2, 1.4);
+    } else if (type === 'factory') {
+      const steel = new THREE.MeshStandardMaterial({ color: 0x5d6168, roughness: .6, metalness: .5 });
+      add(new THREE.BoxGeometry(4.8, 3, 3.8), steel, 0, 1.5, 0);
+      for (const cx of [-1.2, 1.2]) add(new THREE.CylinderGeometry(.3, .4, 3.8, 10), steel, cx, 4.4, -1);
+      add(new THREE.BoxGeometry(4.9, .18, 3.9), darkWoodM, 0, 3.1, 0);
+      add(new THREE.BoxGeometry(1.4, .9, .08), new THREE.MeshStandardMaterial({ color: 0xe0a13a, emissive: 0x4a300a }), 0, .9, 1.92);
     } else if (type === 'clinic') {
       add(new THREE.BoxGeometry(3.6, 2.4, 3.6), new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: .7 }), 0, 1.2, 0);
       const r = add(new THREE.BoxGeometry(3.9, .25, 3.9), roofM, 0, 2.5, 0);
@@ -305,15 +491,16 @@ export function createClans(THREE, o) {
       add(new THREE.BoxGeometry(.3, .9, .1), new THREE.MeshStandardMaterial({ color: 0xffffff }), 0, 1.5, 1.87);
       add(new THREE.BoxGeometry(.9, .3, .1), new THREE.MeshStandardMaterial({ color: 0xffffff }), 0, 1.5, 1.87);
     } else if (type === 'trap') {
-      add(new THREE.CylinderGeometry(.7, .75, .12, 10), darkWoodM, 0, .06, 0);
-      for (let n = 0; n < 6; n++) { const a = n / 6 * Math.PI * 2; add(new THREE.ConeGeometry(.08, .4, 5), ironM, Math.cos(a) * .4, .25, Math.sin(a) * .4); }
+      add(new THREE.CylinderGeometry(.7, .75, .12, 24), darkWoodM, 0, .06, 0);
+      for (let n = 0; n < 6; n++) { const a = n / 6 * Math.PI * 2; add(new THREE.ConeGeometry(.08, .4, 10), ironM, Math.cos(a) * .4, .25, Math.sin(a) * .4); }
       add(new THREE.ConeGeometry(.1, .5, 5), ironM, 0, .3, 0);
     } else if (type === 'flag') {
-      add(new THREE.CylinderGeometry(.08, .1, 6, 6), ironM, 0, 3, 0);
+      add(new THREE.CylinderGeometry(.08, .1, 6, 16), ironM, 0, 3, 0);
       const fm = new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#888'), side: THREE.DoubleSide, roughness: .9 });
       const f = add(new THREE.PlaneGeometry(okFlag(flag) ? 1.7 : 2, okFlag(flag) ? 1.5 : 1.2, 6, 1), fm, okFlag(flag) ? .85 : 1, 5.3, 0); g.userData.cloth = f;
       flagTexture(flag, t => { fm.map = t; fm.color.set(0xffffff); fm.needsUpdate = true; });
     }
+    addDetails(type, add, g);
     return g;
   }
   // صندوق تصادم محاذي للمحاور (الدوران مضاعفات 90°)
@@ -321,14 +508,22 @@ export function createClans(THREE, o) {
   function renderPlot(cid, data) {
     const old = plots.get(cid); if (old && old.g) { scene.remove(old.g); old.g.traverse(m => { if (m.geometry) m.geometry.dispose(); }); }
     const i = +cid.slice(1), c = plotCenter(i), g = new THREE.Group(); g.position.set(c.x, 0, c.z);
-    const rec = { g, data, t: performance.now(), cols: [], towers: [], cloths: [], stores: [], clinics: [], traps: [] };
+    const rec = { g, data, t: performance.now(), cols: [], towers: [], houses: [], proc: [], cloths: [], stores: [], clinics: [], traps: [], cars: [] };
     if (data) {
       const tint = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), new THREE.MeshBasicMaterial({ color: new THREE.Color(data.color || '#888'), transparent: true, opacity: .16, depthWrite: false }));
       tint.rotation.x = -Math.PI / 2; tint.position.y = .03; g.add(tint);
       const tg = sprite('[' + (data.tag || '') + '] ' + (data.name || ''), data.color || '#fff'); tg.scale.set(5, 1.25, 1); tg.position.set(0, 8.5, 0); g.add(tg);
-      for (const [type, bx, bz, r] of data.b || []) {
+      for (const [type, bx, bz, r, ex] of data.b || []) {
+        if (type === 'car') {   // عربية لاعب من المعرض: برا السور، وكل اللاعبين بيشوفوها
+          const mid = String(ex || '').split('|')[1];
+          const cm = (ownedModel && ownedModel(mid)) || simpleCar(THREE, mid);
+          if (cm) { cm.position.set(bx, 0, bz); g.add(cm); rec.cars.push({ x: c.x + bx, z: c.z + bz, m: cm }); }
+          continue;
+        }
         if (!BUILDS[type]) continue; const m = buildMesh(type, data.color, data.flag); m.position.set(bx, 0, bz); m.rotation.y = (r | 0) * Math.PI / 2; g.add(m);
         const f = footprint(type, c.x + bx, c.z + bz, r); if (type !== 'flag') rec.cols.push(f);
+        if (type === 'house') rec.houses.push({ x: c.x + bx, z: c.z + bz });
+        if (type === 'refin' || type === 'mill' || type === 'factory') rec.proc.push({ t: type, x: c.x + bx, z: c.z + bz });
         if (type === 'tower') rec.towers.push({ x: c.x + bx, z: c.z + bz }); if (type === 'store') rec.stores.push({ x: c.x + bx, z: c.z + bz });
         if (type === 'clinic') rec.clinics.push({ x: c.x + bx, z: c.z + bz }); if (type === 'trap') rec.traps.push({ x: c.x + bx, z: c.z + bz, cd: 0 });
         if (m.userData.cloth) rec.cloths.push(m.userData.cloth);
@@ -347,18 +542,22 @@ export function createClans(THREE, o) {
     }
     want.sort((a, b) => a[0] - b[0]);
     for (const [, cid] of want.slice(0, 3)) {
-      loading++; const ph = plots.get(cid) || { t: now, g: null, cols: [], towers: [], cloths: [], stores: [], clinics: [], traps: [] }; ph.t = now; plots.set(cid, ph);
+      loading++; const ph = plots.get(cid) || { t: now, g: null, cols: [], towers: [], houses: [], proc: [], cloths: [], stores: [], clinics: [], traps: [] }; ph.t = now; plots.set(cid, ph);
       Clan.builds(cid).then(d => { renderPlot(cid, d); if (clan && cid === clan.id) { clanB = d; resUI(); } }).catch(() => {}).finally(() => loading--);
     }
   }
 
   /* ---- شبكة ---- */
   let rtc = null, roomName = '', live = true, speak = {};
+  function ttlUpd() {
+    if (!rtc || !$('.ttl')) return;
+    $('.ttl').textContent = '⚔️ ' + roomName + ' • ' + (rtc.connectedCount() + 1) + ' لاعب' + (globalThis.__ping != null && Date.now() - (globalThis.__pingT || 0) < 5000 ? ' • 📶 ' + globalThis.__ping + ' ms' : '');
+  }
   function chips() {
     const box = $('.ipeers'); if (!rtc) { box.innerHTML = ''; return; }
     const rows = [o.me.name + ' (أنا)']; for (const [pid, p] of rtc.peers) rows.push((p.connected ? '👤 ' : '… ') + p.info.name + (others.get(pid) && others.get(pid).enemy ? ' ⚔️' : ''));
     box.innerHTML = rows.map(t => `<span>${esc(t)}</span>`).join('');
-    $('.ttl').textContent = '⚔️ ' + roomName + ' • ' + (rtc.connectedCount() + 1) + ' لاعب';
+    ttlUpd();
   }
   const gone = pid => { const r = others.get(pid); if (!r) return; scene.remove(r.a); others.delete(pid); chips(); };
   async function connect() {
@@ -398,14 +597,53 @@ export function createClans(THREE, o) {
   function gotKill(q) { if (!war || !clan) return; big('⚔️ قتلت ' + q.name + '!', 1600); Clan.kill(war.id, war.a === clan.id ? 'ka' : 'kb').then(() => loadWar()).catch(() => {}); }
   function attack() {
     if (dead) return; me.swing = .3;
-    let best = null, bd = HIT_R;
+    let best = null, bd = HIT_R + wRange();
     for (const [pid, q] of others) { if (!q.got || !q.enemy) continue; const dx = q.x - me.x, dz = q.z - me.z, d = Math.hypot(dx, dz); if (d < bd && Math.cos(Math.atan2(dx, dz) - me.ry) > .3) { bd = d; best = pid; } }
-    if (best) { rtc.reliable({ t: 'hit', to: best, d: 20 }); say('💥 ضربة!', 600); } else say(war ? 'ما في عدو قريب قدامك' : 'القتال بس وقت الحرب ⚔️', 1200);
+    if (best) { rtc.reliable({ t: 'hit', to: best, d: wDmg() }); say('💥 ضربة! (' + wDmg() + ')', 600); }
+    else if (war && clan) attackBuilding();
+    else say(war ? 'ما في عدو قريب قدامك' : 'القتال بس وقت الحرب ⚔️', 1200);
+  }
+
+  /* ---- ضرب مباني العدو وقت الحرب ---- */
+  // كل مبنى (ما عدا العلم) عنده نقاط حياة = حياته الأصلية. الضربة بتنقص حسب سلاحك، ولما يوصل صفر بيتدمر ويتشال من أرضهم.
+  // الحياة المتبقية بتتحفظ في عنصر سادس [5] جوه بيانات المبنى.
+  let bHitBusy = false, bHitT = 0;
+  async function attackBuilding() {
+    if (bHitBusy || !war || !clan || performance.now() < bHitT) return;
+    const eid = war.a === clan.id ? war.b : war.a;
+    bHitBusy = true; bHitT = performance.now() + 350;
+    try {
+      const d = await Clan.builds(eid); if (!d || !d.b) return;
+      const pc = plotCenter(+eid.slice(1)); let best = -1, bd = HIT_R + wRange() + 1.2;
+      d.b.forEach((e, i) => {
+        if (e[0] === 'flag') return;
+        const dx = pc.x + e[1] - me.x, dz = pc.z + e[2] - me.z, dist = Math.hypot(dx, dz);
+        if (dist < bd && Math.cos(Math.atan2(dx, dz) - me.ry) > .2) { bd = dist; best = i; }
+      });
+      if (best < 0) return say('ما في مبنى للعدو قدامك', 1000);
+      const e = d.b[best], full = (BUILDS[e[0]] || { hp: 200 }).hp, hp = (e[5] ?? full) - wDmg() * 2, name = (BUILDS[e[0]] || { n: 'مبنى' }).n;
+      if (hp <= 0) { d.b.splice(best, 1); d.lastWar = war.id; await Clan.saveBuilds(eid, d, d.ut); say('💥 دمّرت ' + name + ' ✅', 2200); }
+      else { e[5] = hp; d.lastWar = war.id; await Clan.saveBuilds(eid, d, d.ut); say('💥 ' + name + ' — باقي ' + Math.max(0, hp) + ' من ' + full, 1200); }
+    } catch (err) { say('ما قدرنا نوصل للمبنى — جرّب تاني', 1400); }
+    finally { bHitBusy = false; }
+  }
+  // مكافأة الفوز: الكلان اللي عنده كills أكتر من التاني يكسب 500 عملة. كل لاعب يستلمها مرة وحدة لكل حرب.
+  async function claimWarRewards() {
+    if (!clan) return;
+    let ws = []; try { ws = await Clan.wars(clan.id); } catch { return; }
+    for (const w of ws) {
+      if (w.ends > Date.now() || w.ka === w.kb) continue;
+      const key = 'ls_war_claim_' + w.id; try { if (localStorage[key]) continue; } catch { continue; }
+      const winner = w.ka > w.kb ? w.a : w.b; if (winner !== clan.id) continue;
+      try { localStorage[key] = '1'; } catch {}
+      o.garage.add(500); say('🏆 فزتو الحرب! استلمت 500 عملة', 3000);
+    }
   }
 
   /* ---- الحرب ---- */
   async function loadWar() {
     if (!clan) { war = null; warUI(); return; }
+    claimWarRewards();
     try { const ws = await Clan.wars(clan.id); const prev = war && war.id; war = ws.find(w => w.ends > Date.now()) || null; if ((war && war.id) !== prev) { warUI(); if (live) { if (war) say('⚔️ حرب ضد ' + (war.a === clan.id ? war.bn : war.an) + ' — بننقلك لساحة الحرب', 3500); connect().catch(() => {}); } } warUI(); } catch {}
   }
   function warUI() {
@@ -418,6 +656,43 @@ export function createClans(THREE, o) {
   /* ---- البناء ---- */
   let ghost = null;
   const inMyPlot = () => clan && plotAt(me.x, me.z) === +clan.id.slice(1);
+  // أقرب برج حراسة لأرضك وانتَ قريب منه
+  const nearOwnTower = () => { const rec = clan && plots.get(clan.id); if (!rec || !rec.towers) return null; return rec.towers.find(t => Math.hypot(t.x - me.x, t.z - me.z) < 3.2) || null; };
+  function climbUp() {
+    const t = nearOwnTower(); if (!t) return;
+    up.on = true; up.tx = t.x; up.tz = t.z; me.x = t.x; me.z = t.z; me.vx = me.vz = 0;
+    say('🗼 طلعت البرج — تقدر تستخدم المنظار', 1800);
+  }
+  function climbDown() { up.on = false; up.scope = false; say('⬇️ نزلت من البرج', 1200); }
+  // أقرب بيت من أرضك وانت قريب منه
+  const nearOwnHouse = () => { const rec = clan && plots.get(clan.id); if (!rec || !rec.houses) return null; return rec.houses.find(h => Math.hypot(h.x - me.x, h.z - me.z) < 3.6) || null; };
+  function enterHouse() {
+    const h = nearOwnHouse(); if (!h) return;
+    inh.on = true; inh.x = h.x; inh.z = h.z; me.x = h.x; me.z = h.z + 1; me.vx = me.vz = 0;
+    // غرفة من الداخل: سطوح مقلوبة (BackSide) عشان تشوف الحيطان من جوه
+    const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: '#7a5230', roughness: 1, side: THREE.BackSide });
+    const room = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.8, 4.6), wood); room.position.y = 1.4; g.add(room);
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.6, .5, .9), new THREE.MeshStandardMaterial({ color: '#b33a3a', roughness: .9 }));
+    bed.position.set(-1.2, .3, -1.2); bed.userData.bed = true; g.add(bed);
+    // أثاث داخل البيت: سجادة، طاولة وكراسي، رف، لمبة، وشباك بضوء
+    const wd = new THREE.MeshStandardMaterial({ color: '#6a4426', roughness: .85 }), fab = (w, hh, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), c instanceof THREE.Material ? c : new THREE.MeshStandardMaterial({ color: c, roughness: .9 })); m.position.set(x, y, z); g.add(m); return m; };
+    fab(2.4, .02, 1.6, '#7a2e2e', 0.2, .02, .5);   // سجادة
+    fab(1.2, .08, .8, wd, 1.2, .95, -.8); for (const [lx, lz] of [[-.5, -.3], [.5, -.3], [-.5, .3], [.5, .3]]) fab(.08, .9, .08, wd, 1.2 + lx, .45, -.8 + lz);   // طاولة
+    fab(.5, .08, .5, wd, 1.2, .5, .35); fab(.5, .7, .06, wd, 1.2, .85, .6);   // كرسي
+    fab(1.4, 1.6, .4, wd, 1.4, 1.1, -2.05);   // رف
+    fab(.5, .5, .5, lampM(), -1.8, 1.45, -.9); fab(.08, 1.0, .08, '#3a2a1a', -1.8, .5, -.9);   // لمبة
+    fab(1.2, 1.0, .05, new THREE.MeshStandardMaterial({ color: '#bfe6ff', emissive: '#4a7a9a', roughness: .2 }), 0, 1.5, 2.28);   // شباك بضوء النهار
+    fab(1.3, .07, .07, '#4a2e18', 0, 1.5, 2.25); fab(.07, 1.0, .07, '#4a2e18', 0, 1.5, 2.26);
+    g.position.set(h.x, 0, h.z); scene.add(g); inh.roomG = g;
+    say('🏠 جوه البيت — تقدر تنام على السرير', 1800);
+  }
+  function leaveHouse() {
+    inh.on = false; inh.sleep = 0; me.x = inh.x; me.z = inh.z + 3.2;
+    if (inh.roomG) { scene.remove(inh.roomG); inh.roomG.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); inh.roomG = null; }
+    say('🚪 طلعت من البيت', 1200);
+  }
+  // قريب من السرير جوه البيت؟
+  const nearBed = () => inh.on && Math.hypot(me.x - (inh.x - 1.2), me.z - (inh.z - 1.2)) < 1.8;
   function startBuild(type) {
     closePanel(); if (!inMyPlot()) { say('🏗 البناء بس جوة أرض كلانك', 2500); return; }
     if (ghost) cancelGhost();
@@ -483,10 +758,30 @@ export function createClans(THREE, o) {
     try {
       const d = await Clan.builds(clan.id); if (!d) return;
       if (dir > 0) { d.bank.w += inv.w; d.bank.i += inv.i; await Clan.saveBuilds(clan.id, d, d.ut); say(`📦 خزّنت ${inv.w} خشب و ${inv.i} حديد`, 2500); inv.w = inv.i = 0; }
-      else { const w = Math.min(20, d.bank.w), i = Math.min(20, d.bank.i); d.bank.w -= w; d.bank.i -= i; await Clan.saveBuilds(clan.id, d, d.ut); inv.w += w; inv.i += i; say(`📦 سحبت ${w} خشب و ${i} حديد`, 2500); }
+      else { /* سحب كل المخزن (كان حد 20) */ const w = d.bank.w, i = d.bank.i; d.bank.w -= w; d.bank.i -= i; await Clan.saveBuilds(clan.id, d, d.ut); inv.w += w; inv.i += i; say(`📦 سحبت ${w} خشب و ${i} حديد`, 2500); }
       saveInv(); clanB = d; resUI();
     } catch (e) { say('المخزن اتغيّر — جرّب تاني', 2000); }
   }
+
+  // المصفاة والمنشرة: تحويل من مخزن الكلان. مصفاة: 2 حديد → سبيكة. منشرة: 3 خشب → لوح.
+  async function refine(kind) {
+    if (!clan) return;
+    const R = {
+      refin: { costs: [['i', 2]], out: 'ig', label: 'سبيكة حديد', raw: 'حديد' },
+      mill: { costs: [['w', 3]], out: 'pl', label: 'لوح خشب', raw: 'خشب' },
+      factory: { costs: [['i', 2], ['w', 2]], out: 'am', label: 'صندوق ذخيرة', raw: 'حديد وخشب' },
+    }[kind];
+    try {
+      const d = await Clan.builds(clan.id); if (!d) return;
+      const short = R.costs.find(([k, n]) => (d.bank[k] || 0) < n);
+      if (short) { say(`محتاج ${short[1]} ${short[0] === 'i' ? 'حديد' : 'خشب'} في مخزن الكلان`, 2500); return; }
+      for (const [k, n] of R.costs) d.bank[k] -= n;
+      d.bank[R.out] = (d.bank[R.out] || 0) + 1;
+      await Clan.saveBuilds(clan.id, d, d.ut); clanB = d; resUI();
+      say(`✅ طلع ${R.label} — عندكم ${d.bank[R.out]} في المخزن`, 2500);
+    } catch (e) { say('المخزن اتغيّر — جرّب تاني', 2000); }
+  }
+  const nearProc = () => { const rec = clan && plots.get(clan.id); if (!rec || !rec.proc) return null; return rec.proc.find(p => Math.hypot(p.x - me.x, p.z - me.z) < 3.4) || null; };
 
   /* ---- جمع الموارد ---- */
   const nearNode = () => { let best = null, bd = 2.6; for (const q of nodes) { if (q.left <= 0) continue; const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < bd) { bd = d; best = q; } } return best; };
@@ -494,15 +789,143 @@ export function createClans(THREE, o) {
     const q = nearNode(); if (!q) return; me.swing = .3; me.ry = Math.atan2(q.x - me.x, q.z - me.z);
     q.left--; if (q.t === 'w') inv.w++; else inv.i++; saveInv(); nodeMatrix(q, q.n);
     say(q.t === 'w' ? '🪓 +1 خشب' : '⛏ +1 حديد', 700);
-    if (q.left <= 0) q.back = performance.now() + 120000;
+    if (q.left <= 0) {
+      q.back = performance.now() + 120000;
+      if (q.t === 'w') { const dl = Math.hypot(q.x - me.x, q.z - me.z) || 1; q.fx = (q.x - me.x) / dl; q.fz = (q.z - me.z) / dl; q.fallAt = performance.now(); fallers.add(q); }
+    }
   }
 
   /* ---- اللوحة (لوحة الإعلانات / الكلان / الحرب) ---- */
   const errText = e => ({ OFFLINE: 'ما في إنترنت', DENIED: 'قاعدة البيانات رافضة — انشر قواعد Firestore الجديدة (FIREBASE.md)', NO_PLOT: 'ما لقينا قطعة فاضية — جرّب تاني', GONE: 'الكلان اتحذف' }[e && e.message] || ((e && e.message) || 'خطأ'));
   function closePanel() { panel.classList.add('hidden'); panel.innerHTML = ''; }
   function openPanel(html) { panel.innerHTML = `<h3><span>${html.title}</span><button class="cb gry" data-p="close">✕</button></h3>` + html.body; panel.classList.remove('hidden'); }
+  const SOL_MAX = 6, solPrice = n => (n >= 4 ? 5000 : 1000);   // كل لاعب يبدأ بصفر، والحد 6، أول 4 بـ1000 والخامس والسادس بـ5000
+  let mySol = 0;
+
+  // ---- الجنود المحليين: موديل مبسّط يتبع اللاعب، ويهاجم الأعداء القريبين وقت الحرب (محلي، بدون مزامنة) ----
+  const SOL_RANGE = 6, SOL_DMG = 12, SOL_CD = 1.0, SOL_BDMG = 12;   // ضرر الجندي على المباني في الثانية
+  const sols = [];   // { a, x, z, ry, walkT, cd }
+  function ensureSols() {
+    while (sols.length < mySol) { const a = avatar(o.me.char, o.me.outfit, 'جندي'); sols.push({ a, x: me.x, z: me.z, ry: me.ry, walkT: 0, cd: 0, hp: 100 }); }
+    while (sols.length > mySol) { const s = sols.pop(); scene.remove(s.a); }
+  }
+  function updSols(dt) {
+    if (!sols.length) return;
+    if (!war) solOrder = null;
+    const enemies = [...others.entries()].filter(([, q]) => q.got && q.enemy);
+    // لو في عدو قريب من اللاعب، كل الجنود يتوجهوا ليه (ده الهجوم عليك)
+    let attacker = null, ad = 6;
+    for (const [pid, q] of enemies) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < ad) { ad = d; attacker = [pid, q]; } }
+    const ids_ = [...sols];
+    ids_.forEach((s, i) => {
+      if (s.dead) return;
+      const ang = me.ry + Math.PI + (i - (sols.length - 1) / 2) * .9;   // خلف اللاعب بزوايا مختلفة
+      const fx = me.x + Math.sin(ang) * 2.4, fz = me.z + Math.cos(ang) * 2.4;
+      let tgt = attacker;
+      if (!tgt) { let bd = SOL_RANGE; for (const [pid, q] of enemies) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < bd) { bd = d; tgt = [pid, q]; } } }
+      let gx = fx, gz = fz, speed = 5.5, moving = Math.hypot(fx - s.x, fz - s.z) > 1.8, bd = 0;
+      if (tgt) { gx = tgt[1].x; gz = tgt[1].z; speed = 6.5; bd = Math.hypot(gx - s.x, gz - s.z); moving = bd > 1.4; }
+      else if (solOrder) {
+        gx = solOrder.x + Math.cos(i * 1.1) * 1.4; gz = solOrder.z + Math.sin(i * 1.1) * 1.4; speed = 5.5;
+        bd = Math.hypot(gx - s.x, gz - s.z); moving = bd > 1.0;
+        if (!moving && Math.hypot(solOrder.x - s.x, solOrder.z - s.z) < 3.5) solPend += SOL_BDMG * dt;   // يقف ويدمّر
+      }
+      if (moving) {
+        const dx = gx - s.x, dz = gz - s.z, d = Math.hypot(dx, dz) || 1, st = Math.min(d, speed * dt);
+        const [nx, nz] = collide(s.x + dx / d * st, s.z + dz / d * st); s.x = nx; s.z = nz;
+        s.ry += (Math.atan2(dx, dz) - s.ry) * Math.min(1, dt * 8);
+        s.walkT += speed * dt * 3.6;
+      } else if (tgt) {
+        s.ry += (Math.atan2(tgt[1].x - s.x, tgt[1].z - s.z) - s.ry) * Math.min(1, dt * 8);
+      }
+      // أعداء قريبين بيضربوا الجندي (محلياً): الجندي بيقع لو صحته خلصت
+      for (const [, q] of enemies) if (Math.hypot(q.x - s.x, q.z - s.z) < 1.8) s.hp -= 15 * dt;
+      if (s.hp <= 0 && !s.dead) { s.dead = true; scene.remove(s.a); sols.splice(sols.indexOf(s), 1); Clan.setSoldiers(ids.uid, Math.max(0, mySol - 1)).catch(() => {}); mySol = Math.max(0, mySol - 1); say('💀 مات جندي — خسرت واحد', 2000); return; }
+      s.cd -= dt;
+      if (tgt && !moving && s.cd <= 0 && rtc) { rtc.reliable({ t: 'hit', to: tgt[0], d: SOL_DMG }); s.cd = SOL_CD; }
+      s.a.visible = true; s.a.position.set(s.x, 0, s.z); s.a.rotation.y = s.ry;
+      animateCharacter(s.a, s.walkT, moving ? Math.min(1, speed / 5.2) : 0);
+    });
+  }
+  // عدد الجنود محفوظ على السيرفر؛ نحدّثه كل 10 ثواني
+  async function syncSols() { try { const m = clan ? await Clan.mine(ids.uid) : null; const n = m ? (m.s | 0) : 0; if (n !== mySol) { mySol = n; } } catch {} }
+  setInterval(syncSols, 10000); syncSols();
+  async function clanBal(uid) { const rows = await Clan.txs(clan.id); let b = 0; for (const t of rows) { if (t.to === uid) b += t.amt; if (t.from === uid) b -= t.amt; } return b; }
+  async function refreshBank() {
+    try {
+      const bal = await clanBal(ids.uid); const el = panel.querySelector('#bkBal'); if (el) el.textContent = bal;
+      const ms = await Clan.members(clan.id); const r = panel.querySelector('#bkRoster');
+      if (r) r.innerHTML = ms.filter(m => m.uid !== ids.uid).map(m => `<div class="crow"><div class="tx"><b>${esc(m.name)}</b></div><button class="cb" data-p="bk:pay" data-to="${m.uid}">حوّل 100</button></div>`).join('') || 'ما في أعضاء آخرين';
+    } catch {}
+  }
+  async function bankAct(kind, to) {
+    const msg = panel.querySelector('#bkMsg'), say2 = t => { if (msg) msg.textContent = t; };
+    if (!clan) return; const AMT = 100;
+    try {
+      const bal = await clanBal(ids.uid);
+      if (kind === 'bk:dep') {
+        if (o.garage.coins() < AMT) return say2('❌ عملاتك ما تكفي');
+        o.garage.add(-AMT);
+        try { await Clan.addTx(clan.id, 'coins', ids.uid, AMT, 'dep'); } catch (e) { o.garage.add(AMT); return say2('❌ ' + errText(e)); }
+      } else if (kind === 'bk:wd') {
+        if (bal < AMT) return say2('❌ رصيدك في الخزنة ما يكفي');
+        try { await Clan.addTx(clan.id, ids.uid, 'coins', AMT, 'wd'); } catch (e) { return say2('❌ ' + errText(e)); }
+        o.garage.add(AMT);
+      } else {
+        if (to === ids.uid) return say2('❌ ما تقدر تحوّل لنفسك');
+        if (bal < AMT) return say2('❌ رصيدك في الخزنة ما يكفي');
+        try { await Clan.addTx(clan.id, ids.uid, to, AMT, 'pay'); } catch (e) { return say2('❌ ' + errText(e)); }
+      }
+      boardUI('bank');
+    } catch (e) { say2('❌ ' + errText(e)); }
+  }
+  // أمر الجنود: يروحوا يدمّروا المبنى اللي قدامك في أرض العدو
+  let solOrder = null, solPend = 0, solFlushBusy = false, solFlushT = 0;
+  async function orderSoldiers() {
+    if (!war || !clan || !sols.length) return;
+    const eid = war.a === clan.id ? war.b : war.a;
+    try {
+      const d = await Clan.builds(eid); if (!d || !d.b) return;
+      const pc = plotCenter(+eid.slice(1)); let best = null, bd = 9;
+      d.b.forEach(e => { if (e[0] === 'flag') return; const dx = pc.x + e[1] - me.x, dz = pc.z + e[2] - me.z, dist = Math.hypot(dx, dz); if (dist < bd && Math.cos(Math.atan2(dx, dz) - me.ry) > .2) { bd = dist; best = e; } });
+      if (!best) return say('ما في مبنى للعدو قدامك', 1000);
+      solOrder = { eid, x: pc.x + best[1], z: pc.z + best[2], name: (BUILDS[best[0]] || { n: 'مبنى' }).n };
+      solPend = 0; say('🎯 الجنود رايحين يدمّروا ' + solOrder.name, 2200);
+    } catch { say('ما قدرنا نحدد المبنى', 1200); }
+  }
+  // الضرر على المبنى يتجمع ويتكتب كل 1.5 ثانية (عشان ما نكتبش على السيرفر كل فريم)
+  async function flushSolDmg() {
+    if (solFlushBusy || !solOrder || !war) return;
+    solFlushBusy = true; const dmg = solPend; solPend = 0;
+    try {
+      const ord = solOrder; const d = await Clan.builds(ord.eid); if (!d || !d.b) { solPend += dmg; return; }
+      const pc = plotCenter(+ord.eid.slice(1));
+      const i = d.b.findIndex(e => e[0] !== 'flag' && Math.abs(pc.x + e[1] - ord.x) < .05 && Math.abs(pc.z + e[2] - ord.z) < .05);
+      if (dmg <= 0) return;
+      if (i < 0) { solOrder = null; say('💥 الجنود دمّروا المبنى ✅', 2200); return; }
+      const full = (BUILDS[d.b[i][0]] || { hp: 200 }).hp, hp = (d.b[i][5] ?? full) - dmg;
+      d.lastWar = war.id;
+      if (hp <= 0) { d.b.splice(i, 1); solOrder = null; await Clan.saveBuilds(ord.eid, d, d.ut); say('💥 الجنود دمّروا ' + ord.name + ' ✅', 2200); }
+      else { d.b[i][5] = hp; await Clan.saveBuilds(ord.eid, d, d.ut); }
+    } catch { solPend += dmg; }
+    finally { solFlushBusy = false; }
+  }
+  async function buySoldier() {
+    const msg = panel.querySelector('#solMsg'), say2 = t => { if (msg) msg.textContent = t; };
+    if (!clan) return;
+    try {
+      const cur = ((await Clan.mine(ids.uid)) || {}).s | 0;   // نقرأ العدد الحالي من السيرفر عشان ما نغلطش
+      mySol = cur;
+      if (cur >= SOL_MAX) return say2('❌ وصلت الحد الأقصى ' + SOL_MAX + ' جنود');
+      const price = solPrice(cur);
+      if (o.garage.coins() < price) return say2('❌ عملاتك ما تكفي (محتاج ' + price + ')');
+      o.garage.add(-price);
+      try { await Clan.setSoldiers(ids.uid, cur + 1); mySol = cur + 1; ensureSols(); say('🪖 اشتريت جندي — عندك ' + mySol + ' / ' + SOL_MAX, 2000); boardUI('sol'); }
+      catch (e) { o.garage.add(price); say2('❌ تعذّر الشراء: ' + errText(e)); }
+    } catch (e) { say2('❌ تعذّر الشراء: ' + errText(e)); }
+  }
   async function boardUI(tab = clan ? 'clan' : 'list') {
-    const tabs = `<div style="display:flex;flex-wrap:wrap;margin-bottom:6px">${clan ? `<button class="cb ${tab === 'clan' ? '' : 'gry'}" data-p="t:clan">🛡 كلاني</button><button class="cb ${tab === 'war' ? '' : 'gry'}" data-p="t:war">⚔️ الحرب</button>` : `<button class="cb ${tab === 'new' ? '' : 'gry'}" data-p="t:new">➕ أنشئ كلان</button>`}<button class="cb ${tab === 'list' ? '' : 'gry'}" data-p="t:list">📜 الكلانات</button><button class="cb ${tab === 'build' ? '' : 'gry'}" data-p="t:build">🔨 البناء</button><button class="cb ${tab === 'garage' ? '' : 'gry'}" data-p="t:garage">🚗 المعرض</button></div>`;
+    const tabs = `<div style="display:flex;flex-wrap:wrap;margin-bottom:6px">${clan ? `<button class="cb ${tab === 'clan' ? '' : 'gry'}" data-p="t:clan">🛡 كلاني</button><button class="cb ${tab === 'war' ? '' : 'gry'}" data-p="t:war">⚔️ الحرب</button><button class="cb ${tab === 'sol' ? '' : 'gry'}" data-p="t:sol">🪖 الجنود</button><button class="cb ${tab === 'bank' ? '' : 'gry'}" data-p="t:bank">💰 خزنة الكلان</button>` : `<button class="cb ${tab === 'new' ? '' : 'gry'}" data-p="t:new">➕ أنشئ كلان</button>`}<button class="cb ${tab === 'list' ? '' : 'gry'}" data-p="t:list">📜 الكلانات</button><button class="cb ${tab === 'build' ? '' : 'gry'}" data-p="t:build">🔨 البناء</button><button class="cb ${tab === 'garage' ? '' : 'gry'}" data-p="t:garage">🚗 المعرض</button></div>`;
     const show = body => openPanel({ title: '📜 لوحة الكلانات', body: tabs + body });
     if (tab === 'new') {
       show(`<div class="csub">الكلان بياخد قطعة أرض فاضية (${PLOT}×${PLOT} متر) وبيكون فيها علمكم. أنت القائد.</div>
@@ -525,9 +948,26 @@ export function createClans(THREE, o) {
         ${clan.leader === ids.uid ? `<input class="cin" id="cMsg" maxlength="80" placeholder="إعلان الكلان في اللوحة (مثلاً: نبحث عن بنّايين)" value="${esc(clan.msg || '')}">
         <label class="csub" style="display:block"><input type="checkbox" id="cOpen" ${clan.open === '1' ? 'checked' : ''}> باب الانضمام مفتوح</label>
         <div class="csub">علم الكلان</div>${flagPicker(panel.dataset.flag)}<button class="cb" data-p="saveInfo">💾 حفظ</button>` : `<div class="csub">${esc(clan.msg || '')}</div>`}
-        <button class="cb" data-p="home">🚩 وديني أرضنا</button><button class="cb red" data-p="leave">${clan.leader === ids.uid ? '🗑 حل الكلان' : '🚪 اطلع من الكلان'}</button>
+        <button class="cb" data-p="home">🚩 وديني أرضنا</button><button class="cb" data-p="parkCar">🚗 حط عربيتي برا السور</button><button class="cb red" data-p="leave">${clan.leader === ids.uid ? '🗑 حل الكلان' : '🚪 اطلع من الكلان'}</button>
         <h3 style="margin-top:12px">الأعضاء</h3><div id="cMem" class="csub">جاري التحميل…</div>`);
       Clan.members(clan.id).then(ms => { const el = panel.querySelector('#cMem'); if (el) el.innerHTML = ms.map(m => `<div class="crow"><div class="tx"><b>${m.role === 'leader' ? '👑 ' : ''}${esc(m.name)}</b><small>#${esc(m.pid)}</small></div></div>`).join('') || 'ما في أعضاء'; }).catch(() => {});
+      return;
+    }
+    if (tab === 'sol' && clan) {
+      show(`<div class="csub">جنودك: <b id="solN">…</b> / ${SOL_MAX} • سعر الجندي القادم <b>${solPrice(mySol)}</b> ⬤ • عملاتك: <b>${o.garage.coins()}</b> ⬤</div>
+        <div class="csub">أول 4 جنود بـ1000 عملة، والخامس والسادس بـ5000 للواحد.</div>
+        <button class="cb" data-p="sol:buy">🪖 اشتري جندي (${solPrice(mySol)} ⬤)</button><div class="csub" id="solMsg"></div>
+        <h3 style="margin-top:12px">جنود الكلان</h3><div id="solRoster" class="csub">جاري التحميل…</div>`);
+      Clan.mine(ids.uid).then(m => { mySol = (m && m.s) | 0; const el = panel.querySelector('#solN'); if (el) el.textContent = mySol; }).catch(() => {});
+      Clan.members(clan.id).then(ms => { const el = panel.querySelector('#solRoster'); if (el) el.innerHTML = ms.map(m => `<div class="crow"><div class="tx"><b>${esc(m.name)}</b><small>🪖 ${(m.s | 0)} / ${SOL_MAX}</small></div></div>`).join('') || 'ما في أعضاء'; }).catch(() => {});
+      return;
+    }
+    if (tab === 'bank' && clan) {
+      show(`<div class="csub">رصيدك في خزنة الكلان: <b id="bkBal">…</b> ⬤ • عملاتك الشخصية: <b>${o.garage.coins()}</b> ⬤</div>
+        <div class="csub">كل عملية 100 عملة. الخزنة تقدر تحوّل بين الأعضاء.</div>
+        <button class="cb" data-p="bk:dep">⬇️ إيداع 100</button> <button class="cb" data-p="bk:wd">⬆️ سحب 100</button><div class="csub" id="bkMsg"></div>
+        <h3 style="margin-top:12px">حوّل لعضو</h3><div id="bkRoster" class="csub">جاري التحميل…</div>`);
+      refreshBank();
       return;
     }
     if (tab === 'garage') { show(`<div class="csub" id="gMsg">اشترِ بعملاتك: <b id="gCoins">${o.garage.coins()}</b> ⬤</div>${garageHTML()}`); return; }
@@ -588,10 +1028,13 @@ export function createClans(THREE, o) {
     const vb = e.target.closest('[data-veh]');
     if (vb) { const r = buyVehicle(vb.dataset.veh, o.garage); if (r.ok) boardUI('garage'); else { const m = panel.querySelector('#gMsg'); if (m) m.textContent = '❌ ' + r.msg; } return; }
     const b = e.target.closest('[data-p],[data-col],[data-flag]'); if (!b) return;
+    if (b.dataset.p === 'parkCar') { parkCar(); return; }
     if (b.dataset.flag !== undefined && !b.dataset.p) { panel.dataset.flag = b.dataset.flag; panel.querySelectorAll('[data-flag]').forEach(x => x.classList.toggle('on', x === b)); return; }
     if (b.dataset.col) { panel.dataset.col = b.dataset.col; panel.querySelectorAll('[data-col]').forEach(x => (x.style.outline = x === b ? '3px solid #fff' : '')); return; }
     const p = b.dataset.p;
-    if (p === 'close') closePanel();
+    if (p === 'sol:buy') buySoldier();
+    else if (p === 'bk:dep' || p === 'bk:wd' || p === 'bk:pay') bankAct(p, b.dataset.to);
+    else if (p === 'close') closePanel();
     else if (p.startsWith('t:')) boardUI(p.slice(2));
     else if (p.startsWith('b:')) startBuild(p.slice(2));
     else if (p === 'home') { visit(clan); }
@@ -630,14 +1073,24 @@ export function createClans(THREE, o) {
   function nearBuilding() {
     if (!clan) return null; const rec = plots.get(clan.id); if (!rec || !rec.data) return null;
     const c = plotCenter(+clan.id.slice(1)); let best = -1, bd = 3.5;
-    rec.data.b.forEach(([t, x, z], n) => { if (t === 'flag') return; const d = Math.hypot(c.x + x - me.x, c.z + z - me.z) - Math.max(BUILDS[t].sx, BUILDS[t].sz) / 2; if (d < bd) { bd = d; best = n; } });
+    rec.data.b.forEach(([t, x, z], n) => { if (t === 'flag' || !BUILDS[t]) return; const d = Math.hypot(c.x + x - me.x, c.z + z - me.z) - Math.max(BUILDS[t].sx, BUILDS[t].sz) / 2; if (d < bd) { bd = d; best = n; } });
     return best >= 0 ? { n: best, t: rec.data.b[best][0] } : null;
   }
   function actions() {
     const list = [];
     if (dead) list.push(['', '💀 ' + Math.ceil(dead)]);
     else {
-      if (ghost) { actsEl.innerHTML = ''; actSig = 'g'; return; }
+      if (ghost) { actsEl.innerHTML = '<button data-z="ghostno">✕ إلغاء البناء</button>'; actSig = 'g'; return; }
+      if (up.on) list.push(['scope', up.scope ? '🔙 رجّع النظر' : '🔭 منظار'], ['down', '⬇️ نزول']);
+      else if (inh.on) { if (nearBed()) list.push(['sleep', inh.sleep > 0 ? '💤 نايم…' : '🛏 نام']); list.push(['leavehouse', '🚪 اطلع من البيت']); }
+      else if (drv.on) list.push(['driveout', '⬇️ انزل من العربية']);
+      else {
+      { const nc = nearCar(); if (nc) list.push(['drivein', '🚗 اركب العربية']); }
+      if (war && clan && sols.length) { if (solOrder) list.push(['scancel', '⛔ أوقف أمر الجنود']); else list.push(['sorder', '🎯 أمر الجنود يدمّروا اللي قدامي']); }
+      if (inMyPlot()) { list.push(['upgrade', '🛠 طوّر ' + WEAPONS[wpn.eq].n]); if (Object.keys(WEAPONS).filter(k => wpn.lv[k]).length > 1) list.push(['cycle', '🔁 بدّل السلاح']); }
+      if (nearOwnTower()) list.push(['climb', '🪜 اطلع البرج']);
+      if (nearOwnHouse()) list.push(['enter', '🚪 ادخل البيت']);
+      { const pr = nearProc(); if (pr) list.push(pr.t === 'refin' ? ['refine', '⚙️ صفّي الحديد'] : pr.t === 'mill' ? ['mill', '🪚 انشر الخشب'] : ['ammo', '🔫 اصنع ذخيرة']); }
       if (nearNode()) list.push(['gather', nearNode().t === 'w' ? '🪓 اقطع' : '⛏ اجمع حديد']);
       if (Math.hypot(me.x - HUB.x, me.z - HUB.z) < 5) list.push(['board', '📜 اللوحة']);
       if (inMyPlot()) list.push(['build', '🔨 ابني']);
@@ -647,6 +1100,7 @@ export function createClans(THREE, o) {
       if (war) list.push(['atk', '⚔️ اضرب']);
       if (clan && !inMyPlot()) list.push(['home', '🚩 أرضنا']);
       if (!clan && Math.hypot(me.x - HUB.x, me.z - HUB.z) > 30) list.push(['hub', '📜 للساحة']);
+      }
     }
     const sig = list.map(x => x.join()).join('|'); if (sig === actSig) return; actSig = sig;
     actsEl.innerHTML = list.map(([id, t]) => `<button data-z="${id}">${t}</button>`).join('');
@@ -663,7 +1117,14 @@ export function createClans(THREE, o) {
     else if (d.g === 'ok') confirmBuild(); else if (d.g === 'rot') { if (ghost) ghost.r = (ghost.r + 1) & 3; } else if (d.g === 'no') cancelGhost();
     else if (d.z) {
       const z = d.z;
-      if (z === 'gather') gather(); else if (z === 'board') boardUI(); else if (z === 'build') boardUI('build'); else if (z === 'atk') attack();
+      if (z === 'sorder') orderSoldiers();
+      else if (z === 'scancel') { solOrder = null; say('⛔ وقفت أمر الجنود', 1500); }
+      else if (z === 'climb') climbUp(); else if (z === 'down') climbDown(); else if (z === 'enter') enterHouse(); else if (z === 'leavehouse') leaveHouse(); else if (z === 'drivein') boardCar(); else if (z === 'driveout') exitCar();
+      else if (z === 'refine') refine('refin'); else if (z === 'mill') refine('mill'); else if (z === 'ammo') refine('factory');
+      else if (z === 'ghostno') cancelGhost();
+      else if (z === 'upgrade') upgradeWeapon(); else if (z === 'cycle') cycleWeapon();
+      else if (z === 'sleep') { if (nearBed() && inh.sleep <= 0) { inh.sleep = 4; say('💤 نايم…', 1500); } } else if (z === 'scope') { if (up.on) up.scope = !up.scope; }
+      else if (z === 'gather') gather(); else if (z === 'board') boardUI(); else if (z === 'build') boardUI('build'); else if (z === 'atk') attack();
       else if (z === 'dep') bank(1); else if (z === 'wd') bank(-1); else if (z === 'home') visit(clan); else if (z === 'hub') gpsTo({ x: HUB.x, z: HUB.z + 4 }, 'الساحة المركزية');
       else if (z.startsWith('demo:')) { if (confirm('تهدم المبنى؟ نص موارده بترجع للمخزن.')) demolish(clan.id, +z.slice(5)); }
       actSig = '';
@@ -672,7 +1133,7 @@ export function createClans(THREE, o) {
 
   /* ---- تحكم (نفس الجزيرة) ---- */
   const keys = {}; let jx = 0, jy = 0, yaw = Math.PI, pitch = .42, joyId = null, lookId = null, lx = 0, ly = 0;
-  const kd = e => { keys[e.code] = e.type === 'keydown'; if (e.type === 'keydown' && e.code === 'KeyF') { if (nearNode()) gather(); else if (war) attack(); } };
+  const kd = e => { keys[e.code] = e.type === 'keydown'; if (e.type === 'keydown' && e.code === 'KeyF' && !up.on) { if (nearNode()) gather(); else if (war) attack(); } };
   addEventListener('keydown', kd); addEventListener('keyup', kd);
   const joy = $('.ijoy'), knob = joy.firstChild;
   const mv = e => { const r = joy.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } jx = dx; jy = dy; knob.style.transform = `translate(${dx * 38}px,${dy * 38}px)`; };
@@ -703,6 +1164,73 @@ export function createClans(THREE, o) {
     mx.restore();
   }
 
+  /* عربية بسيطة للماب (تشتغل حتى لو فتحته من الشاشة الرئيسية): هيكل + كابينة + 4 عجلات بلون حسب الموديل */
+  function simpleCar(T, mid) {
+    const col = { corolla: 0xf1f1f3, hilux: 0xcdb687, moto_red: 0xc4222b, moto_sand: 0xc9b48a }[mid] || 0x888888;
+    const g = new T.Group(), body = new T.MeshStandardMaterial({ color: col, roughness: .5, metalness: .2 });
+    const dark = new T.MeshStandardMaterial({ color: 0x222228, roughness: .8 });
+    const add = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    if (mid && mid.startsWith('moto')) {
+      add(new T.BoxGeometry(.5, .6, 1.6), body, 0, .6, 0);
+      add(new T.BoxGeometry(.3, .3, .3), dark, 0, 1.1, -.2);
+      add(new T.CylinderGeometry(.35, .35, .12, 24).rotateZ(Math.PI / 2), dark, 0, .35, .6);
+      add(new T.CylinderGeometry(.35, .35, .12, 24).rotateZ(Math.PI / 2), dark, 0, .35, -.6);
+    } else {
+      add(new T.BoxGeometry(1.8, .6, 3.6), body, 0, .7, 0);
+      add(new T.BoxGeometry(1.5, .55, 1.8), body, 0, 1.25, -.2);
+      add(new T.BoxGeometry(1.55, .42, 1.5), dark, 0, 1.25, -.2);
+      for (const [x, z] of [[-.85, 1.2], [.85, 1.2], [-.85, -1.2], [.85, -1.2]])
+        add(new T.CylinderGeometry(.4, .4, .3, 24).rotateZ(Math.PI / 2), dark, x, .4, z);
+    }
+    return g;
+  }
+  /* عربية اللاعب: بتنحط برا السور جنب القطعة (عند الحد الجنوبي)، واحدة لكل لاعب */
+  async function parkCar() {
+    let own = {}; try { own = JSON.parse(localStorage.ls_garage || '{}'); } catch {}
+    const mid = ['corolla', 'hilux', 'moto_red', 'moto_sand'].find(k => own[k]);
+    if (!mid) { say('ما عندك عربية من المعرض — اشتري واحدة الأول', 2500); return; }
+    try {
+      const d = await Clan.builds(clan.id); if (!d) throw new Error('GONE');
+      d.b = d.b.filter(b => !(b[0] === 'car' && String(b[4] || '').startsWith(ids.pid + '|')));
+      d.b.push(['car', 0, HALF + 3, 0, ids.pid + '|' + mid]);
+      await Clan.saveBuilds(clan.id, d, d.ut); clanB = d; renderPlot(clan.id, d);
+      say('🚗 العربية اتحطت برا السور', 2500); rtc && rtc.reliable({ t: 'bld', c: clan.id });
+    } catch (e) { say('تعذّر الحفظ: ' + e.message, 2500); }
+  }
+
+  /* ---- العربيات: تركب وتسوق في أي أرض (محلي للجلسة، ما بتتحفظ مكانها) ---- */
+  const drv = { on: false, c: null, x: 0, z: 0, ry: 0, sp: 0 };
+  function nearCar() {
+    let best = null, bd = 3.2;
+    for (const rec of plots.values()) for (const c of rec.cars || []) { const d = Math.hypot(c.x - me.x, c.z - me.z); if (d < bd) { bd = d; best = c; } }
+    return best;
+  }
+  function boardCar() {
+    const c = nearCar(); if (!c || drv.on || up.on || inh.on || ghost || dead) return;
+    drv.on = true; drv.c = c; drv.x = c.x; drv.z = c.z; drv.ry = me.ry; drv.sp = 0;
+    scene.attach(c.m); c.m.position.set(c.x, 0, c.z); c.m.rotation.y = drv.ry;
+    say('🚗 ركبت — W/S تحرك، A/D توجيه', 2200);
+  }
+  function exitCar() {
+    if (!drv.on) return;
+    const side = drv.ry + Math.PI / 2;
+    me.x = drv.x + Math.sin(side) * 2.6; me.z = drv.z + Math.cos(side) * 2.6; me.vx = me.vz = 0; me.v = 0;
+    drv.c.x = drv.x; drv.c.z = drv.z; drv.c.m.position.set(drv.x, 0, drv.z);
+    drv.on = false; drv.c = null; drv.sp = 0; me.a.visible = !dead && !inh.on; cam.on = 0;
+    say('⬇️ نزلت من العربية', 1500);
+  }
+  function drivingStep(dt, ix, iy) {
+    const fw = -iy, target = fw > .1 ? 14 : fw < -.1 ? -6 : 0;
+    drv.sp += (target - drv.sp) * Math.min(1, dt * (Math.abs(target) > Math.abs(drv.sp) ? 2.2 : 3.5));
+    if (Math.abs(drv.sp) > .3) drv.ry += ix * dt * 1.9 * (drv.sp > 0 ? 1 : -1) * Math.min(1, Math.abs(drv.sp) / 6);
+    const nx = drv.x + Math.sin(drv.ry) * drv.sp * dt, nz = drv.z + Math.cos(drv.ry) * drv.sp * dt;
+    const [cx, cz] = collide(nx, nz);
+    if (!inMap(cx, cz)) drv.sp = 0;
+    else { if (cx !== nx || cz !== nz) drv.sp *= .2; drv.x = cx; drv.z = cz; }
+    drv.c.x = drv.x; drv.c.z = drv.z; drv.c.m.position.set(drv.x, 0, drv.z); drv.c.m.rotation.y = drv.ry;
+    me.x = drv.x; me.z = drv.z; me.ry = drv.ry; me.vx = Math.sin(drv.ry) * drv.sp; me.vz = Math.cos(drv.ry) * drv.sp; me.v = Math.abs(drv.sp);
+  }
+
   /* ---- الحلقة ---- */
   const cam = { p: new THREE.Vector3(), t: new THREE.Vector3(), on: 0 }, tmp = new THREE.Vector3();
   let raf = 0, last = performance.now(), sendT = 0, mapT = 0, uiT = 0, nearT = 0, warT = 0, towerT = 0;
@@ -720,22 +1248,35 @@ export function createClans(THREE, o) {
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     let ix = jx + ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0), iy = jy + ((keys.KeyS || keys.ArrowDown) ? 1 : 0) - ((keys.KeyW || keys.ArrowUp) ? 1 : 0);
     const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
-    if (dead > 0) { dead -= dt; ix = iy = 0; if (dead <= 0) { dead = 0; hp = MAX_HP; const h = home(); me.x = h.x + 2; me.z = h.z + 3; cam.on = 0; resUI(); say('رجعت لأرضكم', 1500); } }
-    const amp = Math.min(1, l), want = amp < .08 ? 0 : amp < .55 ? amp / .55 * 2.2 : 2.2 + (amp - .55) / .45 * 3.6;
+    if (dead > 0) { dead -= dt; ix = iy = 0; if (drv.on) exitCar(); up.on = false; up.scope = false; if (inh.on) leaveHouse(); if (dead <= 0) { dead = 0; hp = MAX_HP; const h = home(); me.x = h.x + 2; me.z = h.z + 3; cam.on = 0; resUI(); say('رجعت لأرضكم', 1500); } }
+    // لو اتحركت من البرج بأي طريقة (زيارة/تيليبورت) نزّلك
+    if (up.on && (Math.abs(me.x - up.tx) > .6 || Math.abs(me.z - up.tz) > .6)) climbDown();
+    // فوق البرج وقت الصعود/النزول: ما تتحرك
+    const tgtY = up.on ? 7.15 : 0; me.y += (tgtY - me.y) * Math.min(1, dt * 6); if (Math.abs(tgtY - me.y) < .01) me.y = tgtY;
+    if (up.on || me.y > .5 || inh.sleep > 0) { ix = iy = 0; }
+    if (inh.sleep > 0) { inh.sleep -= dt; if (inh.sleep <= 0) { inh.sleep = 0; hp = MAX_HP; resUI(); say('☀️ صحيت — رجع دمك كامل', 2000); } }
+    if (up.scope && !up.on) up.scope = false;
+    const amp = (up.on || me.y > .5 || inh.sleep > 0) ? 0 : Math.min(1, l), want = amp < .08 ? 0 : amp < .55 ? amp / .55 * 2.2 : 2.2 + (amp - .55) / .45 * 3.6;
     const sy = Math.sin(yaw), cy = Math.cos(yaw), dx = ix * cy + iy * sy, dz = -ix * sy + iy * cy, dl = Math.hypot(dx, dz) || 1;
     const k = Math.min(1, dt * 14); me.vx += (dx / dl * want - me.vx) * k; me.vz += (dz / dl * want - me.vz) * k;
-    let [nx, nz] = collide(me.x + me.vx * dt, me.z + me.vz * dt);
-    if (inMap(nx, nz)) { me.x = nx; me.z = nz; }
+    if (up.on || me.y > .05) { me.x += me.vx * dt; me.z += me.vz * dt; }   // فوق/طالع البرج: بدون تصادم مع جسمه
+    else if (inh.on) { me.x = Math.max(inh.x - 2.1, Math.min(inh.x + 2.1, me.x + me.vx * dt)); me.z = Math.max(inh.z - 2.1, Math.min(inh.z + 2.1, me.z + me.vz * dt)); }   // جوه البيت: داخل الغرفة بس
+    else { const [nx, nz] = collide(me.x + me.vx * dt, me.z + me.vz * dt); if (inMap(nx, nz)) { me.x = nx; me.z = nz; } }
+    if (drv.on) drivingStep(dt, ix, iy);
     const spd = Math.hypot(me.vx, me.vz); me.v += (spd - me.v) * Math.min(1, dt * 12);
     if (spd > .35) { let d = Math.atan2(me.vx, me.vz) - me.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); me.ry += d * Math.min(1, dt * 11); }
     const u = me.a.userData; u.walkT += me.v * dt * 3.6; me.swing = Math.max(0, me.swing - dt);
-    me.a.position.set(me.x, 0, me.z); me.a.rotation.y = me.ry; me.a.visible = !dead;
+    me.a.position.set(me.x, me.y, me.z); me.a.rotation.y = me.ry; me.a.visible = !dead && !inh.on && !drv.on;
+    u.war = !!war && !dead;   // في حرب: وضعية السلاح الجاهز
+    if (sols.length !== mySol) ensureSols();
+    updSols(dt);
+    if (solOrder && performance.now() > solFlushT) { solFlushT = performance.now() + 1500; flushSolDmg(); }
     animateCharacter(me.a, u.walkT, Math.min(1, me.v / 5.2)); gpsUpdate(now / 1000);
     if (me.swing > 0 && u.arms) u.arms[1].rotation.x = -2.2 * Math.sin(me.swing / .3 * Math.PI);
     if (clan) setTag(me.a, o.me.name, clan.tag, clan.color);
     if (ghost) ghostPlace();
     // الموارد بترجع بعد دقيقتين
-    if ((nearT += dt) > 1) { nearT = 0; const t = performance.now(); for (const q of nodes) if (q.left <= 0 && q.back && t > q.back) { q.left = q.max; q.back = 0; nodeMatrix(q, q.n); } refreshNear(); }
+    if ((nearT += dt) > 1) { nearT = 0; const t = performance.now(); for (const q of nodes) if (q.left <= 0 && q.back && t > q.back) { q.left = q.max; q.back = 0; q.fallAt = 0; fallers.delete(q); nodeMatrix(q, q.n); } refreshNear(); }
     // برج الحراسة: لو جوة أرض عدو في حرب وقريب من برجه، بيضربك
     if (war && !dead && (towerT += dt) > 1) {
       towerT = 0; const p = plotAt(me.x, me.z), foe = war.a === (clan && clan.id) ? war.b : war.a;
@@ -760,12 +1301,26 @@ export function createClans(THREE, o) {
     }
     for (const rec of plots.values()) for (const f of rec.cloths) { const pa = f.geometry.attributes.position; for (let n = 0; n < pa.count; n++) { const x = pa.getX(n); pa.setZ(n, Math.sin(now / 300 + x * 2.2) * .12 * (x + 1)); } pa.needsUpdate = true; }
     if (rtc && (sendT += dt) > .1) { sendT = 0; rtc.send({ t: 'p', x: +me.x.toFixed(2), z: +me.z.toFixed(2), r: +me.ry.toFixed(2), w: me.swing > 0 ? 1 : 0, c: clan ? clan.id : '', cn: clan ? clan.tag : '', cc: clan ? clan.color : '' }); }
-    if ((uiT += dt) > .2) { uiT = 0; actions(); if (war) { warUI(); if (Date.now() > war.ends) { const w = war; loadWar().then(() => { if (!war) big(w.ka === w.kb ? '🤝 الحرب انتهت تعادل' : ((w.a === clan.id) === (w.ka > w.kb) ? '🏆 فزتوا بالحرب!' : '💀 خسرتوا الحرب'), 3500); }); war = null; } } }
+    for (const q of fallers) { nodeMatrix(q, q.n); if (performance.now() - q.fallAt > 1000) fallers.delete(q); }
+    if ((uiT += dt) > .2) { uiT = 0; try { actions(); } catch (err) { console.warn('actions', err); } ttlUpd();if (war) { warUI(); if (Date.now() > war.ends) { const w = war; loadWar().then(() => { if (!war) big(w.ka === w.kb ? '🤝 الحرب انتهت تعادل' : ((w.a === clan.id) === (w.ka > w.kb) ? '🏆 فزتوا بالحرب!' : '💀 خسرتوا الحرب'), 3500); }); war = null; } } }
     if ((warT += dt) > 20) { warT = 0; loadWar(); }
     if ((mapT += dt) > .3) { mapT = 0; drawMap(); }
-    const dist = 6, cx = me.x + Math.sin(yaw) * dist * Math.cos(pitch), cz = me.z + Math.cos(yaw) * dist * Math.cos(pitch), ty = 1.4, cy2 = ty + .1 + dist * Math.sin(pitch);
+    const dist = 6, cx = me.x + Math.sin(yaw) * dist * Math.cos(pitch), cz = me.z + Math.cos(yaw) * dist * Math.cos(pitch), ty = 1.4 + me.y, cy2 = ty + .1 + dist * Math.sin(pitch);
     if (!cam.on) { cam.on = 1; cam.p.set(cx, cy2, cz); cam.t.set(me.x, ty, me.z); }
     const ck = Math.min(1, dt * 9); cam.p.lerp(tmp.set(cx, cy2, cz), ck); cam.t.lerp(tmp.set(me.x, ty, me.z), ck);
+    const scoping = up.on && up.scope && me.y > 6;
+    if (scoping) {   // المنظار: العين فوق البرج، والاتجاه حسب السحب
+      const e = -(pitch - .25) * .8, ce = Math.cos(e);   // السحب لتحت = تبص لتحت أكتر
+      const eye = me.y + 3.3;   // فوق سقف البرج (القمة عند +2.75) عشان العين ما تبقى جوّاه
+      cam.p.set(me.x, eye, me.z); cam.t.set(me.x - Math.sin(yaw) * ce * 40, eye + Math.sin(e) * 40, me.z - Math.cos(yaw) * ce * 40);
+    }
+    if (inh.on && !scoping) {   // جوه البيت: منظور الشخص الأول
+      const e = -(pitch - .25) * .8, ce = Math.cos(e);
+      cam.p.set(me.x, me.y + 1.5, me.z); cam.t.set(me.x - Math.sin(yaw) * ce * 5, me.y + 1.5 + Math.sin(e) * 5, me.z - Math.cos(yaw) * ce * 5);
+    }
+    const fovT = scoping ? 16 : 60;
+    if (Math.abs(camera.fov - fovT) > .05) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 8); camera.updateProjectionMatrix(); }
+    scopeEl.style.display = scoping ? 'block' : 'none';
     camera.position.copy(cam.p); camera.lookAt(cam.t);
     sun.position.set(me.x + SUN.x * 80, SUN.y * 80, me.z + SUN.z * 80); sun.target.position.set(me.x, 0, me.z);
     renderer.render(scene, camera);

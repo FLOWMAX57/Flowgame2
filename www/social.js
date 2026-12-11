@@ -1,5 +1,6 @@
 // الملفات الشخصية + الأصدقاء + اللاعبين المتصلين (Firestore عبر REST، نفس هوية الحساب/المجهول)
 import { identity, myId } from './cloud.js';
+export const idToken = async () => (await identity()).token;
 const BASE = 'https://firestore.googleapis.com/v1/projects/last-signal-ba7da/databases/(default)/documents';
 const ONLINE_MS = 150000;
 
@@ -75,8 +76,8 @@ export async function onlineFriends() {
   const on = await Promise.all(st.friends.map(async f => ({ ...f, on: await isOnline(f.pid).catch(() => false) })));
   return on.filter(f => f.on);
 }
-export async function onlineNow() {
-  const rows = await query('presence', [['ts', 'GREATER_THAN_OR_EQUAL', Date.now() - ONLINE_MS]], 40);
+export async function onlineNow(limit = 40) {
+  const rows = await query('presence', [['ts', 'GREATER_THAN_OR_EQUAL', Date.now() - ONLINE_MS]], limit);
   return rows.map(r => ({ ...r, pid: r.id }));
 }
 /* ---------- جزيرة الأصدقاء: كم لاعب في جزيرة فلان الآن ---------- */

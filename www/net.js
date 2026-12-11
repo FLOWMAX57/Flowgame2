@@ -146,7 +146,7 @@ class NearbyHostTransport {
    كل اللاعبين متصلين ببعض مباشرة (mesh)، بدون سيرفر وسيط، فنحاكي "مضيف/عميل" فوقها:
    كل رسالة توجَّه برقم (pid) مستلِمها المقصود فقط عشان نفس منطق الغرفة المحلي (RelayCore) يشتغل بدون تعديل. */
 let _rtcMod = null;
-async function loadRTC() { return _rtcMod || (_rtcMod = import('./rtc.js')); }
+async function loadRTC() { return _rtcMod || (_rtcMod = import('./rtdb.js')); }
 
 class OnlineHostTransport {
   constructor(cfg) {
@@ -200,7 +200,7 @@ class RtcTransport {
   async start() {
     if (this.r) { queueMicrotask(() => this.onopen && this.onopen()); return; }
     try {
-      const { IslandRTC } = await import('./rtc.js');
+      const { IslandRTC } = await import('./rtdb.js');
       const c = this.cfg, emit = m => this.onmessage && this.onmessage(m);
       const r = this.r = new IslandRTC({ room: c.room, name: c.name, char: c.char, outfit: {}, ice: c.ice || [], voice: !!c.voice, on: {
         peer: (pid, info, ok, why) => {

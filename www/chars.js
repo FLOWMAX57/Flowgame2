@@ -6,6 +6,11 @@ export const CHARS = {
   flow:{ name:'FLOW', ar:'فلو', role:'سريع / مراوغ',
     skin:0x6e4631, jacket:0x0e0e10, tee:0xffffff, pants:0x111113,
     shoeA:0xf4f4f4, shoeB:0x111111, scarf:false, backpack:false, text:'FLOW', crown:'#ffffff', accent:'#e8e8e8' },
+  raqib:{ name:'RAQIB', ar:'رقيب', role:'مقاتل ثقيل / صامد', skin:0x8d5a3b, jacket:0x3c4232, tee:0x2a2d26, pants:0x2e2b24,
+    shoeA:0x1e1d1a, shoeB:0x6b5a3a, mask:0x23261f, scarf:false, backpack:false, text:'RQB', crown:'#c9a54a', accent:'#c9a54a' },
+  saski:{ name:'SASKI', ar:'ساسكي', role:'مقاتل قريب / سريع في الحرب',   // شخصية أصلية: معطف أخضر مزرق وعصابة رأس فاتحة
+    skin:0xb07a52, jacket:0x1f4a48, tee:0xe8e2d0, pants:0x2a2f38,
+    shoeA:0x1a1a1a, shoeB:0x7fd1c7, scarf:true, scarfA:'#1f4a48', scarfB:'#7fd1c7', backpack:false, text:'SASKI', crown:'#7fd1c7', accent:'#7fd1c7' },
   zain:{ name:'ZAIN', ar:'زين', role:'قناص هادئ / رمال',
     skin:0x9a6a44, jacket:0x6b6a4a, tee:0xd9cfae, pants:0x8a7d5a,
     shoeA:0x5a4630, shoeB:0xc9a24a, scarf:true, scarfA:'#e8dcb8', scarfB:'#8a6a3a', turban:0xe8e0c8, turbanBand:0x6b4a2a, backpack:true, text:'ZAIN', crown:'#e0b34a', accent:'#e0b34a' }
@@ -32,8 +37,8 @@ export function buildCharacter(THREE, cfg) {
   const M = (c, r = .8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
   const add = (geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = shadow; parent.add(o); return o; };
   const box = (w, h, d, mat, p, x, y, z, sh = false) => add(new THREE.BoxGeometry(w, h, d), mat, p, x, y, z, sh);
-  const ball = (r, mat, p, x, y, z, sh = false) => add(new THREE.SphereGeometry(r, 16, 12), mat, p, x, y, z, sh);
-  const tube = (r1, r2, h, mat, p, x, y, z, sh = true) => add(new THREE.CylinderGeometry(r1, r2, h, 16), mat, p, x, y, z, sh);
+  const ball = (r, mat, p, x, y, z, sh = false) => add(new THREE.SphereGeometry(r, 26, 18), mat, p, x, y, z, sh);
+  const tube = (r1, r2, h, mat, p, x, y, z, sh = true) => add(new THREE.CylinderGeometry(r1, r2, h, 40, 4), mat, p, x, y, z, sh);
   const group = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
 
   // نسيج القماش: خشونة دقيقة بتكسر لمعة البلاستيك وتدّي إحساس القماش الحقيقي
@@ -112,14 +117,19 @@ export function buildCharacter(THREE, cfg) {
     const band = ball(.148, M(cfg.turbanBand || 0x3a3326, .9), head, 0, .075, -.012); band.scale.set(1.04, .16, 1.07);
     ball(.07, tm, head, .1, .09, -.1);
   }
+  if (cfg.mask) {                                                              // قناع يغطي النص السفلي من الوش
+    const mk = M(cfg.mask, .9), mm = add(new THREE.SphereGeometry(.158, 30, 20, 0, Math.PI * 2, Math.PI * .47, Math.PI * .6), mk, head, 0, 0, 0, true);
+    mm.scale.set(1.0, 1.0, 1.0);
+    box(.2, .018, .02, mk, head, 0, .02, .152);                                // حافة القناع فوق العين
+  }
   if (cfg.scarf) {
     const st = ctexSmall(THREE, 64, (x) => { x.fillStyle = cfg.scarfA || '#fff'; x.fillRect(0, 0, 64, 64); x.fillStyle = cfg.scarfB || '#111'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2 === 0) x.fillRect(i * 8, j * 8, 8, 8); });
     const sm = new THREE.MeshStandardMaterial({ map: st, roughness: 1 });
-    add(new THREE.TorusGeometry(.105, .05, 8, 16), sm, torso, 0, .68, .015).rotation.x = Math.PI / 2;
-    const tail = add(new THREE.ConeGeometry(.12, .2, 4), sm, torso, 0, .56, .155); tail.rotation.set(Math.PI, Math.PI / 4, 0); tail.scale.z = .3;
+    add(new THREE.TorusGeometry(.105, .05, 14, 28), sm, torso, 0, .68, .015).rotation.x = Math.PI / 2;
+    const tail = add(new THREE.ConeGeometry(.12, .2, 12), sm, torso, 0, .56, .155); tail.rotation.set(Math.PI, Math.PI / 4, 0); tail.scale.z = .3;
   } else {
-    add(new THREE.TorusGeometry(.095, .022, 6, 18), trim, torso, 0, .66, .005, false).rotation.x = Math.PI / 2;
-    add(new THREE.TorusGeometry(.1, .007, 5, 20), M(0xd9b45a, .3, .9), torso, 0, .62, .075, false).rotation.x = 1.1;  // سلسلة
+    add(new THREE.TorusGeometry(.095, .022, 10, 28), trim, torso, 0, .66, .005, false).rotation.x = Math.PI / 2;
+    add(new THREE.TorusGeometry(.1, .007, 8, 32), M(0xd9b45a, .3, .9), torso, 0, .62, .075, false).rotation.x = 1.1;  // سلسلة
   }
 
   /* ---------- الأيدي: كتف ← كوع ← رسغ ← أصابع ---------- */
@@ -130,6 +140,8 @@ export function buildCharacter(THREE, cfg) {
     tube(.083, .066, UPPER, jacket, arm, 0, -UPPER / 2, 0);
     box(.012, .13, .09, shoeB, arm, s * .075, -.13, 0);
     const elbow = group(arm, 0, -UPPER, 0);
+    const elbowShade = M(new THREE.Color(cfg.jacket).offsetHSL(0, 0, -.07).getHex(), .9);   // ظل الثنية عند الكوع
+    ball(.075, elbowShade, elbow, 0, 0, 0);
     ball(.068, jacket, elbow, 0, 0, 0);
     tube(.066, .048, .22, jacket, elbow, 0, -.11, 0);
     tube(.054, .054, .035, trim, elbow, 0, -.22, 0, false);
@@ -162,9 +174,9 @@ export function buildCharacter(THREE, cfg) {
   const acc = {};
   const capMat = M(0x202225, .8);
   acc.cap = group(head, 0, 0, 0);
-  add(new THREE.SphereGeometry(.158, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2.1), capMat, acc.cap, 0, .05, -.012);
+  add(new THREE.SphereGeometry(.158, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2.1), capMat, acc.cap, 0, .05, -.012);
   box(.03, .06, .11, capMat, acc.cap, 0, .05, .155);
-  acc.mask = add(new THREE.SphereGeometry(.1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(0x1c1c1f, .9), head, 0, -.075, .085); acc.mask.rotation.x = Math.PI;
+  acc.mask = add(new THREE.SphereGeometry(.1, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(0x1c1c1f, .9), head, 0, -.075, .085); acc.mask.rotation.x = Math.PI;
   acc.shades = group(head, 0, .022, .128);
   for (const s of [-1, 1]) box(.052, .028, .012, M(0x0a0a0c, .15, .4), acc.shades, s * .053, 0, 0);
   box(.03, .01, .01, M(0x0a0a0c, .15, .4), acc.shades, 0, .006, 0);
@@ -209,12 +221,13 @@ export function buildWeapon(THREE, key) {
   const a = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: .5, metalness: .6 });
   const b = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: .4, metalness: .85 });
   const w = new THREE.MeshStandardMaterial({ color: 0x5a3d26, roughness: .8 });
-  const box = (sx, sy, sz, x, y, z, m = a, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); };
+  const box = (sx, sy, sz, x, y, z, m = a, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); return o; };
   const m2 = new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .45, metalness: .7 });
   const glassM = new THREE.MeshStandardMaterial({ color: 0x4aa8ff, roughness: .1, metalness: .3, emissive: 0x0a3a66, emissiveIntensity: .8 });
   const dot = new THREE.MeshBasicMaterial({ color: 0xff3030 });
-  const cyl = (r, h, x, y, z, m = b, rx = Math.PI / 2) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); return o; };
+  const cyl = (r, h, x, y, z, m = b, rx = Math.PI / 2) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 36), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); return o; };
   const steel = new THREE.MeshStandardMaterial({ color: 0xc4c9cf, roughness: .22, metalness: .95 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: .3, metalness: .9 });   // نحاس طارد الظروف
   if (key === 'knife') { box(.035, .04, .12, 0, 0, 0, w); for (let i = 0; i < 3; i++) box(.038, .042, .008, 0, 0, -.03 + i * .03, m2); box(.08, .02, .025, 0, 0, .07, b); box(.012, .052, .24, 0, .005, .2, steel); box(.004, .02, .2, 0, .02, .2, new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: .1, metalness: 1 })); }
   else if (key === 'rifle') {
     box(.065, .1, .42, 0, .075, .12); box(.07, .02, .3, 0, .13, .13, m2);                       // الجسم + سكة علوية
@@ -393,6 +406,10 @@ function animBase(ch, walkT, amp) {
   const R = u.hr || (u.hr = new T.Vector3()), L = u.hl || (u.hl = new T.Vector3());
   R.fromArray(H[0]); L.fromArray(H[1]);
   const aim = ease('aimK', u.aim ? 1 : 0), carry = run * (1 - aim), kick = u.kick || 0; u.kick = Math.max(0, kick - dt * 7);
+  // وضعية الحرب: السلاح مرفوع للجاهزية، وتتأرجح مع خطوة الجري
+  const wr = ease('wr', u.war ? 1 : 0, 6), ready = wr * (1 - aim) * (1 - carry);
+  R.y += ready * .03 + Math.sin(walkT * 2) * .02 * move * wr; L.y += ready * .03 + Math.sin(walkT * 2 + .5) * .02 * move * wr;
+  L.z -= ready * .06;
   const bob = Math.sin(walkT * 2) * .018 * move + br * .006;
   R.y += bob + aim * .09; L.y += bob + aim * .09; R.z -= kick * .07; L.z -= kick * .07; R.y += kick * .025;
   let pitch = -kick * .22, yaw = 0;
@@ -403,6 +420,7 @@ function animBase(ch, walkT, amp) {
     R.z += Math.sin(walkT) * amp * .14; L.z -= Math.sin(walkT) * amp * .14;
   } else {
     // وضعية الجري: السلاح منزّل ومايل قدّام الصدر
+    R.y += run * Math.abs(Math.sin(walkT)) * .025; L.y += run * Math.abs(Math.cos(walkT)) * .025;   // ارتداد الإيدين مع خطوة الجري
     R.x += carry * -.03; R.y -= carry * .07; R.z -= carry * .02;
     L.x += carry * .04; L.y += carry * .03; L.z -= carry * .1;
     pitch += carry * (key === 'pistol' ? .6 : -.28); yaw += carry * (key === 'pistol' ? 0 : .55);

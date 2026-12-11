@@ -21,6 +21,10 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+    match /gifts/{gid} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
     match /players/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
@@ -61,7 +65,7 @@ service cloud.firestore {
       allow delete: if request.auth != null && (resource.data.toUid == request.auth.uid || resource.data.fromUid == request.auth.uid);
     }
     match /wallets/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
       allow write: if (request.auth != null && request.auth.uid == uid) || isAdmin();
     }
     match /shop/{id} {
@@ -71,6 +75,10 @@ service cloud.firestore {
     // ===== ماب الكلانات =====
     function clanOf(uid) { return get(/databases/$(database)/documents/clan_members/$(uid)).data.clan; }
     function isMember(cid) { return request.auth != null && exists(/databases/$(database)/documents/clan_members/$(request.auth.uid)) && clanOf(request.auth.uid) == cid; }
+    function warOpponentOk(wid, cid) {
+      let w = get(/databases/$(database)/documents/clan_wars/$(wid)).data;
+      return w.ends > request.time.toMillis() && ((w.a == cid && isMember(w.b)) || (w.b == cid && isMember(w.a)));
+    }
     function leads(cid) { return request.auth != null && get(/databases/$(database)/documents/clans/$(cid)).data.leader == request.auth.uid; }
     match /clans/{cid} {
       allow read: if request.auth != null;
@@ -92,6 +100,22 @@ service cloud.firestore {
     match /clan_builds/{cid} {
       allow read: if request.auth != null;
       allow write: if isMember(cid) && (request.resource == null || request.resource.data.b.size() < 20000);
+      // ضرب مباني العدو وقت الحرب: لاعب من الكلان المعادي بس، والحرب لسه شغالة
+      allow update: if request.auth != null && request.resource.data.lastWar is string && request.resource.data.lastWar != ''
+        && warOpponentOk(request.resource.data.lastWar, cid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['b', 'lastWar', 'ts']);
+    }
+    // خزنة الكلان: سجل تحويلات (إيداع/سحب/تحويل بين الأعضاء)، ما في تعديل ولا حذف
+    match /clan_tx/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && isMember(request.resource.data.cid)
+        && request.resource.data.amt is int && request.resource.data.amt > 0 && request.resource.data.amt <= 100000
+        && ((request.resource.data.kind == 'dep' && request.resource.data.from == 'coins' && request.resource.data.to == request.auth.uid)
+          || (request.resource.data.kind == 'wd' && request.resource.data.from == request.auth.uid && request.resource.data.to == 'coins')
+          || (request.resource.data.kind == 'pay' && request.resource.data.from == request.auth.uid
+              && exists(/databases/$(database)/documents/clan_members/$(request.resource.data.to))
+              && clanOf(request.resource.data.to) == request.resource.data.cid));
+      allow update, delete: if false;
     }
     match /clan_wars/{id} {
       allow read: if request.auth != null;

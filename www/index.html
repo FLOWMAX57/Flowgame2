@@ -217,6 +217,23 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 @media (max-height:360px){.nav{gap:3px;padding:4px}.nav button{padding:2px;font-size:7.5px;gap:1px}.nav button svg{width:14px;height:14px}}
 #loading{background:radial-gradient(ellipse at 50% 30%,#2a0d10 0%,#05060a 75%)}
 #loading h2{margin:0;font-size:clamp(22px,4vw,38px);letter-spacing:6px}#loading h2 span{color:#e02b2b}
+/* شاشة البداية: 5 ثواني + فحص الملفات */
+#intro{position:fixed;inset:0;z-index:480;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at 50% 35%,#3a0a0c 0%,#0b0406 60%,#030304 100%);color:#fff;direction:rtl;padding:0 16px;text-align:center}
+#intro.hidden{display:none}
+#intro .in-logo{font-size:clamp(26px,6vw,46px);font-weight:900;letter-spacing:6px;font-style:italic}
+#intro .in-logo span{color:#e02b2b}
+#intro .in-sub{font-size:12px;letter-spacing:3px;opacity:.7}
+#intro .in-txt{font-size:14px;opacity:.85;margin-top:18px;min-height:20px}
+#intro .in-bar{width:min(70vw,420px);height:8px;border-radius:6px;background:#ffffff22;overflow:hidden}
+#intro .in-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e02b2b,#ffb347)}
+#intro #introPct{font-size:12px;opacity:.7}
+/* شاشة الحساب بعد الدخول التلقائي */
+#stAcc{position:fixed;inset:0;z-index:470;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse at 50% 30%,#2a0d10 0%,#05060a 75%);color:#fff;direction:rtl;font-family:inherit}
+#stAcc.hidden{display:none}
+#stAcc .ai-av{width:86px;height:86px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;background:linear-gradient(135deg,#e02b2b,#7a1414);box-shadow:0 0 0 3px #ffffff22}
+#stAcc .ai-hi{font-size:13px;opacity:.7;letter-spacing:2px}
+#stAcc .ai-name{font-size:22px;font-weight:800}
+#stAcc .ai-go{margin-top:14px;padding:12px 30px;border-radius:14px;border:0;background:#e02b2b;color:#fff;font-size:17px;font-weight:800;font-family:inherit}
 #lpct{font-size:13px;color:#9aa3b5;direction:ltr}
 #ltip{color:#7c8497;font-size:12px;max-width:80vw;text-align:center;min-height:16px}
 
@@ -250,6 +267,41 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 #isl .iemo{position:absolute;right:14px;bottom:calc(22px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,46px);gap:8px}
 #isl .iemo button{width:46px;height:46px;border-radius:50%;font-size:24px;padding:0;background:rgba(14,16,22,.6);border:1px solid #ffffff33}
 .pbtn.isl{background:linear-gradient(#1e8fb8,#126080)!important}
+/* ===== واجهة اللوبي (تصميم جديد): أسود + أحمر ناري + رمادي معدني، بدون صور جديدة ===== */
+@keyframes lsPulse{0%,100%{box-shadow:0 0 18px #ff2a2a66,0 0 2px #ff5a5a inset}50%{box-shadow:0 0 34px #ff2a2aaa,0 0 4px #ff8a8a inset}}
+@keyframes lsSheen{0%{transform:translateX(-120%) skewX(-20deg)}100%{transform:translateX(220%) skewX(-20deg)}}
+#play{position:relative;overflow:hidden;background:linear-gradient(180deg,#ff3b3b 0%,#c3121a 55%,#7a0a10 100%)!important;border:2px solid #ff8a8a55!important;border-radius:14px!important;color:#fff!important;font-weight:900!important;letter-spacing:.5px;text-shadow:0 2px 8px #000a;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);animation:lsPulse 2.2s ease-in-out infinite;transition:transform .12s,filter .2s}
+#play::after{content:'';position:absolute;top:0;bottom:0;width:30%;background:linear-gradient(90deg,transparent,#ffffff55,transparent);animation:lsSheen 3.2s ease-in-out infinite}
+#play:active{transform:scale(.96);filter:brightness(1.25)}
+#play:hover{filter:brightness(1.1)}
+.hinfo{background:linear-gradient(135deg,#1a0a0cdd,#0b0c10dd)!important;border:1px solid #ff3b3b44!important;border-right:4px solid #ff3b3b!important;border-radius:14px!important;box-shadow:0 0 24px #ff2a2a22}
+.hinfo .n{font-style:italic;letter-spacing:2px;text-shadow:0 0 12px #ff3b3b88}
+.qcard{background:linear-gradient(90deg,#0c0d12cc,#1b1d25aa);border:1px solid #ffffff14;border-radius:12px;transition:transform .15s,border-color .2s,background .2s}
+.qcard:hover{background:linear-gradient(90deg,#2a0c0ecc,#1b1d25aa);border-color:#ff3b3b66}
+.qcard:active{transform:scale(.97)}
+.qcard .t{text-transform:none;letter-spacing:.3px}
+#menu .nav,#menu .glass{transition:transform .15s,box-shadow .2s,border-color .2s}
+#menu .nav:hover{box-shadow:0 0 14px #ff3b3b55;border-color:#ff3b3b88!important}
+#menu .nav:active{transform:scale(.94)}
+#menu .nav.on,#menu .nav.active{background:linear-gradient(180deg,#ff3b3b,#8f0c12)!important;box-shadow:0 0 18px #ff2a2a88}
+/* الشريط العلوي: أحمر/أسود معدني */
+#menu .tb{background:linear-gradient(180deg,#000000e6,#00000000)}
+#menu .idcard{background:linear-gradient(135deg,#1a0a0cdd,#0b0c10dd)!important;border:1px solid #ff3b3b44!important;border-radius:14px!important}
+#menu .idcard .avatar{border:2px solid #ffcf4a!important;box-shadow:0 0 14px #ff3b3b66}
+#menu .idcard #lvl,#menu .idcard span{color:#ff3b3b!important}
+#menu #coins{text-shadow:0 0 10px #ffcf4a88}
+#menu .chip{background:linear-gradient(180deg,#1b1d25cc,#0c0d12cc)!important;border:1px solid #ffffff1a!important;border-radius:999px!important}
+#menu .ib{background:linear-gradient(180deg,#1b1d25dd,#0c0d12dd)!important;border:1px solid #ffffff1a!important;transition:transform .12s,box-shadow .2s}
+#menu .ib:hover{box-shadow:0 0 14px #ff3b3b55}
+#menu .ib:active{transform:scale(.92)}
+#menu .xpbar{background:#1a1a22!important;border-radius:6px}
+#menu .xpbar i{background:linear-gradient(90deg,#ff3b3b,#ffcf4a)!important;box-shadow:0 0 10px #ff3b3b88}
+/* القائمة الجانبية: أزرار داكنة بحواف حمراء، والمختار بيتلون أحمر */
+#nav{background:linear-gradient(180deg,#0b0c10e6,#0b0c10b3)!important;border:1px solid #ffffff14!important;border-radius:16px!important;box-shadow:0 10px 30px #000a}
+#nav button{background:linear-gradient(180deg,#1b1d25,#0c0d12)!important;border:1px solid #ffffff14!important;border-radius:12px!important;color:#c9ced9;transition:transform .12s,box-shadow .2s,background .2s}
+#nav button:hover{border-color:#ff3b3b88!important;box-shadow:0 0 14px #ff3b3b55}
+#nav button:active{transform:scale(.92)}
+#nav button.on,#nav button.active,#nav button[aria-current="true"]{background:linear-gradient(180deg,#ff3b3b,#8f0c12)!important;color:#fff;box-shadow:0 0 18px #ff2a2a88}
 </style>
 </head>
 <body>
@@ -473,6 +525,16 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <div class="sub" id="shAddMsg" style="margin-top:6px"></div>
     <h4>📦 عناصر المتجر (مسودات + منشورة)</h4>
     <div id="adShopList" class="lc"></div>
+    <h4>🎁 هدية للجميع</h4>
+    <div class="lc">
+      <label>العنوان (مثلاً احتفال رمضان)</label><input id="gTitle" value="احتفال رمضان" maxlength="40">
+      <label>تنتهي بعد (أيام، 0 = ما تنتهي)</label><input type="number" id="gDays" min="0" max="365" value="0">
+      <label>عملات لكل لاعب</label><input type="number" id="gCoins" min="0" max="100000" value="5000">
+      <label>عربيات</label><div id="gVeh" class="sub"></div>
+      <label>أسلحة</label><div id="gWep" class="sub"></div>
+      <button class="pbtn sm" id="gSend" style="margin-top:8px">🎁 أرسل الهدية للجميع</button>
+      <div class="sub" id="gMsg" style="margin-top:6px"></div>
+    </div>
     <button class="pbtn alt sm" id="adReset" style="margin-top:14px">إعادة ضبط تقدمي</button>
   </div>
   <div class="panel glass" id="pg-set">
@@ -539,6 +601,21 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <button id="retry" class="alt hidden">إعادة المحاولة</button>
 </div>
 
+<div id="intro" class="hidden">
+  <div class="in-logo">LAST <span>SIGNAL</span></div>
+  <div class="in-sub">آخر إشارة</div>
+  <div id="introTxt" class="in-txt">جاري فحص الملفات…</div>
+  <div class="in-bar"><i id="introBar"></i></div>
+  <div id="introPct">0%</div>
+</div>
+
+<div id="stAcc" class="hidden">
+  <div id="stAccLetter" class="ai-av">S</div>
+  <div class="ai-hi">مرحباً</div>
+  <div id="stAccName" class="ai-name"></div>
+  <button id="stAccGo" class="ai-go">🎮 ادخل اللعبة</button>
+</div>
+
 <div id="hud" class="hidden">
   <div id="info"></div>
   <div id="stick"><div id="knob"></div></div>
@@ -583,7 +660,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 import * as Net from './net.js';
 import {CHARS,buildCharacter,animateCharacter,setWeapon,applyOutfit} from './chars.js';
 import {loadModel} from './gltf.js';
-import {garageHTML,buyVehicle,GARAGE_CSS} from './garage.js';
+import {garageHTML,buyVehicle,GARAGE_CSS,VEHICLES} from './garage.js';
 import {Music} from './music.js';
 import {createLobby} from './lobby.js';
 import * as Cloud from './cloud.js';
@@ -655,6 +732,7 @@ $('eventsClear').onclick=()=>{ localStorage.ls_events='[]'; renderEvents(); };
 function renderAdmin(){
   renderAdminMedia();
   renderAdminShop();
+  renderGiftForm();
   const s=readSave();
   $('adName').textContent=localStorage.getItem('ls_name')||'لاعب';
   $('adLvl').textContent=getLevel(); $('adCoins').textContent=getCoins();
@@ -930,7 +1008,7 @@ $('joinOnline').onclick=async()=>{
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const UPDATE_FILES=['update.json','index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','clans.js','flags.png','rtc.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
+const UPDATE_FILES=['update.json','index.html','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','clans.js','flags.png','rtc.js','rtdb.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
 // GitHub Pages/raw ما بيرجعوا ترويسة CORS، فما نقدر نقرأ محتواهم من جوا تطبيق مثبّت.
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
@@ -1004,10 +1082,41 @@ async function checkUpdate(manual){
   try{ rem=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); }catch{ say('ما قدرنا نفحص التحديث — جرب تاني.'); return false; }
   let lv=(loc&&loc.v)||0; try{ lv=Math.max(lv,+localStorage.ls_upd_v||0); }catch{}
   if(!rem||!(rem.v>lv)){ say('أنت على آخر إصدار ✔'); return false; }
-  showUpdatePage(rem); return true;
+  if(manual){ showUpdatePage(rem); return true; }
+  scheduleUpdate(rem); return true;   // تحديث تلقائي: عداد 15 دقيقة، وبعدها تنفتح صفحة التحديث
+}
+/* ---- عداد التحديث: 15 دقيقة من أول ما يظهر، وبعدها تنفتح صفحة التحديث لوحدها ---- */
+const UPD_WAIT=15*60*1000;
+function scheduleUpdate(rem){
+  let sv=null; try{ sv=JSON.parse(localStorage.ls_upd_sched||'null'); }catch{}
+  let dl=(sv&&sv.v===rem.v)?sv.dl:0;
+  if(!dl){ dl=Date.now()+UPD_WAIT; try{ localStorage.ls_upd_sched=JSON.stringify({v:rem.v,dl}); }catch{} }
+  if(dl<=Date.now()){ showUpdatePage(rem); return; }      // المهلة خلصت من قبل
+  window.__updRem=rem; window.__updDl=dl; showUpdBanner();
+}
+function showUpdBanner(){
+  let b=$('updBanner');
+  if(!b){
+    b=document.createElement('div'); b.id='updBanner';
+    b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:490;background:#1d2a44f2;color:#fff;border:1px solid #ffb347;border-radius:14px;padding:8px 12px;font-size:13px;direction:rtl;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px #0008;max-width:94vw';
+    b.innerHTML='<span id="updCd" style="line-height:1.5"></span><button id="updNow" style="border:0;border-radius:10px;padding:6px 10px;background:#e02b2b;color:#fff;font-weight:700;font-family:inherit;white-space:nowrap">⬆️ حدّث الآن</button>';
+    document.body.appendChild(b);
+    $('updNow').onclick=()=>{ if(window.__updRem) showUpdatePage(window.__updRem); };
+  }
+  b.style.display='flex';
+  if(window.__updTicking) return; window.__updTicking=true;
+  const tick=()=>{
+    if(updShown||!window.__updRem){ window.__updTicking=false; return; }
+    const left=window.__updDl-Date.now();
+    if(left<=0){ window.__updTicking=false; showUpdatePage(window.__updRem); return; }
+    const m=Math.floor(left/60000), sec=Math.floor(left/1000)%60;
+    $('updCd').textContent='🔔 تحديث جديد (الإصدار '+window.__updRem.v+') بعد '+m+':'+String(sec).padStart(2,'0')+' — اللعبة بتتقفل وتتحدث. تقدر تضغط «حدّث الآن».';
+    setTimeout(tick,1000);
+  };
+  tick();
 }
 async function showUpdatePage(rem){
-  updShown=true;
+  updShown=true; const ub=$('updBanner'); if(ub) ub.style.display='none';
   try{ Cloud.signOut(); accUI(); }catch{}                       // الإصدار القديم يسجّل خروجه
   if(isl){ try{ await closeIsland(); }catch{} }
   const pg=$('updPage'); pg.style.display='block';
@@ -1028,6 +1137,29 @@ async function showUpdatePage(rem){
   };
   $('upSkip').onclick=()=>{ pg.style.display='none'; updShown=false; };
 }
+/* ---- شاشة البداية: 5 ثواني، وفي نفس الوقت تفحص الملفات. لو في تحديث، صفحة التحديث بتظهر فوقها ---- */
+(function(){
+  const intro=$('intro'), bar=$('introBar'), pct=$('introPct'), txt=$('introTxt');
+  if(!intro) return;
+  intro.classList.remove('hidden');
+  const t0=performance.now(), DUR=5000;
+  let animDone=false, finished=false;
+  const finish=()=>{ if(finished) return; finished=true; intro.classList.add('hidden'); afterIntro(); };
+  const tick=()=>{
+    const k=Math.min(1,(performance.now()-t0)/DUR);
+    bar.style.width=(k*100).toFixed(1)+'%'; pct.textContent=Math.round(k*100)+'%';
+    if(k<1) requestAnimationFrame(tick); else { animDone=true; if(checkedOk) finish(); }
+  };
+  let checkedOk=false;
+  requestAnimationFrame(tick);
+  // أمان: لو الفحص علّق، نفتح اللعبة بعد 12 ثانية بالكثير
+  setTimeout(finish,12000);
+  checkUpdate(false).then(found=>{
+    checkedOk=true;
+    if(found){ txt.textContent='فيه تحديث جديد'; finish(); }
+    else { txt.textContent=Net.isNative()?'جاري التحميل…':!navigator.onLine?'بدون نت — نفحص التحديث لما يرجع النت':'أنت على آخر إصدار ✔'; if(animDone) finish(); }
+  }).catch(()=>{ checkedOk=true; txt.textContent='ما قدرنا نفحص التحديث'; if(animDone) finish(); });
+})();
 $('updCheck').onclick=()=>{ $('ver').textContent='جاري الفحص…'; checkAppUpdate(true); }; $('openDl').onclick=()=>go('dl'); $('netChk').onclick=async()=>{ const o=$('netOut'); o.textContent='جاري الفحص… (حوالي 15 ثانية)'; try{ const {netDiag}=await import('./rtc.js'); o.textContent=(await netDiag(Media.config.ice||[])).join('\n'); }catch(e){ o.textContent='فشل الفحص: '+e; } };
 
 /* ---- تحديث التطبيق الكامل (APK) من داخل اللعبة ----
@@ -1427,7 +1559,7 @@ const readProf=()=>{ try{ return JSON.parse(localStorage.ls_prof||'{}'); }catch{
 const charName=k=>{ const c=CHARS[k]||CHARS.rmox; return c.name+' — '+c.ar+'، '+c.role; };
 let mailTab='inbox', frPending=0;
 const inboxSeen=()=>+localStorage.ls_inbox_seen||0;
-const unreadInbox=()=>(Media.config.inbox||[]).filter(m=>m.ts>inboxSeen()).length;
+const unreadInbox=()=>(Media.config.inbox||[]).filter(m=>m.ts>inboxSeen()).length+giftsCache.length;
 function badge(el,n){ el.textContent=n>9?'9+':n; el.classList.toggle('hidden',!n); }
 function badges(){ badge($('inbBdg'),unreadInbox()); badge($('frBdg'),frPending); badge($('mailBdg'),unreadInbox()+frPending); }
 $('bMail').onclick=()=>go(page==='mail'?'home':'mail');
@@ -1510,19 +1642,20 @@ async function openClans(){
     if(!await hasNet()){ fail('🌐 ماب الكلانات محتاج إنترنت — اتصل وجرب تاني'); islBusy=false; return; }
     islStep(25,'تحميل محرك 3D…');
     await ensureFile('clans.js');   // اللي حدّث من نسخة قديمة ما نزّل clans.js لأن قايمة ملفات النسخة القديمة ما فيها
+    await ensureFile('rtdb.js');    // الاتصال عبر Realtime Database (ملف جديد)
     const [THREE,{createClans}]=await Promise.all([loadThree(),import('./clans.js')]);
     islStep(55,'جاري تجهيز الحساب…');
     const myPid=await Cloud.myId(); if(!myPid)throw new Error('OFFLINE');
     islStep(70,'بناء الأرض…'); await new Promise(r=>setTimeout(r,30));
     const nm=(localStorage.ls_name||$('pname').value||'لاعب').slice(0,12);
     $('menu').classList.add('hidden'); if(lobby)lobby.pause(); try{Media.Songs.scale=.3; Media.Songs.apply();}catch{}
-    isl=createClans(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,garage:{coins:getCoins,add:addCoins,log:logEvent,refresh:refreshTop},quality:SET.q,myPid,ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
+    isl=createClans(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,ownedModel:(typeof ownedModel==='function'?ownedModel:null),garage:{coins:getCoins,add:addCoins,log:logEvent,refresh:refreshTop},quality:SET.q,myPid,ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
     isl.onExit=closeIsland; isl.onLost=m=>{ closeIsland().then(()=>islToast(m)); };
     islStep(88,'تحميل الكلانات…');
     await isl.ready;
     islStep(100); load.classList.add('hidden'); logEvent('⚔️ دخلت ماب الكلانات');
   }catch(e){
-    const m=e&&e.message, t=m==='DENIED'?'قاعدة البيانات رافضة — انشر قواعد Firestore الجديدة (FIREBASE.md)':(m==='OFFLINE'||/HTTP_|fetch|Failed/i.test(m||''))?'🌐 ما قدرنا نتصل بالإنترنت — جرب تاني':'تعذّر فتح ماب الكلانات';
+    const m=e&&e.message, t=m==='DENIED'?'قاعدة البيانات رافضة — انشر قواعد Firestore الجديدة (FIREBASE.md)':(m==='OFFLINE'||/HTTP_|fetch|Failed/i.test(m||''))?'🌐 ما قدرنا نتصل بالإنترنت — جرب تاني':'تعذّر فتح ماب الكلانات ('+(m||'?').slice(0,80)+')';
     fail(t);
   }
   islBusy=false;
@@ -1572,8 +1705,14 @@ async function renderMail(){
   const box=$('mailBody'), my=mailTab; box.innerHTML='';
   if(my==='inbox'){
     const list=[...(Media.config.inbox||[])].sort((a,b)=>b.ts-a.ts), seen=inboxSeen();
-    if(!list.length)return note(box,'ما في رسائل جديدة. إعلانات الإدارة بتجي هنا.');
+    const gl=(await giftsPending()).list;
+    if(!list.length&&!gl.length)return note(box,'ما في رسائل جديدة. إعلانات الإدارة والهدايا بتجي هنا.');
     const g=document.createElement('div'); g.className='mgrid';
+    gl.forEach(gf=>{ const d=document.createElement('div'); d.className='mc new';
+      const parts=[]; if(gf.coins) parts.push('💰 '+gf.coins+' عملة'); if(gf.vehicles.length) parts.push('🚗 '+gf.vehicles.length+' عربية'); if(gf.weapons.length) parts.push('🔫 '+gf.weapons.length+' سلاح');
+      d.innerHTML='<b>🎁 '+esc(gf.title)+'</b><div class="t">'+(gf.exp?'تنتهي: '+new Date(gf.exp).toLocaleDateString('ar'):'هدية من الإدارة')+'</div><div class="x">'+esc(parts.join(' • ')||'هدية')+'</div><button class="pbtn sm" style="margin-top:6px">✔ استلم</button>';
+      d.querySelector('button').onclick=async()=>{ const r=await claimGift(gf.id); if(r){ renderMail(); badges(); } };
+      g.appendChild(d); });
     list.forEach(m=>{ const d=document.createElement('div'); d.className='mc'+(m.ts>seen?' new':''); d.innerHTML='<b>'+(m.ts>seen?'🆕 ':'📢 ')+esc(m.title)+'</b><div class="t">'+new Date(m.ts).toLocaleString('ar')+'</div><div class="x">'+esc(m.text)+'</div>'; g.appendChild(d); });
     box.appendChild(g);
     localStorage.ls_inbox_seen=String(Math.max(...list.map(m=>m.ts))); badges();
@@ -1739,7 +1878,62 @@ $('spGoogle').onclick=async()=>{
   try{ await Cloud.signInGoogle(); accUI(); closeSplash(); await cloudSync(); }catch(e){ spMsg(Cloud.errText(e)); }
   $('spGoogle').disabled=false;
 };
-if(!Cloud.user()){ splash.classList.remove('hidden'); applySplash(); pullMedia(); }
+/* ---- هدايا الإدارة: كل لاعب يستلم الهدايا الجديدة مرة وحدة، أول ما يدخل اللعبة ---- */
+const GIFT_WEAPONS=[['pistol','مسدس'],['rifle','بندقية'],['sniper','قناصة'],['knife','سكين']];
+function giftPop(t){ const d=document.createElement('div'); d.textContent=t; d.style.cssText='position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:600;background:#7a1a1a;color:#fff;padding:12px 20px;border-radius:14px;font-size:15px;text-align:center;max-width:86vw;box-shadow:0 6px 22px #000a'; document.body.appendChild(d); setTimeout(()=>d.remove(),4500); }
+/* الهدايا بتوصل البريد (تبويب الوارد). اللاعب يضغط «استلم» وتنضاف. المستلم بيتسجل محلياً لكل حساب */
+let giftsCache=[];
+const giftClaimedKey=uid=>'ls_gift_claimed_'+uid;
+async function giftsPending(){
+  let uid=null; try{ uid=(await Cloud.identity()).uid; }catch{ return {uid:null,list:[]}; }
+  let claimed={}; try{ claimed=JSON.parse(localStorage.getItem(giftClaimedKey(uid))||'{}'); }catch{}
+  let all=[]; try{ all=await Cloud.fetchGifts(); }catch{ return {uid,list:giftsCache}; }
+  const now=Date.now();
+  const list=all.filter(g=>!claimed[g.id] && (!g.exp || g.exp>now) && (!g.to || !g.to.length || g.to.includes(uid)));
+  giftsCache=list; return {uid,list};
+}
+async function refreshGiftBadge(){ try{ await giftsPending(); }catch{} badges(); }
+async function claimGift(id){
+  const {uid,list}=await giftsPending(); const g=list.find(x=>x.id===id); if(!g||!uid) return null;
+  if(g.coins) addCoins(g.coins);
+  try{ const o=JSON.parse(localStorage.ls_garage||'{}'); for(const v of g.vehicles) o[v]=1; localStorage.ls_garage=JSON.stringify(o); }catch{}
+  try{ const s=readSave(); s.owned=s.owned||{}; for(const w of g.weapons) s.owned[w]=1; localStorage.ls_save=JSON.stringify(s); }catch{}
+  try{ const c=JSON.parse(localStorage.getItem(giftClaimedKey(uid))||'{}'); c[id]=1; localStorage.setItem(giftClaimedKey(uid),JSON.stringify(c)); }catch{}
+  refreshTop(); logEvent('🎁 استلمت هدية: '+g.title); giftPop('🎁 استلمت: '+g.title);
+  return g;
+}
+function renderGiftForm(){
+  const v=$('gVeh'), w=$('gWep'); if(!v||!w||v.dataset.ready) return; v.dataset.ready='1';
+  v.innerHTML=VEHICLES.map(x=>'<label style="display:inline-flex;gap:4px;margin:3px 6px 3px 0"><input type="checkbox" value="'+x.id+'">'+x.n+'</label>').join('')||'—';
+  w.innerHTML=GIFT_WEAPONS.map(([k,n])=>'<label style="display:inline-flex;gap:4px;margin:3px 6px 3px 0"><input type="checkbox" value="'+k+'">'+n+'</label>').join('');
+}
+$('gSend').onclick=async()=>{
+  const msg=t=>$('gMsg').textContent=t;
+  const title=$('gTitle').value.trim()||'هدية';
+  const coins=Math.max(0,Math.min(100000,+$('gCoins').value||0));
+  const vehicles=[...document.querySelectorAll('#gVeh input:checked')].map(i=>i.value);
+  const weapons=[...document.querySelectorAll('#gWep input:checked')].map(i=>i.value);
+  if(!coins&&!vehicles.length&&!weapons.length){ msg('اختار شي للهدية'); return; }
+  if(!confirm('ترسل «'+title+'» للاعبين المتصلين الآن بس؟')) return;
+  msg('جاري الإرسال…');
+  try{ const on=await Social.onlineNow(200); const to=[...new Set(on.map(r=>r.uid).filter(Boolean))]; if(!to.length){ msg('ما في لاعبين متصلين الآن'); return; } await Cloud.sendGift({title,coins,vehicles,weapons,days:+$('gDays').value||0,to}); msg('✔ اتبعتت لـ '+to.length+' لاعب متصل الآن'); }
+  catch(e){ msg('تعذّر الإرسال: '+(e.message||e)); }
+};
+
+/* بعد شاشة البداية: لو الحساب مسجّل وصالح → شاشة الحساب القصيرة ثم اللعبة. غير كده → شاشة تسجيل الدخول */
+async function afterIntro(){
+  if(updShown) return;
+  refreshGiftBadge();
+  const u=Cloud.user(); let verified=false;
+  if(u){ try{ const id=await Cloud.identity(); verified=(id&&id.uid===u.uid); }catch{} }
+  if(!verified){ splash.classList.remove('hidden'); applySplash(); pullMedia(); return; }
+  const who=$('stAccName'); const nm=(u.email||'').split('@')[0]||'Survivor';
+  who.textContent=nm; $('stAccLetter').textContent=nm.charAt(0).toUpperCase();
+  $('stAcc').classList.remove('hidden');
+  const enter=()=>{ if(!$('stAcc').classList.contains('hidden')){ $('stAcc').classList.add('hidden'); } };
+  $('stAccGo').onclick=enter;
+  setTimeout(enter,2500);
+}
 fetch('./version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{ $('spVer').textContent='v'+j.v; }).catch(()=>{});
 accUI(); cloudSync();
 setInterval(cloudSync,30000); addEventListener('online',cloudSync);
@@ -1790,6 +1984,47 @@ function runGame(THREE){
   }
   function scaleUV(g,s){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*s,uv.getY(i)*s);return g;}
   const cs=(m)=>{m.castShadow=true;m.receiveShadow=true;return m;};
+  /* أداء: دمج القطع الثابتة جوه مجموعة (بيت/مخزن) حسب الخامة — نفس الشكل بالظبط، بس رسمة وحدة لكل خامة بدل عشرات.
+     (البيت كان 60–90 قطعة ← حوالي 7) — ما بيلمس أي قطعة ليها اسم أو userData أو مصفوفة خامات */
+  function mergeStatic(g){
+    g.updateMatrixWorld(true);
+    const inv=new THREE.Matrix4().copy(g.matrixWorld).invert(), buckets=new Map(), rel=new THREE.Matrix4();
+    g.traverse(o=>{
+      if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||o.name||Object.keys(o.userData).length||!o.visible)return;
+      const ge=o.geometry; if(!ge||!ge.attributes.position||!ge.attributes.normal||ge.morphAttributes.position)return;
+      const key=[o.material.uuid,o.castShadow?1:0,o.receiveShadow?1:0,ge.attributes.uv?1:0].join('|');
+      (buckets.get(key)||buckets.set(key,[]).get(key)).push(o);
+    });
+    for(const list of buckets.values()){
+      if(list.length<2)continue;
+      const parts=list.map(o=>{ rel.multiplyMatrices(inv,o.matrixWorld); const c=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()); c.applyMatrix4(rel); return c; });
+      const hasUV=!!parts[0].attributes.uv; let n=0; for(const c of parts)n+=c.attributes.position.count;
+      const P=new Float32Array(n*3), N=new Float32Array(n*3), U=hasUV?new Float32Array(n*2):null; let off=0;
+      for(const c of parts){ const k=c.attributes.position.count, cp=c.attributes.position, cn=c.attributes.normal, cu=c.attributes.uv;
+        for(let i=0;i<k;i++){ const j=off+i; P[j*3]=cp.getX(i); P[j*3+1]=cp.getY(i); P[j*3+2]=cp.getZ(i); N[j*3]=cn.getX(i); N[j*3+1]=cn.getY(i); N[j*3+2]=cn.getZ(i); if(U){ U[j*2]=cu.getX(i); U[j*2+1]=cu.getY(i); } }
+        off+=k; c.dispose(); }
+      const mg=new THREE.BufferGeometry(); mg.setAttribute('position',new THREE.BufferAttribute(P,3)); mg.setAttribute('normal',new THREE.BufferAttribute(N,3)); if(U)mg.setAttribute('uv',new THREE.BufferAttribute(U,2));
+      mg.computeBoundingSphere(); mg.computeBoundingBox();
+      const m=new THREE.Mesh(mg,list[0].material); m.castShadow=list[0].castShadow; m.receiveShadow=list[0].receiveShadow; m.renderOrder=list[0].renderOrder; g.add(m);
+      for(const o of list){ o.parent.remove(o); o.geometry.dispose(); }
+    }
+  }
+  /* أداء: لمبات البيوت كانت ~17 ضوء شغالة كلها في نفس الوقت (الجوال بيحسبها كلها لكل بكسل).
+     هسي بتتسجل كنقاط، و4 أضواء بس بتنتقل للبيوت الأقرب ليك — نفس الإضاءة جوه البيت اللي إنت فيه/جنبه */
+  const lampSpots=[], lampPool=[];
+  function lampsToSpots(g){
+    g.updateMatrixWorld(true); const ls=[];
+    g.traverse(o=>{ if(o.isPointLight)ls.push(o); });
+    for(const l of ls){ const p=new THREE.Vector3(); l.getWorldPosition(p); lampSpots.push({p,color:l.color.getHex(),i:l.intensity,dist:l.distance,decay:l.decay}); l.parent.remove(l); }
+  }
+  let lampT=1;
+  function updateLamps(dt,cam){
+    if((lampT+=dt)<.25||!lampPool.length)return; lampT=0;
+    const near=lampSpots.map(s=>[s,s.p.distanceToSquared(cam)]).sort((a,b)=>a[1]-b[1]);
+    for(let k=0;k<lampPool.length;k++){ const L=lampPool[k], e=near[k];
+      if(e&&e[1]<90*90){ const s=e[0]; L.position.copy(s.p); L.color.setHex(s.color); L.intensity=s.i; L.distance=s.dist; L.decay=s.decay; }
+      else L.intensity=0; }
+  }
   const envMats=[];
 
   const wallCache={};
@@ -2034,6 +2269,7 @@ function runGame(THREE){
     const topBeam=cs(new THREE.Mesh(new THREE.BoxGeometry(doorW+postW*2,.18,.16),woodDark)); topBeam.position.set(0,postH+.09,d/2); g.add(topBeam);
     void doorMat;
     const step=cs(new THREE.Mesh(new THREE.BoxGeometry(2.2,.08,1),concrete)); step.position.set(0,.04,d/2+.5); g.add(step);
+    lampsToSpots(g); mergeStatic(g);
     scene.add(g);
     for(const [m,pad] of walls)camBlocks.push(addCollider(m,pad));
     return g;
@@ -2101,6 +2337,7 @@ function runGame(THREE){
     for(let i=0;i<4;i++){ const cr=cs(new THREE.Mesh(new THREE.BoxGeometry(1,1,1),crateMat)); cr.position.set(w/2-1.5-i%2*1.3,.5,d/2-1.5-((i/2)|0)*1.3); g.add(cr); addCollider(cr,.05); }   // الصناديق الداخلية كان بدون تصادم
     // مدخنة على السطح
     const ch=cs(new THREE.Mesh(boxUV(new THREE.CylinderGeometry(.4,.45,3,10),.8,2.2,.8),metalMat)); ch.position.set(w*.3,h+1.6,-d*.25); g.add(ch);
+    lampsToSpots(g); mergeStatic(g);
     scene.add(g); houses.push({x1:foot.x1+.4,x2:foot.x2-.4,z1:foot.z1+.4,z2:foot.z2-.4});   // بصمة الداخل الحقيقية (للكشف عن الدخول)
     return g;
   }
@@ -2111,7 +2348,8 @@ function runGame(THREE){
   }
   warehouse({x:210,z:163,w:22,d:16,h:8});                       // الباب جنوب → على الطريق الفرعي
   warehouse({x:245,z:198,w:16,d:20,h:7,rot:-Math.PI/2});     // الباب غرب → على ساحة المنطقة
-  warehouse({x:200,z:200,w:14,d:12,h:6,rot:Math.PI});         // الباب شمال → على الطريق الفرعي
+  warehouse({x:200,z:200,w:14,d:12,h:6,rot:Math.PI});
+  for(let k=0;k<Math.min(4,lampSpots.length);k++){ const L=new THREE.PointLight(0xffdca8,0,10,2); lampPool.push(L); scene.add(L); }         // الباب شمال → على الطريق الفرعي
   // سياج شبكي حول المنطقة الصناعية
   const fenceMat=new THREE.MeshStandardMaterial({color:0x9aa0a6,roughness:.6,metalness:.4,transparent:true,opacity:.55,side:THREE.DoubleSide});
   function fenceLine(x1,z1,x2,z2){
@@ -2251,6 +2489,7 @@ function runGame(THREE){
       const hd=cs(new THREE.Mesh(new THREE.BoxGeometry(c.W,.42,.08),pm)); hd.position.set(0,1.4,-.2); g.add(hd);
     }
     g.position.set(o.x,0,o.z); g.rotation.y=o.rot||0; if(o.tilt)g.rotation.z=o.tilt;
+    if(o.detached)return g;   // موديل بس (لخريطة الكلانات): ما يتسجلش كعربية في الخريطة الرئيسية
     scene.add(g);
     const len=c.hl-c.tl, r=c.W/2+.05, e=len/2-r;
     return addVehicle(g,o.name||{sedan:'صالون',suv:'دفع رباعي',pickup:'بوكس'}[type],[-e,0,e],r,top,{sedan:19,suv:17,pickup:16}[type]);
@@ -2288,7 +2527,9 @@ function runGame(THREE){
     const rh=cs(new THREE.Mesh(new THREE.SphereGeometry(.13,12,10),new THREE.MeshStandardMaterial({color:0x9a6a44,roughness:.8}))); rh.position.set(0,1.58,-.2); rd.add(rh);
     for(const sd of[-1,1]){ const th=cs(new THREE.Mesh(new THREE.BoxGeometry(.13,.14,.5),rid)); th.position.set(sd*.17,.95,-.1); rd.add(th); const ar=cs(new THREE.Mesh(new THREE.BoxGeometry(.09,.09,.5),rid)); ar.position.set(sd*.25,1.18,.1); ar.rotation.x=-.5; rd.add(ar); }
     rd.visible=false; g.add(rd); g.userData.rider=rd;
-    g.position.set(o.x,0,o.z); g.rotation.y=o.rot||0; scene.add(g);
+    g.position.set(o.x,0,o.z); g.rotation.y=o.rot||0;
+    if(o.detached)return g;
+    scene.add(g);
     return addVehicle(g,o.name||'موتر',[-.55,0,.55],.42,1.3,o.max||24);
   }
   // تفاصيل تويوتا: شعار، جنوط بأشعة، شبك، حواف، سقف بحواجز، غطاء صندوق — عشان تقرب من صور العربيات الحقيقية
@@ -2377,6 +2618,14 @@ function runGame(THREE){
     };
     for(const k in GV){ if(!own[k])continue; const g=GV[k].mk(), v=cars.find(q=>q.g===g); if(v)v.id=GV[k].id; }
   }
+  /* موديلات المعرض لخريطة الكلانات (بدون تسجيل في الخريطة الرئيسية) */
+  const ownedModel=id=>{
+    if(id==='corolla')return toyotaDetail(car('sedan',{detached:1,x:0,z:0,rot:0,color:0xf1f1f3,clean:1,plate:'OMDURMAN',name:'تويوتا كورولا'}),'corolla');
+    if(id==='hilux')return toyotaDetail(car('pickup',{detached:1,x:0,z:0,rot:0,color:0xcdb687,clean:1,plate:'OMDURMAN',name:'تويوتا هايلكس'}),'hilux');
+    if(id==='moto_red')return moto({detached:1,x:0,z:0,rot:0,color:0xc4222b,bag:true,plate:'خرطوم ١٢٣٤',name:'موتر خرطوم'});
+    if(id==='moto_sand')return moto({detached:1,x:0,z:0,rot:0,color:0xc9b48a,plate:'SUDAN',name:'موتر صحراء'});
+    return null;
+  };
   /* ---------- السوق الشعبي (أم درمان): منطقة آمنة فيها تجار ---------- */
   const SOUQ={x:-70,z:-120,R:24}, vendors=[];
   {
@@ -2432,7 +2681,7 @@ function runGame(THREE){
       pts.push([x,z,.8+rnd()*1.1,rnd()*6.28]);
     }
     const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.22,.38,3,7),new THREE.MeshStandardMaterial({color:0x4b3624,roughness:1}),N);
-    const cones=[0,1,2].map(i=>new THREE.InstancedMesh(new THREE.ConeGeometry(2.2-i*.55,3.6-i*.4,8),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}),N));
+    const cones=[0,1,2].map(i=>new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.5-i*.25,1),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}),N));
     const m=new THREE.Matrix4(), q=new THREE.Quaternion(), col=new THREE.Color();
     pts.forEach(([x,z,s,r],i)=>{
       q.setFromEuler(new THREE.Euler(0,r,0));
@@ -3229,6 +3478,8 @@ function runGame(THREE){
     ctx.fillStyle='#3ddc84'; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(0,-7); ctx.lineTo(5,6); ctx.lineTo(0,3); ctx.lineTo(-5,6); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
+  // علامة البنق: أخضر ≤150ms، أصفر ≤300ms، أحمر غير كده
+  const pingTag=ms=>{ const c=ms<=150?'#3ddc84':ms<=300?'#f5c542':'#ff5a5a'; return ` | <span style="color:${c}">📶 ${ms} ms</span>`; };
   function loop(now){
     requestAnimationFrame(loop);
     if(SET.fps===30&&now-last<29)return;   // سقف 30 إطار لتوفير البطارية
@@ -3316,6 +3567,7 @@ function runGame(THREE){
     torch.position.set(player.position.x,player.position.y+1.6,player.position.z);
     torch.target.position.set(player.position.x+Math.sin(player.rotation.y)*10,.5,player.position.z+Math.cos(player.rotation.y)*10);
 
+    updateLamps(dt,camera.position);
     if(++shF>=(fps>=75?3:2)){ shF=0; renderer.shadowMap.needsUpdate=true; }   // الظل ما يتحدث كل إطار
     renderer.render(scene,camera);
     drawRadar();
@@ -3326,7 +3578,7 @@ function runGame(THREE){
         if(!SET.adapt)r=PR_MAX;
         else if(fps<tg*.88)r=Math.max(.5,prNow-.12); else if(fps>=tg*.97&&prNow<PR_MAX)r=Math.min(PR_MAX,prNow+.06);
         if(Math.abs(r-prNow)>.01){ prNow=r; renderer.setPixelRatio(r); renderer.setSize(innerWidth,innerHeight); } }
-      const st={solo:'',connecting:' | جاري الاتصال…',online:(net&&net.mode==='online-rtc'?' | أونلاين 🌍':' | أونلاين محلي ✓'),reconnecting:' | إعادة الاتصال…',error:' | خطأ اتصال',full:' | الغرفة ممتلئة'}[netState];
+      const st={solo:'',connecting:' | جاري الاتصال…',online:(net&&net.mode==='online-rtc'?' | أونلاين 🌍':' | أونلاين محلي ✓'),reconnecting:' | إعادة الاتصال…',error:' | خطأ اتصال',full:' | الغرفة ممتلئة'}[netState]+(netState==='online'&&globalThis.__ping!=null&&Date.now()-(globalThis.__pingT||0)<5000?pingTag(globalThis.__ping):'');
       $('info').innerHTML=`${CHARS[selected].name} | FPS ${fps} | ${h>0.02?'DAY':'NIGHT'}${net?' | لاعبون '+(remotes.size+1):''}${st}${net?'<br>'+net.label:''}`;
     }
   }
