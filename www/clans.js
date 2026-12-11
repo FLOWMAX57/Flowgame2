@@ -423,7 +423,7 @@ export function createClans(THREE, o) {
   function renderPlot(cid, data) {
     const old = plots.get(cid); if (old && old.g) { scene.remove(old.g); old.g.traverse(m => { if (m.geometry) m.geometry.dispose(); }); }
     const i = +cid.slice(1), c = plotCenter(i), g = new THREE.Group(); g.position.set(c.x, 0, c.z);
-    const rec = { g, data, t: performance.now(), cols: [], towers: [], houses: [], proc: [], cloths: [], stores: [], clinics: [], traps: [] };
+    const rec = { g, data, t: performance.now(), cols: [], towers: [], houses: [], proc: [], cloths: [], stores: [], clinics: [], traps: [], cars: [] };
     if (data) {
       const tint = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), new THREE.MeshBasicMaterial({ color: new THREE.Color(data.color || '#888'), transparent: true, opacity: .16, depthWrite: false }));
       tint.rotation.x = -Math.PI / 2; tint.position.y = .03; g.add(tint);
@@ -432,7 +432,7 @@ export function createClans(THREE, o) {
         if (type === 'car') {   // عربية لاعب من المعرض: برا السور، وكل اللاعبين بيشوفوها
           const mid = String(ex || '').split('|')[1];
           const cm = (ownedModel && ownedModel(mid)) || simpleCar(THREE, mid);
-          if (cm) { cm.position.set(bx, 0, bz); g.add(cm); }
+          if (cm) { cm.position.set(bx, 0, bz); g.add(cm); rec.cars.push({ x: c.x + bx, z: c.z + bz, m: cm }); }
           continue;
         }
         if (!BUILDS[type]) continue; const m = buildMesh(type, data.color, data.flag); m.position.set(bx, 0, bz); m.rotation.y = (r | 0) * Math.PI / 2; g.add(m);
@@ -464,11 +464,15 @@ export function createClans(THREE, o) {
 
   /* ---- شبكة ---- */
   let rtc = null, roomName = '', live = true, speak = {};
+  function ttlUpd() {
+    if (!rtc || !$('.ttl')) return;
+    $('.ttl').textContent = '⚔️ ' + roomName + ' • ' + (rtc.connectedCount() + 1) + ' لاعب' + (globalThis.__ping != null && Date.now() - (globalThis.__pingT || 0) < 5000 ? ' • 📶 ' + globalThis.__ping + ' ms' : '');
+  }
   function chips() {
     const box = $('.ipeers'); if (!rtc) { box.innerHTML = ''; return; }
     const rows = [o.me.name + ' (أنا)']; for (const [pid, p] of rtc.peers) rows.push((p.connected ? '👤 ' : '… ') + p.info.name + (others.get(pid) && others.get(pid).enemy ? ' ⚔️' : ''));
     box.innerHTML = rows.map(t => `<span>${esc(t)}</span>`).join('');
-    $('.ttl').textContent = '⚔️ ' + roomName + ' • ' + (rtc.connectedCount() + 1) + ' لاعب' + (globalThis.__ping != null ? ' • 📶 ' + globalThis.__ping + ' ms' : '');
+    ttlUpd();
   }
   const gone = pid => { const r = others.get(pid); if (!r) return; scene.remove(r.a); others.delete(pid); chips(); };
   async function connect() {
@@ -841,7 +845,9 @@ export function createClans(THREE, o) {
       if (ghost) { actsEl.innerHTML = '<button data-z="ghostno">✕ إلغاء البناء</button>'; actSig = 'g'; return; }
       if (up.on) list.push(['scope', up.scope ? '🔙 رجّع النظر' : '🔭 منظار'], ['down', '⬇️ نزول']);
       else if (inh.on) { if (nearBed()) list.push(['sleep', inh.sleep > 0 ? '💤 نايم…' : '🛏 نام']); list.push(['leavehouse', '🚪 اطلع من البيت']); }
+      else if (drv.on) list.push(['driveout', '⬇️ انزل من العربية']);
       else {
+      { const nc = nearCar(); if (nc) list.push(['drivein', '🚗 اركب العربية']); }
       if (inMyPlot()) { list.push(['upgrade', '🛠 طوّر ' + WEAPONS[wpn.eq].n]); if (Object.keys(WEAPONS).filter(k => wpn.lv[k]).length > 1) list.push(['cycle', '🔁 بدّل السلاح']); }
       if (nearOwnTower()) list.push(['climb', '🪜 اطلع البرج']);
       if (nearOwnHouse()) list.push(['enter', '🚪 ادخل البيت']);
@@ -872,7 +878,7 @@ export function createClans(THREE, o) {
     else if (d.g === 'ok') confirmBuild(); else if (d.g === 'rot') { if (ghost) ghost.r = (ghost.r + 1) & 3; } else if (d.g === 'no') cancelGhost();
     else if (d.z) {
       const z = d.z;
-      if (z === 'climb') climbUp(); else if (z === 'down') climbDown(); else if (z === 'enter') enterHouse(); else if (z === 'leavehouse') leaveHouse();
+      if (z === 'climb') climbUp(); else if (z === 'down') climbDown(); else if (z === 'enter') enterHouse(); else if (z === 'leavehouse') leaveHouse(); else if (z === 'drivein') boardCar(); else if (z === 'driveout') exitCar();
       else if (z === 'refine') refine('refin'); else if (z === 'mill') refine('mill'); else if (z === 'ammo') refine('factory');
       else if (z === 'ghostno') cancelGhost();
       else if (z === 'upgrade') upgradeWeapon(); else if (z === 'cycle') cycleWeapon();
@@ -951,6 +957,39 @@ export function createClans(THREE, o) {
     } catch (e) { say('تعذّر الحفظ: ' + e.message, 2500); }
   }
 
+  /* ---- العربيات: تركب وتسوق في أي أرض (محلي للجلسة، ما بتتحفظ مكانها) ---- */
+  const drv = { on: false, c: null, x: 0, z: 0, ry: 0, sp: 0 };
+  function nearCar() {
+    let best = null, bd = 3.2;
+    for (const rec of plots.values()) for (const c of rec.cars || []) { const d = Math.hypot(c.x - me.x, c.z - me.z); if (d < bd) { bd = d; best = c; } }
+    return best;
+  }
+  function boardCar() {
+    const c = nearCar(); if (!c || drv.on || up.on || inh.on || ghost || dead) return;
+    drv.on = true; drv.c = c; drv.x = c.x; drv.z = c.z; drv.ry = me.ry; drv.sp = 0;
+    scene.attach(c.m); c.m.position.set(c.x, 0, c.z); c.m.rotation.y = drv.ry;
+    say('🚗 ركبت — W/S تحرك، A/D توجيه', 2200);
+  }
+  function exitCar() {
+    if (!drv.on) return;
+    const side = drv.ry + Math.PI / 2;
+    me.x = drv.x + Math.sin(side) * 2.6; me.z = drv.z + Math.cos(side) * 2.6; me.vx = me.vz = 0; me.v = 0;
+    drv.c.x = drv.x; drv.c.z = drv.z; drv.c.m.position.set(drv.x, 0, drv.z);
+    drv.on = false; drv.c = null; drv.sp = 0; me.a.visible = !dead && !inh.on; cam.on = 0;
+    say('⬇️ نزلت من العربية', 1500);
+  }
+  function drivingStep(dt, ix, iy) {
+    const fw = -iy, target = fw > .1 ? 14 : fw < -.1 ? -6 : 0;
+    drv.sp += (target - drv.sp) * Math.min(1, dt * (Math.abs(target) > Math.abs(drv.sp) ? 2.2 : 3.5));
+    if (Math.abs(drv.sp) > .3) drv.ry += ix * dt * 1.9 * (drv.sp > 0 ? 1 : -1) * Math.min(1, Math.abs(drv.sp) / 6);
+    const nx = drv.x + Math.sin(drv.ry) * drv.sp * dt, nz = drv.z + Math.cos(drv.ry) * drv.sp * dt;
+    const [cx, cz] = collide(nx, nz);
+    if (!inMap(cx, cz)) drv.sp = 0;
+    else { if (cx !== nx || cz !== nz) drv.sp *= .2; drv.x = cx; drv.z = cz; }
+    drv.c.x = drv.x; drv.c.z = drv.z; drv.c.m.position.set(drv.x, 0, drv.z); drv.c.m.rotation.y = drv.ry;
+    me.x = drv.x; me.z = drv.z; me.ry = drv.ry; me.vx = Math.sin(drv.ry) * drv.sp; me.vz = Math.cos(drv.ry) * drv.sp; me.v = Math.abs(drv.sp);
+  }
+
   /* ---- الحلقة ---- */
   const cam = { p: new THREE.Vector3(), t: new THREE.Vector3(), on: 0 }, tmp = new THREE.Vector3();
   let raf = 0, last = performance.now(), sendT = 0, mapT = 0, uiT = 0, nearT = 0, warT = 0, towerT = 0;
@@ -968,7 +1007,7 @@ export function createClans(THREE, o) {
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     let ix = jx + ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0), iy = jy + ((keys.KeyS || keys.ArrowDown) ? 1 : 0) - ((keys.KeyW || keys.ArrowUp) ? 1 : 0);
     const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
-    if (dead > 0) { dead -= dt; ix = iy = 0; up.on = false; up.scope = false; if (inh.on) leaveHouse(); if (dead <= 0) { dead = 0; hp = MAX_HP; const h = home(); me.x = h.x + 2; me.z = h.z + 3; cam.on = 0; resUI(); say('رجعت لأرضكم', 1500); } }
+    if (dead > 0) { dead -= dt; ix = iy = 0; if (drv.on) exitCar(); up.on = false; up.scope = false; if (inh.on) leaveHouse(); if (dead <= 0) { dead = 0; hp = MAX_HP; const h = home(); me.x = h.x + 2; me.z = h.z + 3; cam.on = 0; resUI(); say('رجعت لأرضكم', 1500); } }
     // لو اتحركت من البرج بأي طريقة (زيارة/تيليبورت) نزّلك
     if (up.on && (Math.abs(me.x - up.tx) > .6 || Math.abs(me.z - up.tz) > .6)) climbDown();
     // فوق البرج وقت الصعود/النزول: ما تتحرك
@@ -982,10 +1021,11 @@ export function createClans(THREE, o) {
     if (up.on || me.y > .05) { me.x += me.vx * dt; me.z += me.vz * dt; }   // فوق/طالع البرج: بدون تصادم مع جسمه
     else if (inh.on) { me.x = Math.max(inh.x - 2.1, Math.min(inh.x + 2.1, me.x + me.vx * dt)); me.z = Math.max(inh.z - 2.1, Math.min(inh.z + 2.1, me.z + me.vz * dt)); }   // جوه البيت: داخل الغرفة بس
     else { const [nx, nz] = collide(me.x + me.vx * dt, me.z + me.vz * dt); if (inMap(nx, nz)) { me.x = nx; me.z = nz; } }
+    if (drv.on) drivingStep(dt, ix, iy);
     const spd = Math.hypot(me.vx, me.vz); me.v += (spd - me.v) * Math.min(1, dt * 12);
     if (spd > .35) { let d = Math.atan2(me.vx, me.vz) - me.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); me.ry += d * Math.min(1, dt * 11); }
     const u = me.a.userData; u.walkT += me.v * dt * 3.6; me.swing = Math.max(0, me.swing - dt);
-    me.a.position.set(me.x, me.y, me.z); me.a.rotation.y = me.ry; me.a.visible = !dead && !inh.on;
+    me.a.position.set(me.x, me.y, me.z); me.a.rotation.y = me.ry; me.a.visible = !dead && !inh.on && !drv.on;
     animateCharacter(me.a, u.walkT, Math.min(1, me.v / 5.2)); gpsUpdate(now / 1000);
     if (me.swing > 0 && u.arms) u.arms[1].rotation.x = -2.2 * Math.sin(me.swing / .3 * Math.PI);
     if (clan) setTag(me.a, o.me.name, clan.tag, clan.color);
@@ -1017,7 +1057,7 @@ export function createClans(THREE, o) {
     for (const rec of plots.values()) for (const f of rec.cloths) { const pa = f.geometry.attributes.position; for (let n = 0; n < pa.count; n++) { const x = pa.getX(n); pa.setZ(n, Math.sin(now / 300 + x * 2.2) * .12 * (x + 1)); } pa.needsUpdate = true; }
     if (rtc && (sendT += dt) > .1) { sendT = 0; rtc.send({ t: 'p', x: +me.x.toFixed(2), z: +me.z.toFixed(2), r: +me.ry.toFixed(2), w: me.swing > 0 ? 1 : 0, c: clan ? clan.id : '', cn: clan ? clan.tag : '', cc: clan ? clan.color : '' }); }
     for (const q of fallers) { nodeMatrix(q, q.n); if (performance.now() - q.fallAt > 1000) fallers.delete(q); }
-    if ((uiT += dt) > .2) { uiT = 0; try { actions(); } catch (err) { console.warn('actions', err); }if (war) { warUI(); if (Date.now() > war.ends) { const w = war; loadWar().then(() => { if (!war) big(w.ka === w.kb ? '🤝 الحرب انتهت تعادل' : ((w.a === clan.id) === (w.ka > w.kb) ? '🏆 فزتوا بالحرب!' : '💀 خسرتوا الحرب'), 3500); }); war = null; } } }
+    if ((uiT += dt) > .2) { uiT = 0; try { actions(); } catch (err) { console.warn('actions', err); } ttlUpd();if (war) { warUI(); if (Date.now() > war.ends) { const w = war; loadWar().then(() => { if (!war) big(w.ka === w.kb ? '🤝 الحرب انتهت تعادل' : ((w.a === clan.id) === (w.ka > w.kb) ? '🏆 فزتوا بالحرب!' : '💀 خسرتوا الحرب'), 3500); }); war = null; } } }
     if ((warT += dt) > 20) { warT = 0; loadWar(); }
     if ((mapT += dt) > .3) { mapT = 0; drawMap(); }
     const dist = 6, cx = me.x + Math.sin(yaw) * dist * Math.cos(pitch), cz = me.z + Math.cos(yaw) * dist * Math.cos(pitch), ty = 1.4 + me.y, cy2 = ty + .1 + dist * Math.sin(pitch);
