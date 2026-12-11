@@ -262,6 +262,8 @@ export function createClans(THREE, o) {
   const me = { x: sp0.x + 2, y: 0, z: sp0.z + 3, ry: Math.PI, vx: 0, vz: 0, v: 0, a: avatar(o.me.char, o.me.outfit, o.me.name), swing: 0 };
   // صعود البرج + المنظار: up.on = فوق البرج، up.scope = وضع المنظار
   const up = { on: false, scope: false, tx: 0, tz: 0 };
+  // دخول البيت: inh.on = جوه البيت، inh.sleep = وقت النوم (ثواني)، roomG = غرفة الداخل
+  const inh = { on: false, x: 0, z: 0, sleep: 0, roomG: null };
   const scopeEl = document.createElement('div');
   scopeEl.style.cssText = 'position:absolute;inset:0;pointer-events:none;display:none;background:radial-gradient(circle at 50% 50%,transparent 36%,rgba(0,0,0,.94) 37%)';
   scopeEl.innerHTML = '<div style="position:absolute;left:50%;top:50%;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;border:2px solid rgba(255,255,255,.55)"></div><div style="position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(255,255,255,.5)"></div><div style="position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(255,255,255,.5)"></div>';
@@ -329,7 +331,7 @@ export function createClans(THREE, o) {
   function renderPlot(cid, data) {
     const old = plots.get(cid); if (old && old.g) { scene.remove(old.g); old.g.traverse(m => { if (m.geometry) m.geometry.dispose(); }); }
     const i = +cid.slice(1), c = plotCenter(i), g = new THREE.Group(); g.position.set(c.x, 0, c.z);
-    const rec = { g, data, t: performance.now(), cols: [], towers: [], cloths: [], stores: [], clinics: [], traps: [] };
+    const rec = { g, data, t: performance.now(), cols: [], towers: [], houses: [], cloths: [], stores: [], clinics: [], traps: [] };
     if (data) {
       const tint = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), new THREE.MeshBasicMaterial({ color: new THREE.Color(data.color || '#888'), transparent: true, opacity: .16, depthWrite: false }));
       tint.rotation.x = -Math.PI / 2; tint.position.y = .03; g.add(tint);
@@ -343,6 +345,7 @@ export function createClans(THREE, o) {
         }
         if (!BUILDS[type]) continue; const m = buildMesh(type, data.color, data.flag); m.position.set(bx, 0, bz); m.rotation.y = (r | 0) * Math.PI / 2; g.add(m);
         const f = footprint(type, c.x + bx, c.z + bz, r); if (type !== 'flag') rec.cols.push(f);
+        if (type === 'house') rec.houses.push({ x: c.x + bx, z: c.z + bz });
         if (type === 'tower') rec.towers.push({ x: c.x + bx, z: c.z + bz }); if (type === 'store') rec.stores.push({ x: c.x + bx, z: c.z + bz });
         if (type === 'clinic') rec.clinics.push({ x: c.x + bx, z: c.z + bz }); if (type === 'trap') rec.traps.push({ x: c.x + bx, z: c.z + bz, cd: 0 });
         if (m.userData.cloth) rec.cloths.push(m.userData.cloth);
@@ -361,7 +364,7 @@ export function createClans(THREE, o) {
     }
     want.sort((a, b) => a[0] - b[0]);
     for (const [, cid] of want.slice(0, 3)) {
-      loading++; const ph = plots.get(cid) || { t: now, g: null, cols: [], towers: [], cloths: [], stores: [], clinics: [], traps: [] }; ph.t = now; plots.set(cid, ph);
+      loading++; const ph = plots.get(cid) || { t: now, g: null, cols: [], towers: [], houses: [], cloths: [], stores: [], clinics: [], traps: [] }; ph.t = now; plots.set(cid, ph);
       Clan.builds(cid).then(d => { renderPlot(cid, d); if (clan && cid === clan.id) { clanB = d; resUI(); } }).catch(() => {}).finally(() => loading--);
     }
   }
@@ -440,6 +443,26 @@ export function createClans(THREE, o) {
     say('🗼 طلعت البرج — تقدر تستخدم المنظار', 1800);
   }
   function climbDown() { up.on = false; up.scope = false; say('⬇️ نزلت من البرج', 1200); }
+  // أقرب بيت من أرضك وانت قريب منه
+  const nearOwnHouse = () => { const rec = clan && plots.get(clan.id); if (!rec || !rec.houses) return null; return rec.houses.find(h => Math.hypot(h.x - me.x, h.z - me.z) < 3.6) || null; };
+  function enterHouse() {
+    const h = nearOwnHouse(); if (!h) return;
+    inh.on = true; inh.x = h.x; inh.z = h.z; me.x = h.x; me.z = h.z + 1; me.vx = me.vz = 0;
+    // غرفة من الداخل: سطوح مقلوبة (BackSide) عشان تشوف الحيطان من جوه
+    const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: '#7a5230', roughness: 1, side: THREE.BackSide });
+    const room = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.8, 4.6), wood); room.position.y = 1.4; g.add(room);
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.6, .5, .9), new THREE.MeshStandardMaterial({ color: '#b33a3a', roughness: .9 }));
+    bed.position.set(-1.2, .3, -1.2); bed.userData.bed = true; g.add(bed);
+    g.position.set(h.x, 0, h.z); scene.add(g); inh.roomG = g;
+    say('🏠 جوه البيت — تقدر تنام على السرير', 1800);
+  }
+  function leaveHouse() {
+    inh.on = false; inh.sleep = 0; me.x = inh.x; me.z = inh.z + 3.2;
+    if (inh.roomG) { scene.remove(inh.roomG); inh.roomG.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); inh.roomG = null; }
+    say('🚪 طلعت من البيت', 1200);
+  }
+  // قريب من السرير جوه البيت؟
+  const nearBed = () => inh.on && Math.hypot(me.x - (inh.x - 1.2), me.z - (inh.z - 1.2)) < 1.8;
   function startBuild(type) {
     closePanel(); if (!inMyPlot()) { say('🏗 البناء بس جوة أرض كلانك', 2500); return; }
     if (ghost) cancelGhost();
@@ -662,8 +685,10 @@ export function createClans(THREE, o) {
     else {
       if (ghost) { actsEl.innerHTML = ''; actSig = 'g'; return; }
       if (up.on) list.push(['scope', up.scope ? '🔙 رجّع النظر' : '🔭 منظار'], ['down', '⬇️ نزول']);
+      else if (inh.on) { if (nearBed()) list.push(['sleep', inh.sleep > 0 ? '💤 نايم…' : '🛏 نام']); list.push(['leavehouse', '🚪 اطلع من البيت']); }
       else {
       if (nearOwnTower()) list.push(['climb', '🪜 اطلع البرج']);
+      if (nearOwnHouse()) list.push(['enter', '🚪 ادخل البيت']);
       if (nearNode()) list.push(['gather', nearNode().t === 'w' ? '🪓 اقطع' : '⛏ اجمع حديد']);
       if (Math.hypot(me.x - HUB.x, me.z - HUB.z) < 5) list.push(['board', '📜 اللوحة']);
       if (inMyPlot()) list.push(['build', '🔨 ابني']);
@@ -690,7 +715,8 @@ export function createClans(THREE, o) {
     else if (d.g === 'ok') confirmBuild(); else if (d.g === 'rot') { if (ghost) ghost.r = (ghost.r + 1) & 3; } else if (d.g === 'no') cancelGhost();
     else if (d.z) {
       const z = d.z;
-      if (z === 'climb') climbUp(); else if (z === 'down') climbDown(); else if (z === 'scope') { if (up.on) up.scope = !up.scope; }
+      if (z === 'climb') climbUp(); else if (z === 'down') climbDown(); else if (z === 'enter') enterHouse(); else if (z === 'leavehouse') leaveHouse();
+      else if (z === 'sleep') { if (nearBed() && inh.sleep <= 0) { inh.sleep = 4; say('💤 نايم…', 1500); } } else if (z === 'scope') { if (up.on) up.scope = !up.scope; }
       else if (z === 'gather') gather(); else if (z === 'board') boardUI(); else if (z === 'build') boardUI('build'); else if (z === 'atk') attack();
       else if (z === 'dep') bank(1); else if (z === 'wd') bank(-1); else if (z === 'home') visit(clan); else if (z === 'hub') gpsTo({ x: HUB.x, z: HUB.z + 4 }, 'الساحة المركزية');
       else if (z.startsWith('demo:')) { if (confirm('تهدم المبنى؟ نص موارده بترجع للمخزن.')) demolish(clan.id, +z.slice(5)); }
@@ -782,22 +808,24 @@ export function createClans(THREE, o) {
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     let ix = jx + ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0), iy = jy + ((keys.KeyS || keys.ArrowDown) ? 1 : 0) - ((keys.KeyW || keys.ArrowUp) ? 1 : 0);
     const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
-    if (dead > 0) { dead -= dt; ix = iy = 0; up.on = false; up.scope = false; if (dead <= 0) { dead = 0; hp = MAX_HP; const h = home(); me.x = h.x + 2; me.z = h.z + 3; cam.on = 0; resUI(); say('رجعت لأرضكم', 1500); } }
+    if (dead > 0) { dead -= dt; ix = iy = 0; up.on = false; up.scope = false; if (inh.on) leaveHouse(); if (dead <= 0) { dead = 0; hp = MAX_HP; const h = home(); me.x = h.x + 2; me.z = h.z + 3; cam.on = 0; resUI(); say('رجعت لأرضكم', 1500); } }
     // لو اتحركت من البرج بأي طريقة (زيارة/تيليبورت) نزّلك
     if (up.on && (Math.abs(me.x - up.tx) > .6 || Math.abs(me.z - up.tz) > .6)) climbDown();
     // فوق البرج وقت الصعود/النزول: ما تتحرك
     const tgtY = up.on ? 7.15 : 0; me.y += (tgtY - me.y) * Math.min(1, dt * 6); if (Math.abs(tgtY - me.y) < .01) me.y = tgtY;
-    if (up.on || me.y > .5) { ix = iy = 0; }
+    if (up.on || me.y > .5 || inh.sleep > 0) { ix = iy = 0; }
+    if (inh.sleep > 0) { inh.sleep -= dt; if (inh.sleep <= 0) { inh.sleep = 0; hp = MAX_HP; resUI(); say('☀️ صحيت — رجع دمك كامل', 2000); } }
     if (up.scope && !up.on) up.scope = false;
-    const amp = (up.on || me.y > .5) ? 0 : Math.min(1, l), want = amp < .08 ? 0 : amp < .55 ? amp / .55 * 2.2 : 2.2 + (amp - .55) / .45 * 3.6;
+    const amp = (up.on || me.y > .5 || inh.sleep > 0) ? 0 : Math.min(1, l), want = amp < .08 ? 0 : amp < .55 ? amp / .55 * 2.2 : 2.2 + (amp - .55) / .45 * 3.6;
     const sy = Math.sin(yaw), cy = Math.cos(yaw), dx = ix * cy + iy * sy, dz = -ix * sy + iy * cy, dl = Math.hypot(dx, dz) || 1;
     const k = Math.min(1, dt * 14); me.vx += (dx / dl * want - me.vx) * k; me.vz += (dz / dl * want - me.vz) * k;
     if (up.on || me.y > .05) { me.x += me.vx * dt; me.z += me.vz * dt; }   // فوق/طالع البرج: بدون تصادم مع جسمه
+    else if (inh.on) { me.x = Math.max(inh.x - 2.1, Math.min(inh.x + 2.1, me.x + me.vx * dt)); me.z = Math.max(inh.z - 2.1, Math.min(inh.z + 2.1, me.z + me.vz * dt)); }   // جوه البيت: داخل الغرفة بس
     else { const [nx, nz] = collide(me.x + me.vx * dt, me.z + me.vz * dt); if (inMap(nx, nz)) { me.x = nx; me.z = nz; } }
     const spd = Math.hypot(me.vx, me.vz); me.v += (spd - me.v) * Math.min(1, dt * 12);
     if (spd > .35) { let d = Math.atan2(me.vx, me.vz) - me.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); me.ry += d * Math.min(1, dt * 11); }
     const u = me.a.userData; u.walkT += me.v * dt * 3.6; me.swing = Math.max(0, me.swing - dt);
-    me.a.position.set(me.x, me.y, me.z); me.a.rotation.y = me.ry; me.a.visible = !dead;
+    me.a.position.set(me.x, me.y, me.z); me.a.rotation.y = me.ry; me.a.visible = !dead && !inh.on;
     animateCharacter(me.a, u.walkT, Math.min(1, me.v / 5.2)); gpsUpdate(now / 1000);
     if (me.swing > 0 && u.arms) u.arms[1].rotation.x = -2.2 * Math.sin(me.swing / .3 * Math.PI);
     if (clan) setTag(me.a, o.me.name, clan.tag, clan.color);
@@ -839,6 +867,10 @@ export function createClans(THREE, o) {
       const e = -(pitch - .25) * .8, ce = Math.cos(e);   // السحب لتحت = تبص لتحت أكتر
       const eye = me.y + 3.3;   // فوق سقف البرج (القمة عند +2.75) عشان العين ما تبقى جوّاه
       cam.p.set(me.x, eye, me.z); cam.t.set(me.x - Math.sin(yaw) * ce * 40, eye + Math.sin(e) * 40, me.z - Math.cos(yaw) * ce * 40);
+    }
+    if (inh.on && !scoping) {   // جوه البيت: منظور الشخص الأول
+      const e = -(pitch - .25) * .8, ce = Math.cos(e);
+      cam.p.set(me.x, me.y + 1.5, me.z); cam.t.set(me.x - Math.sin(yaw) * ce * 5, me.y + 1.5 + Math.sin(e) * 5, me.z - Math.cos(yaw) * ce * 5);
     }
     const fovT = scoping ? 16 : 60;
     if (Math.abs(camera.fov - fovT) > .05) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 8); camera.updateProjectionMatrix(); }
