@@ -21,6 +21,10 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+    match /gifts/{gid} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
     match /players/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }

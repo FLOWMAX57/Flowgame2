@@ -525,6 +525,15 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <div class="sub" id="shAddMsg" style="margin-top:6px"></div>
     <h4>📦 عناصر المتجر (مسودات + منشورة)</h4>
     <div id="adShopList" class="lc"></div>
+    <h4>🎁 هدية للجميع</h4>
+    <div class="lc">
+      <label>العنوان (مثلاً احتفال رمضان)</label><input id="gTitle" value="احتفال رمضان" maxlength="40">
+      <label>عملات لكل لاعب</label><input type="number" id="gCoins" min="0" max="100000" value="5000">
+      <label>عربيات</label><div id="gVeh" class="sub"></div>
+      <label>أسلحة</label><div id="gWep" class="sub"></div>
+      <button class="pbtn sm" id="gSend" style="margin-top:8px">🎁 أرسل الهدية للجميع</button>
+      <div class="sub" id="gMsg" style="margin-top:6px"></div>
+    </div>
     <button class="pbtn alt sm" id="adReset" style="margin-top:14px">إعادة ضبط تقدمي</button>
   </div>
   <div class="panel glass" id="pg-set">
@@ -649,7 +658,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 import * as Net from './net.js';
 import {CHARS,buildCharacter,animateCharacter,setWeapon,applyOutfit} from './chars.js';
 import {loadModel} from './gltf.js';
-import {garageHTML,buyVehicle,GARAGE_CSS} from './garage.js';
+import {garageHTML,buyVehicle,GARAGE_CSS,VEHICLES} from './garage.js';
 import {Music} from './music.js';
 import {createLobby} from './lobby.js';
 import * as Cloud from './cloud.js';
@@ -721,6 +730,7 @@ $('eventsClear').onclick=()=>{ localStorage.ls_events='[]'; renderEvents(); };
 function renderAdmin(){
   renderAdminMedia();
   renderAdminShop();
+  renderGiftForm();
   const s=readSave();
   $('adName').textContent=localStorage.getItem('ls_name')||'لاعب';
   $('adLvl').textContent=getLevel(); $('adCoins').textContent=getCoins();
@@ -1829,9 +1839,45 @@ $('spGoogle').onclick=async()=>{
   try{ await Cloud.signInGoogle(); accUI(); closeSplash(); await cloudSync(); }catch(e){ spMsg(Cloud.errText(e)); }
   $('spGoogle').disabled=false;
 };
+/* ---- هدايا الإدارة: كل لاعب يستلم الهدايا الجديدة مرة وحدة، أول ما يدخل اللعبة ---- */
+const GIFT_WEAPONS=[['pistol','مسدس'],['rifle','بندقية'],['sniper','قناصة'],['knife','سكين']];
+function giftPop(t){ const d=document.createElement('div'); d.textContent=t; d.style.cssText='position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:600;background:#7a1a1a;color:#fff;padding:12px 20px;border-radius:14px;font-size:15px;text-align:center;max-width:86vw;box-shadow:0 6px 22px #000a'; document.body.appendChild(d); setTimeout(()=>d.remove(),4500); }
+async function claimGifts(){
+  let uid=null; try{ uid=(await Cloud.identity()).uid; }catch{ return; }
+  const key='ls_gift_ts_'+uid; let last=0; try{ last=+localStorage.getItem(key)||0; }catch{}
+  let list=[]; try{ list=await Cloud.fetchGifts(); }catch{ return; }
+  const fresh=list.filter(g=>g.ts>last); if(!fresh.length) return;
+  for(const g of fresh){
+    if(g.coins) addCoins(g.coins);
+    try{ const o=JSON.parse(localStorage.ls_garage||'{}'); for(const v of g.vehicles) o[v]=1; localStorage.ls_garage=JSON.stringify(o); }catch{}
+    try{ const s=readSave(); s.owned=s.owned||{}; for(const w of g.weapons) s.owned[w]=1; localStorage.ls_save=JSON.stringify(s); }catch{}
+  }
+  try{ localStorage.setItem(key,String(Math.max(...fresh.map(g=>g.ts)))); }catch{}
+  refreshTop(); logEvent('🎁 استلمت '+fresh.length+' هدية من الإدارة');
+  giftPop('🎁 هدية من الإدارة: '+fresh.map(g=>g.title).join(' ، ')+(fresh.some(g=>g.coins)?'\n💰 عملات مضافة':''));
+}
+function renderGiftForm(){
+  const v=$('gVeh'), w=$('gWep'); if(!v||!w||v.dataset.ready) return; v.dataset.ready='1';
+  v.innerHTML=VEHICLES.map(x=>'<label style="display:inline-flex;gap:4px;margin:3px 6px 3px 0"><input type="checkbox" value="'+x.id+'">'+x.n+'</label>').join('')||'—';
+  w.innerHTML=GIFT_WEAPONS.map(([k,n])=>'<label style="display:inline-flex;gap:4px;margin:3px 6px 3px 0"><input type="checkbox" value="'+k+'">'+n+'</label>').join('');
+}
+$('gSend').onclick=async()=>{
+  const msg=t=>$('gMsg').textContent=t;
+  const title=$('gTitle').value.trim()||'هدية';
+  const coins=Math.max(0,Math.min(100000,+$('gCoins').value||0));
+  const vehicles=[...document.querySelectorAll('#gVeh input:checked')].map(i=>i.value);
+  const weapons=[...document.querySelectorAll('#gWep input:checked')].map(i=>i.value);
+  if(!coins&&!vehicles.length&&!weapons.length){ msg('اختار شي للهدية'); return; }
+  if(!confirm('ترسل «'+title+'» لكل اللاعبين؟')) return;
+  msg('جاري الإرسال…');
+  try{ await Cloud.sendGift({title,coins,vehicles,weapons}); msg('✔ اتبعتت — بتتستلم أول ما كل واحد يدخل اللعبة'); }
+  catch(e){ msg('تعذّر الإرسال: '+(e.message||e)); }
+};
+
 /* بعد شاشة البداية: لو الحساب مسجّل وصالح → شاشة الحساب القصيرة ثم اللعبة. غير كده → شاشة تسجيل الدخول */
 async function afterIntro(){
   if(updShown) return;
+  claimGifts();
   const u=Cloud.user(); let verified=false;
   if(u){ try{ const id=await Cloud.identity(); verified=(id&&id.uid===u.uid); }catch{} }
   if(!verified){ splash.classList.remove('hidden'); applySplash(); pullMedia(); return; }
