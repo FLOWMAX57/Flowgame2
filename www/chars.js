@@ -6,6 +6,8 @@ export const CHARS = {
   flow:{ name:'FLOW', ar:'فلو', role:'سريع / مراوغ',
     skin:0x6e4631, jacket:0x0e0e10, tee:0xffffff, pants:0x111113,
     shoeA:0xf4f4f4, shoeB:0x111111, scarf:false, backpack:false, text:'FLOW', crown:'#ffffff', accent:'#e8e8e8' },
+  raqib:{ name:'RAQIB', ar:'رقيب', role:'مقاتل ثقيل / صامد', skin:0x8d5a3b, jacket:0x3c4232, tee:0x2a2d26, pants:0x2e2b24,
+    shoeA:0x1e1d1a, shoeB:0x6b5a3a, mask:0x23261f, scarf:false, backpack:false, text:'RQB', crown:'#c9a54a', accent:'#c9a54a' },
   saski:{ name:'SASKI', ar:'ساسكي', role:'مقاتل قريب / سريع في الحرب',   // شخصية أصلية: معطف أخضر مزرق وعصابة رأس فاتحة
     skin:0xb07a52, jacket:0x1f4a48, tee:0xe8e2d0, pants:0x2a2f38,
     shoeA:0x1a1a1a, shoeB:0x7fd1c7, scarf:true, scarfA:'#1f4a48', scarfB:'#7fd1c7', backpack:false, text:'SASKI', crown:'#7fd1c7', accent:'#7fd1c7' },
@@ -114,6 +116,11 @@ export function buildCharacter(THREE, cfg) {
     const tm = M(cfg.turban, .95), tb = ball(.152, tm, head, 0, .115, -.012, true); tb.scale.set(1.02, .62, 1.05);
     const band = ball(.148, M(cfg.turbanBand || 0x3a3326, .9), head, 0, .075, -.012); band.scale.set(1.04, .16, 1.07);
     ball(.07, tm, head, .1, .09, -.1);
+  }
+  if (cfg.mask) {                                                              // قناع يغطي النص السفلي من الوش
+    const mk = M(cfg.mask, .9), mm = add(new THREE.SphereGeometry(.158, 30, 20, 0, Math.PI * 2, Math.PI * .47, Math.PI * .6), mk, head, 0, 0, 0, true);
+    mm.scale.set(1.0, 1.0, 1.0);
+    box(.2, .018, .02, mk, head, 0, .02, .152);                                // حافة القناع فوق العين
   }
   if (cfg.scarf) {
     const st = ctexSmall(THREE, 64, (x) => { x.fillStyle = cfg.scarfA || '#fff'; x.fillRect(0, 0, 64, 64); x.fillStyle = cfg.scarfB || '#111'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2 === 0) x.fillRect(i * 8, j * 8, 8, 8); });
