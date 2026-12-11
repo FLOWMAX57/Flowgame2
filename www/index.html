@@ -3546,7 +3546,7 @@ function runGame(THREE){
         if(!SET.adapt)r=PR_MAX;
         else if(fps<tg*.88)r=Math.max(.5,prNow-.12); else if(fps>=tg*.97&&prNow<PR_MAX)r=Math.min(PR_MAX,prNow+.06);
         if(Math.abs(r-prNow)>.01){ prNow=r; renderer.setPixelRatio(r); renderer.setSize(innerWidth,innerHeight); } }
-      const st={solo:'',connecting:' | جاري الاتصال…',online:(net&&net.mode==='online-rtc'?' | أونلاين 🌍':' | أونلاين محلي ✓'),reconnecting:' | إعادة الاتصال…',error:' | خطأ اتصال',full:' | الغرفة ممتلئة'}[netState]+(netState==='online'&&globalThis.__ping!=null?pingTag(globalThis.__ping):'');
+      const st={solo:'',connecting:' | جاري الاتصال…',online:(net&&net.mode==='online-rtc'?' | أونلاين 🌍':' | أونلاين محلي ✓'),reconnecting:' | إعادة الاتصال…',error:' | خطأ اتصال',full:' | الغرفة ممتلئة'}[netState]+(netState==='online'&&globalThis.__ping!=null&&Date.now()-(globalThis.__pingT||0)<5000?pingTag(globalThis.__ping):'');
       $('info').innerHTML=`${CHARS[selected].name} | FPS ${fps} | ${h>0.02?'DAY':'NIGHT'}${net?' | لاعبون '+(remotes.size+1):''}${st}${net?'<br>'+net.label:''}`;
     }
   }

@@ -90,9 +90,32 @@ export class IslandRTC {
     return p;
   }
   chan(p, ch) {
-    ch.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m === 'object') this.on.msg && this.on.msg(p.info.pid, m); };
+    ch.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m && m.t === 'png') { try { ch.send(JSON.stringify({ t: 'pong', k: m.k })); } catch {} return; }   // ردّ على قياس البنق
+      if (m && m.t === 'pong') {   // زمن الذهاب والإياب الحقيقي للاعب ده (ms)، ونعرض أسوأ لاعب متصل
+        const t0 = this.pingAt && this.pingAt.get(m.k); if (t0 == null) return;
+        this.pingAt.delete(m.k); p.rtt = Math.round(performance.now() - t0);
+        let worst = null; for (const q of this.peers.values()) if (q.connected && q.rtt != null) worst = worst == null ? q.rtt : Math.max(worst, q.rtt);
+        if (worst != null) { globalThis.__ping = worst; globalThis.__pingT = Date.now(); }
+        return;
+      }
+      if (m && typeof m === 'object') this.on.msg && this.on.msg(p.info.pid, m);
+    };
     if (ch.label === 's') p.ds = ch; else p.dr = ch;
-    ch.onopen = () => { if (ch.label === 'r') ch.send(JSON.stringify({ t: 'hi' })); };
+    ch.onopen = () => {
+      if (ch.label === 'r') {
+        ch.send(JSON.stringify({ t: 'hi' }));
+        this.pingAt = this.pingAt || new Map();
+        clearInterval(p.pingT);
+        p.pingT = setInterval(() => {   // قياس البنق كل ثانية (ping/pong على قناة مضمونة)
+          if (ch.readyState !== 'open') return;
+          const k = performance.now(); this.pingAt.set(k, k);
+          try { ch.send(JSON.stringify({ t: 'png', k })); } catch {}
+        }, 1000);
+      }
+    };
+    ch.onclose = () => clearInterval(p.pingT);
   }
 
   async offer(p) {

@@ -464,11 +464,15 @@ export function createClans(THREE, o) {
 
   /* ---- شبكة ---- */
   let rtc = null, roomName = '', live = true, speak = {};
+  function ttlUpd() {
+    if (!rtc || !$('.ttl')) return;
+    $('.ttl').textContent = '⚔️ ' + roomName + ' • ' + (rtc.connectedCount() + 1) + ' لاعب' + (globalThis.__ping != null && Date.now() - (globalThis.__pingT || 0) < 5000 ? ' • 📶 ' + globalThis.__ping + ' ms' : '');
+  }
   function chips() {
     const box = $('.ipeers'); if (!rtc) { box.innerHTML = ''; return; }
     const rows = [o.me.name + ' (أنا)']; for (const [pid, p] of rtc.peers) rows.push((p.connected ? '👤 ' : '… ') + p.info.name + (others.get(pid) && others.get(pid).enemy ? ' ⚔️' : ''));
     box.innerHTML = rows.map(t => `<span>${esc(t)}</span>`).join('');
-    $('.ttl').textContent = '⚔️ ' + roomName + ' • ' + (rtc.connectedCount() + 1) + ' لاعب' + (globalThis.__ping != null ? ' • 📶 ' + globalThis.__ping + ' ms' : '');
+    ttlUpd();
   }
   const gone = pid => { const r = others.get(pid); if (!r) return; scene.remove(r.a); others.delete(pid); chips(); };
   async function connect() {
@@ -1053,7 +1057,7 @@ export function createClans(THREE, o) {
     for (const rec of plots.values()) for (const f of rec.cloths) { const pa = f.geometry.attributes.position; for (let n = 0; n < pa.count; n++) { const x = pa.getX(n); pa.setZ(n, Math.sin(now / 300 + x * 2.2) * .12 * (x + 1)); } pa.needsUpdate = true; }
     if (rtc && (sendT += dt) > .1) { sendT = 0; rtc.send({ t: 'p', x: +me.x.toFixed(2), z: +me.z.toFixed(2), r: +me.ry.toFixed(2), w: me.swing > 0 ? 1 : 0, c: clan ? clan.id : '', cn: clan ? clan.tag : '', cc: clan ? clan.color : '' }); }
     for (const q of fallers) { nodeMatrix(q, q.n); if (performance.now() - q.fallAt > 1000) fallers.delete(q); }
-    if ((uiT += dt) > .2) { uiT = 0; try { actions(); } catch (err) { console.warn('actions', err); }if (war) { warUI(); if (Date.now() > war.ends) { const w = war; loadWar().then(() => { if (!war) big(w.ka === w.kb ? '🤝 الحرب انتهت تعادل' : ((w.a === clan.id) === (w.ka > w.kb) ? '🏆 فزتوا بالحرب!' : '💀 خسرتوا الحرب'), 3500); }); war = null; } } }
+    if ((uiT += dt) > .2) { uiT = 0; try { actions(); } catch (err) { console.warn('actions', err); } ttlUpd();if (war) { warUI(); if (Date.now() > war.ends) { const w = war; loadWar().then(() => { if (!war) big(w.ka === w.kb ? '🤝 الحرب انتهت تعادل' : ((w.a === clan.id) === (w.ka > w.kb) ? '🏆 فزتوا بالحرب!' : '💀 خسرتوا الحرب'), 3500); }); war = null; } } }
     if ((warT += dt) > 20) { warT = 0; loadWar(); }
     if ((mapT += dt) > .3) { mapT = 0; drawMap(); }
     const dist = 6, cx = me.x + Math.sin(yaw) * dist * Math.cos(pitch), cz = me.z + Math.cos(yaw) * dist * Math.cos(pitch), ty = 1.4 + me.y, cy2 = ty + .1 + dist * Math.sin(pitch);
