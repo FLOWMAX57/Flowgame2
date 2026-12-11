@@ -1160,7 +1160,7 @@ async function showUpdatePage(rem){
     else { txt.textContent=Net.isNative()?'جاري التحميل…':!navigator.onLine?'بدون نت — نفحص التحديث لما يرجع النت':'أنت على آخر إصدار ✔'; if(animDone) finish(); }
   }).catch(()=>{ checkedOk=true; txt.textContent='ما قدرنا نفحص التحديث'; if(animDone) finish(); });
 })();
-$('updCheck').onclick=()=>{ $('ver').textContent='جاري الفحص…'; checkAppUpdate(true); }; $('openDl').onclick=()=>go('dl'); $('netChk').onclick=async()=>{ const o=$('netOut'); o.textContent='جاري الفحص… (حوالي 15 ثانية)'; try{ const {netDiag}=await import('./rtc.js'); o.textContent=(await netDiag(Media.config.ice||[])).join('\n'); }catch(e){ o.textContent='فشل الفحص: '+e; } };
+$('updCheck').onclick=()=>{ $('ver').textContent='جاري الفحص…'; checkAppUpdate(true); }; $('openDl').onclick=()=>go('dl'); $('netChk').onclick=async()=>{ const o=$('netOut'); o.textContent='جاري الفحص… (حوالي 15 ثانية)'; try{ const {netDiag}=await import('./rtdb.js'); o.textContent=(await netDiag()).join('\n'); }catch(e){ o.textContent='فشل الفحص: '+e; } };
 
 /* ---- تحديث التطبيق الكامل (APK) من داخل اللعبة ----
    المصدر: آخر GitHub Release باسم apk-<رقم البناء>. لو رقمه أكبر من versionCode التطبيق المثبّت، الشاشة بتقفل لحدي ما يحدّث.
