@@ -63,42 +63,67 @@ public class AppUpdatePlugin extends Plugin {
         if (busy) { call.reject("BUSY"); return; }
         busy = true;
         new Thread(() -> {
-            HttpURLConnection con = null;
             File out = apkFile(), tmp = new File(out.getPath() + ".part");
+            Exception last = null;
             try {
-                String u = url;
-                for (int hop = 0; hop < 6; hop++) {          // تتبع التحويلات يدوياً (GitHub بيحوّل لدومين تاني)
-                    con = (HttpURLConnection) new URL(u).openConnection();
-                    con.setInstanceFollowRedirects(false);
-                    con.setConnectTimeout(20000); con.setReadTimeout(30000);
-                    con.setRequestProperty("Accept", "application/octet-stream");
-                    int st = con.getResponseCode();
-                    if (st >= 300 && st < 400) { String loc = con.getHeaderField("Location"); con.disconnect(); con = null; if (loc == null) throw new Exception("NO_LOCATION"); u = new URL(new URL(u), loc).toString(); continue; }
-                    if (st != 200) throw new Exception("HTTP_" + st);
-                    break;
-                }
-                if (con == null) throw new Exception("TOO_MANY_REDIRECTS");
-                long total = con.getContentLengthLong(), got = 0; long lastEmit = 0;
-                try (InputStream in = con.getInputStream(); FileOutputStream fo = new FileOutputStream(tmp)) {
-                    byte[] buf = new byte[64 * 1024]; int n;
-                    while ((n = in.read(buf)) > 0) {
-                        fo.write(buf, 0, n); got += n;
-                        long now = System.currentTimeMillis();
-                        if (now - lastEmit > 250) { lastEmit = now; JSObject p = new JSObject(); p.put("p", total > 0 ? (double) got / total : -1); p.put("bytes", got); notifyListeners("progress", p); }
+                // نعيد المحاولة وكل مرة نكمل من آخر نقطة وصلنا لها (الـ .part بيفضل في الكاش)
+                for (int attempt = 0; attempt < 8; attempt++) {
+                    try {
+                        fetchInto(url, tmp);
+                        if (out.exists()) out.delete();
+                        if (!tmp.renameTo(out)) throw new Exception("RENAME_FAIL");
+                        JSObject r = new JSObject(); r.put("bytes", out.length()); call.resolve(r);
+                        return;
+                    } catch (Exception e) {
+                        last = e;
+                        String m = e.getMessage() == null ? "" : e.getMessage();
+                        if (m.startsWith("HTTP_4") || m.equals("RENAME_FAIL")) break;
+                        try { Thread.sleep(2000L * (attempt + 1)); } catch (InterruptedException ie) { break; }
                     }
                 }
-                if (total > 0 && got != total) throw new Exception("INCOMPLETE");
-                if (out.exists()) out.delete();
-                if (!tmp.renameTo(out)) throw new Exception("RENAME_FAIL");
-                JSObject r = new JSObject(); r.put("bytes", got); call.resolve(r);
-            } catch (Exception e) {
-                tmp.delete();
-                call.reject("DOWNLOAD_FAIL: " + e.getMessage());
+                call.reject("DOWNLOAD_FAIL: " + (last == null ? "UNKNOWN" : last.getMessage()));
             } finally {
-                if (con != null) con.disconnect();
                 busy = false;
             }
         }).start();
+    }
+
+    // ينزّل من آخر نقطة في الـ .part بـ Range. لو السيرفر ما دعم الاستئناف يبدأ من الصفر.
+    private void fetchInto(String url, File tmp) throws Exception {
+        long have = tmp.exists() ? tmp.length() : 0;
+        HttpURLConnection con = null;
+        try {
+            String u = url;
+            for (int hop = 0; hop < 6; hop++) {          // تتبع التحويلات يدوياً (GitHub بيحوّل لدومين تاني)
+                con = (HttpURLConnection) new URL(u).openConnection();
+                con.setInstanceFollowRedirects(false);
+                con.setConnectTimeout(20000); con.setReadTimeout(30000);
+                con.setRequestProperty("Accept", "application/octet-stream");
+                if (have > 0) con.setRequestProperty("Range", "bytes=" + have + "-");
+                int st = con.getResponseCode();
+                if (st >= 300 && st < 400) { String loc = con.getHeaderField("Location"); con.disconnect(); con = null; if (loc == null) throw new Exception("NO_LOCATION"); u = new URL(new URL(u), loc).toString(); continue; }
+                break;
+            }
+            if (con == null) throw new Exception("TOO_MANY_REDIRECTS");
+            int st = con.getResponseCode();
+            if (st == 416 && have > 0) { con.disconnect(); con = null; tmp.delete(); fetchInto(url, tmp); return; }   // الملف الجزئي خربان: نبدأ من جديد
+            boolean partial = st == 206;
+            if (st != 200 && !partial) throw new Exception("HTTP_" + st);
+            if (!partial) have = 0;                          // السيرفر ما قبل الاستئناف
+            long remaining = con.getContentLengthLong();
+            long total = remaining > 0 ? remaining + have : -1, got = have, lastEmit = 0;
+            try (InputStream in = con.getInputStream(); FileOutputStream fo = new FileOutputStream(tmp, partial)) {
+                byte[] buf = new byte[64 * 1024]; int n;
+                while ((n = in.read(buf)) > 0) {
+                    fo.write(buf, 0, n); got += n;
+                    long now = System.currentTimeMillis();
+                    if (now - lastEmit > 250) { lastEmit = now; JSObject p = new JSObject(); p.put("p", total > 0 ? (double) got / total : -1); p.put("bytes", got); notifyListeners("progress", p); }
+                }
+            }
+            if (total > 0 && got != total) throw new Exception("INCOMPLETE");
+        } finally {
+            if (con != null) con.disconnect();
+        }
     }
 
     @PluginMethod
