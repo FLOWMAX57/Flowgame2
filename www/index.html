@@ -1069,6 +1069,14 @@ async function ghFile(f){
   catch{ $('ver').textContent='الإصدار: غير معروف'; }
 })();
 // يحدّث الملفات من GitHub؛ ملفات lib ما بتكون في المستودع فغيابها عادي. update.json بيتخزن أخيراً ولو نجحت كل الملفات بس.
+// شجرة الملفات من GitHub: طلب واحد يرجع بصمة (sha) لكل ملف، من غير ما ننزل الملفات نفسها
+async function treeShas(){
+  const r=await fetch('https://api.github.com/repos/FLOWMAX57/Flowgame2/git/trees/main?recursive=1',{cache:'no-store'});
+  if(!r.ok) throw new Error('TREE_'+r.status);
+  const j=await r.json(), m={};
+  for(const t of j.tree||[]) if(t.type==='blob'&&t.path.startsWith('www/')) m[t.path.slice(4)]=t.sha;
+  return m;
+}
 async function runUpdate(say,prog,remObj){
   if(!navigator.onLine){ say('وصّل بالإنترنت أولاً للتحديث.'); return false; }
   if(!('caches' in window)){ say('التحديث غير مدعوم في هذا العارض.'); return false; }
@@ -1078,14 +1086,24 @@ async function runUpdate(say,prog,remObj){
     try{ if(!remObj){ remObj=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); } }catch{}
     const extra=(remObj&&Array.isArray(remObj.files)?remObj.files:[]).filter(f=>typeof f==='string'&&/^[\w./-]+$/.test(f)&&!f.includes('..'));
     const c=await caches.open('ls-cache-v3'), files=[...new Set([...UPDATE_FILES,...extra])].filter(f=>f!=='update.json');
+    // تحديث تفاضلي: ننزل بس الملفات اللي بصمتها اتغيرت (أو اتمسحت من الكاش)
+    let shaMap=null, todo=files;
+    try{
+      shaMap=await treeShas();
+      const have=JSON.parse(localStorage.ls_shas||'{}');
+      const cached=await Promise.all(files.map(async f=>!!(await c.match('./'+f))));
+      todo=files.filter((f,i)=>!(shaMap[f]!==undefined && have[f]===shaMap[f] && cached[i]));
+    }catch{ shaMap=null; todo=files; }
+    say(todo.length?'جاري تنزيل '+todo.length+' ملف بس…':'اللعبة محدّثة بالفعل ✔');
     let ok=0, failed=[], i=0, meta=null;
-    for(const f of files){
+    for(const f of todo){
       try{ const bytes=await ghFile(f); await c.put('./'+f,new Response(bytes,{headers:{'Content-Type':CTYPE(f)}})); ok++; }
       catch{ if(!f.startsWith('lib/'))failed.push(f); }
-      prog&&prog(++i/(files.length+1));
+      prog&&prog(++i/(todo.length+1));
     }
-    if(!ok) throw new Error('fail');
+    if(!ok && todo.length) throw new Error('fail');
     if(failed.length){ say('فشل تنزيل '+failed.length+' ملف — جرّب تاني لما النت يكون أقوى.'); return false; }
+    if(shaMap){ const have=JSON.parse(localStorage.ls_shas||'{}'); for(const f of todo) if(shaMap[f]!==undefined) have[f]=shaMap[f]; try{ localStorage.ls_shas=JSON.stringify(have); }catch{} }
     // علامة الإصدار: نكتبها من البيانات اللي عندنا أصلاً (بدون طلب إضافي للإنترنت، لأن حد طلبات GitHub ممكن يكون خلص) + نسخة احتياطية في التخزين المحلي
     let v='محدَّثة_'+new Date().toISOString().slice(0,16).replace('T','_');
     try{ if(!remObj){ remObj=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); } }catch{}
