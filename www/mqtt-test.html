@@ -28,7 +28,7 @@ const ZONE = 50;            // حجم المنطقة بالمتر
 const WORLD = 200;          // حجم العالم للاختبار
 const PREFIX = 'lsx/test/' + Math.random().toString(36).slice(2, 8) + '/';
 const out = document.getElementById('out');
-let bots = [], timer = null, t0 = 0;
+let bots = [], timer = null, batchTimer = null, t0 = 0;
 
 const zoneOf = (x, z) => Math.floor((x + WORLD / 2) / ZONE) + '_' + Math.floor((z + WORLD / 2) / ZONE);
 const neighbors = (zk) => {
@@ -44,13 +44,36 @@ function report(){
   const p = q => lat.length ? lat[Math.min(lat.length-1, Math.floor(q*lat.length))].toFixed(1) : '-';
   const secs = (performance.now()-t0)/1000;
   const avgRecv = recv.length ? (recv.reduce((a,b)=>a+b,0)/recv.length/secs).toFixed(1) : '-';
+  const conn = bots.filter(b=>b.ok).length;
+  const errs = bots.filter(b=>b.err).length;
+  const stuck = bots.filter(b=>!b.ok && !b.err && performance.now()-b.t1 > 10000).length;
   out.textContent =
-    'بوتات: ' + bots.length + '\n' +
+    'بوتات: ' + bots.length + '  |  متصلين فعلاً: ' + conn + '\n' +
+    'أخطاء اتصال: ' + errs + '  |  ما اتصلوا بعد 10 ثواني: ' + stuck + '\n' +
     'متوسط رسائل مستلمة/ثانية لكل بوت: ' + avgRecv + '\n' +
     'زمن الوصول (ms) متوسط: ' + (lat.length ? (lat.reduce((a,b)=>a+b,0)/lat.length).toFixed(1) : '-') +
     '  |  p95: ' + p(0.95) + '\n' +
-    'عينات: ' + lat.length + '\n' +
-    'أخطاء اتصال: ' + bots.filter(b=>b.err).length;
+    'عينات: ' + lat.length;
+}
+
+function addBots(n, hz){
+  for (let k = 0; k < n; k++) {
+    const i = bots.length;
+    const bot = { x: Math.random()*WORLD-WORLD/2, z: Math.random()*WORLD-WORLD/2, got: 0, lat: [], err: false, ok: false, t1: performance.now() };
+    bot.client = mqtt.connect(BROKER, { clientId: 'b' + PREFIX + i, clean: true, reconnectPeriod: 0, connectTimeout: 10000 });
+    bot.zone = zoneOf(bot.x, bot.z);
+    bot.client.on('connect', () => {
+      bot.ok = true;
+      neighbors(bot.zone).forEach(z => bot.client.subscribe(PREFIX + z, { qos: 0 }));
+    });
+    bot.client.on('close', () => { bot.ok = false; });
+    bot.client.on('error', () => { bot.err = true; });
+    bot.client.on('message', (_t, msg) => {
+      bot.got++;
+      try { const d = JSON.parse(msg.toString()); if (d.t) bot.lat.push(performance.now() - d.t); } catch(e){}
+    });
+    bots.push(bot);
+  }
 }
 
 document.getElementById('go').onclick = () => {
@@ -59,20 +82,14 @@ document.getElementById('go').onclick = () => {
   document.getElementById('go').disabled = true;
   document.getElementById('stop').disabled = false;
   t0 = performance.now();
-  for (let i = 0; i < n; i++) {
-    const bot = { x: Math.random()*WORLD-WORLD/2, z: Math.random()*WORLD-WORLD/2, got: 0, lat: [], err: false };
-    bot.client = mqtt.connect(BROKER, { clientId: 'b' + PREFIX + i, clean: true, reconnectPeriod: 0 });
-    bot.zone = zoneOf(bot.x, bot.z);
-    bot.client.on('connect', () => {
-      neighbors(bot.zone).forEach(z => bot.client.subscribe(PREFIX + z, { qos: 0 }));
-    });
-    bot.client.on('error', () => { bot.err = true; });
-    bot.client.on('message', (_t, msg) => {
-      bot.got++;
-      try { const d = JSON.parse(msg.toString()); if (d.t) bot.lat.push(performance.now() - d.t + (d.clk || 0)); } catch(e){}
-    });
-    bots.push(bot);
-  }
+  // دفعات 25 بوت كل ثانية عشان المتصفح والوسيط ما يتخنقوا
+  let left = n;
+  batchTimer = setInterval(() => {
+    const k = Math.min(25, left);
+    addBots(k, hz);
+    left -= k;
+    if (left <= 0) clearInterval(batchTimer);
+  }, 1000);
   // بث الموقع: كل بوت يتحرك شوية ويبعث لمنطقته
   timer = setInterval(() => {
     bots.forEach(b => {
@@ -92,6 +109,7 @@ document.getElementById('go').onclick = () => {
 
 document.getElementById('stop').onclick = () => {
   clearInterval(timer);
+  clearInterval(batchTimer);
   bots.forEach(b => b.client && b.client.end(true));
   bots = [];
   document.getElementById('go').disabled = false;
