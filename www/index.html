@@ -1683,7 +1683,7 @@ async function openClans(){
     islStep(70,'بناء الأرض…'); await new Promise(r=>setTimeout(r,30));
     const nm=(localStorage.ls_name||$('pname').value||'لاعب').slice(0,12);
     $('menu').classList.add('hidden'); if(lobby)lobby.pause(); try{Media.Songs.scale=.3; Media.Songs.apply();}catch{}
-    isl=createClans(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,ownedModel:(typeof ownedModel==='function'?ownedModel:null),garage:{coins:getCoins,add:addCoins,log:logEvent,refresh:refreshTop},quality:SET.q,myPid,ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
+    isl=createClans(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,setWeapon,ownedModel:(typeof ownedModel==='function'?ownedModel:null),garage:{coins:getCoins,add:addCoins,log:logEvent,refresh:refreshTop},quality:SET.q,myPid,ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
     isl.onExit=closeIsland; isl.onLost=m=>{ closeIsland().then(()=>islToast(m)); };
     islStep(88,'تحميل الكلانات…');
     await isl.ready;
