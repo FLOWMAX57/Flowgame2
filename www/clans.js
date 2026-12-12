@@ -105,7 +105,7 @@ export const Clan = {
 /* ---------------- المشهد ---------------- */
 import { garageHTML, buyVehicle, GARAGE_CSS } from './garage.js';
 export function createClans(THREE, o) {
-  const { CHARS, buildCharacter, applyOutfit, animateCharacter, ownedModel } = o;
+  const { CHARS, buildCharacter, applyOutfit, animateCharacter, setWeapon, ownedModel } = o;
   const root = document.createElement('div'); root.id = 'isl'; root.className = 'cln';
   root.innerHTML = `<canvas></canvas>
   <style>
@@ -299,8 +299,9 @@ export function createClans(THREE, o) {
     x.font = 'bold 28px system-ui,Tahoma'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#000'; x.strokeText(text, 128, 42); x.fillStyle = color; x.fillText(text, 128, 42);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, fog: false })); s.scale.set(1.9, .48, 1); s.renderOrder = 10; return s;
   }
-  function avatar(char, outfit, name) {
+  function avatar(char, outfit, name, armed) {
     const a = buildCharacter(THREE, CHARS[char] || CHARS[Object.keys(CHARS)[0]]); try { applyOutfit(a, outfit || {}); } catch {}
+    if (armed && typeof setWeapon === 'function') { try { setWeapon(a, 'rifle'); a.userData.war = true; } catch {} }
     a.userData.walkT = 0; setTag(a, name, ''); scene.add(a); return a;
   }
   function setTag(a, name, tag, color) {
@@ -807,12 +808,29 @@ export function createClans(THREE, o) {
   const SOL_MAX = 6, solPrice = n => (n >= 4 ? 5000 : 1000);   // كل لاعب يبدأ بصفر، والحد 6، أول 4 بـ1000 والخامس والسادس بـ5000
   let mySol = 0;
 
-  // ---- الجنود المحليين: موديل مبسّط يتبع اللاعب، ويهاجم الأعداء القريبين وقت الحرب (محلي، بدون مزامنة) ----
-  const SOL_RANGE = 6, SOL_DMG = 12, SOL_CD = 1.0, SOL_BDMG = 12;   // ضرر الجندي على المباني في الثانية
+  // ---- الجنود المحليين: بيشيلوا بندقية حقيقية (كلاش)، يصوّبوا ويطلقوا من مدى بعيد وقت الحرب (محلي، بدون مزامنة) ----
+  const SOL_RANGE = 16, SOL_DMG = 9, SOL_CD = .55, SOL_BDMG = 12, SOL_ACC = .82;   // مدى إطلاق أطول + ضرر لكل طلقة + نسبة إصابة
   const sols = [];   // { a, x, z, ry, walkT, cd }
   function ensureSols() {
-    while (sols.length < mySol) { const a = avatar(o.me.char, o.me.outfit, 'جندي'); sols.push({ a, x: me.x, z: me.z, ry: me.ry, walkT: 0, cd: 0, hp: 100 }); }
+    while (sols.length < mySol) { const a = avatar(o.me.char, o.me.outfit, 'جندي', true); sols.push({ a, x: me.x, z: me.z, ry: me.ry, walkT: 0, cd: 0, hp: 100 }); }
     while (sols.length > mySol) { const s = sols.pop(); scene.remove(s.a); }
+  }
+  // طلقة بسيطة: ومضة فوهة + خط أثر سريع يختفي
+  const shotMat = () => dm('shotTr', () => new THREE.LineBasicMaterial({ color: 0xffd36a, transparent: true, opacity: .9 }));
+  function soldierShot(s, tx, tz) {
+    const fx = s.x + Math.sin(s.ry) * .35, fz = s.z + Math.cos(s.ry) * .35, fy = 1.3;
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(fx, fy, fz), new THREE.Vector3(tx, 1.0, tz)]);
+    const ln = new THREE.Line(g, shotMat()); scene.add(ln);
+    const flash = new THREE.PointLight(0xffcf7a, 2.4, 3.2); flash.position.set(fx, fy, fz); scene.add(flash);
+    setTimeout(() => { scene.remove(ln); g.dispose(); scene.remove(flash); }, 70);
+  }
+  // سقوط الجندي: يميل وينزل للأرض بدل ما يختفي فجأة
+  function solFall(s, dt) {
+    s.fallT = (s.fallT || 0) + dt;
+    const k = Math.min(1, s.fallT / .6);
+    s.a.rotation.x = -k * (Math.PI / 2 - .1);
+    s.a.position.y = -k * .15;
+    return k >= 1;
   }
   function updSols(dt) {
     if (!sols.length) return;
@@ -831,26 +849,40 @@ export function createClans(THREE, o) {
       const fx = base.x + Math.sin(ang) * 2.4, fz = base.z + Math.cos(ang) * 2.4;
       let tgt = attacker;
       if (!tgt) { let bd = SOL_RANGE; for (const [pid, q] of enemies) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < bd) { bd = d; tgt = [pid, q]; } } }
-      let gx = fx, gz = fz, speed = 5.5, moving = Math.hypot(fx - s.x, fz - s.z) > 1.8, bd = 0;
-      if (tgt) { gx = tgt[1].x; gz = tgt[1].z; speed = 6.5; bd = Math.hypot(gx - s.x, gz - s.z); moving = bd > 1.4; }
+      // لو ميت، كمّل حركة السقوط وما تحسب شي تاني
+      if (s.dying) { s.a.userData.aim = false; if (solFall(s, dt)) { setTimeout(() => scene.remove(s.a), 800); sols.splice(sols.indexOf(s), 1); } return; }
+      const SHOOT_D = SOL_RANGE * .62;   // المسافة المفضّلة للرماية — يقف ويصوّب بدل ما يركض لين الاشتباك القريب
+      let gx = fx, gz = fz, speed = 5.5, moving = Math.hypot(fx - s.x, fz - s.z) > 1.8, bd = 0, aiming = false;
+      if (tgt) {
+        gx = tgt[1].x; gz = tgt[1].z; speed = 6.5; bd = Math.hypot(gx - s.x, gz - s.z);
+        if (bd > SOL_RANGE) moving = true;          // بعيد شديد: يقرّب
+        else if (bd < SHOOT_D * .55) moving = true; // قريب شديد: يبعّد شوية بدل اللزوق
+        else { moving = false; aiming = true; }     // في مدى الرماية المثالي: يقف ويصوّب
+      }
       else if (solOrder) {
         gx = solOrder.x + Math.cos(i * 1.1) * 1.4; gz = solOrder.z + Math.sin(i * 1.1) * 1.4; speed = 5.5;
         bd = Math.hypot(gx - s.x, gz - s.z); moving = bd > 1.0;
         if (!moving && Math.hypot(solOrder.x - s.x, solOrder.z - s.z) < 3.5) solPend += SOL_BDMG * dt;   // يقف ويدمّر
       }
       if (moving) {
-        const dx = gx - s.x, dz = gz - s.z, d = Math.hypot(dx, dz) || 1, st = Math.min(d, speed * dt);
+        const dx = (bd < SHOOT_D * .55 && tgt) ? -(gx - s.x) : (gx - s.x), dz = (bd < SHOOT_D * .55 && tgt) ? -(gz - s.z) : (gz - s.z);
+        const d = Math.hypot(dx, dz) || 1, st = Math.min(d, speed * dt);
         const [nx, nz] = collide(s.x + dx / d * st, s.z + dz / d * st); s.x = nx; s.z = nz;
-        s.ry += (Math.atan2(dx, dz) - s.ry) * Math.min(1, dt * 8);
+        s.ry += (Math.atan2(tgt ? (gx - s.x) : dx, tgt ? (gz - s.z) : dz) - s.ry) * Math.min(1, dt * 8);
         s.walkT += speed * dt * 3.6;
       } else if (tgt) {
         s.ry += (Math.atan2(tgt[1].x - s.x, tgt[1].z - s.z) - s.ry) * Math.min(1, dt * 8);
       }
+      s.a.userData.aim = aiming; s.a.userData.war = true;
       // أعداء قريبين بيضربوا الجندي (محلياً): الجندي بيقع لو صحته خلصت
-      for (const [, q] of enemies) if (Math.hypot(q.x - s.x, q.z - s.z) < 1.8) s.hp -= 15 * dt;
-      if (s.hp <= 0 && !s.dead) { s.dead = true; scene.remove(s.a); sols.splice(sols.indexOf(s), 1); Clan.setSoldiers(ids.uid, Math.max(0, mySol - 1)).catch(() => {}); mySol = Math.max(0, mySol - 1); say('💀 مات جندي — خسرت واحد', 2000); return; }
+      for (const [, q] of enemies) if (Math.hypot(q.x - s.x, q.z - s.z) < SOL_RANGE * .75) s.hp -= 7 * dt;
+      if (s.hp <= 0 && !s.dying) { s.dying = true; s.fallT = 0; Clan.setSoldiers(ids.uid, Math.max(0, mySol - 1)).catch(() => {}); mySol = Math.max(0, mySol - 1); say('💀 مات جندي — خسرت واحد', 2000); }
       s.cd -= dt;
-      if (tgt && !moving && s.cd <= 0 && rtc) { rtc.reliable({ t: 'hit', to: tgt[0], d: SOL_DMG }); s.cd = SOL_CD; }
+      if (tgt && aiming && s.cd <= 0) {
+        s.cd = SOL_CD; s.a.userData.kick = 1;
+        soldierShot(s, tgt[1].x, tgt[1].z);
+        if (Math.random() < SOL_ACC && rtc) rtc.reliable({ t: 'hit', to: tgt[0], d: SOL_DMG });   // نسبة إصابة واقعية بدل ضمان 100%
+      }
       s.a.visible = true; s.a.position.set(s.x, 0, s.z); s.a.rotation.y = s.ry;
       animateCharacter(s.a, s.walkT, moving ? Math.min(1, speed / 5.2) : 0);
     });
