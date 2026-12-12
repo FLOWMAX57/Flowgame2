@@ -967,9 +967,9 @@ export function createClans(THREE, o) {
       animateCharacter(s.a, s.walkT, moving ? Math.min(1, speed / 5.2) : 0);
     });
   }
-  // عدد الجنود محفوظ على السيرفر؛ نحدّثه كل 10 ثواني
-  async function syncSols() { try { const m = clan ? await Clan.mine(ids.uid) : null; const n = m ? (m.s | 0) : 0; if (n !== mySol) { mySol = n; } } catch {} }
-  setInterval(syncSols, 10000); syncSols();
+  // عدد الجنود محفوظ على السيرفر؛ نحدّثه كل 30 ثانية
+  async function syncSols() { if (document.hidden) return; try { const m = clan ? await Clan.mine(ids.uid) : null; const n = m ? (m.s | 0) : 0; if (n !== mySol) { mySol = n; } } catch {} }
+  setInterval(syncSols, 30000); syncSols();
   async function clanBal(uid) { const rows = await Clan.txs(clan.id); let b = 0; for (const t of rows) { if (t.to === uid) b += t.amt; if (t.from === uid) b -= t.amt; } return b; }
   async function refreshBank() {
     try {

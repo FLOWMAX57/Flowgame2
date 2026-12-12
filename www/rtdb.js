@@ -43,7 +43,9 @@ export class IslandRTC {
   }
   send(o) {
     if (this.dead) return;
-    this.latest = o;
+    const str = JSON.stringify(o);
+    if (str === this.lastStr) return;   // ما اتغير شي: ما نبعت (النبضة كل 3 ثواني بتأكد إننا متصلين)
+    this.lastStr = str; this.latest = o;
     if (!this.flushT) this.flushT = setTimeout(() => { this.flushT = null; this.push().catch(() => {}); }, 120);
   }
   // رسالة مضمونة: بتتكتب كحدث وبتتمسح بعد شوية

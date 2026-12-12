@@ -1461,7 +1461,7 @@ function partyEnd(msg){
 $('ptyStart').onclick=()=>{ if(party&&net&&net.party)partyStart(); else { closeRoom(); enterGame(); } };
 $('ptyLeave').onclick=()=>{ partyEnd('طلعت من الفرقة.'); };
 $('ptyRefresh').onclick=()=>loadPartyFriends();
-// استقبال الدعوات: نفحص كل 10 ثواني وانت في اللوبي
+// استقبال الدعوات: نفحص كل 20 ثانية وانت في اللوبي
 let invShown=null; const invSeen=new Set();
 async function pollInvites(){
   if(started||document.hidden||!navigator.onLine||localStorage.ls_pub!=='1'||$('menu').classList.contains('hidden'))return;
@@ -1473,7 +1473,7 @@ async function pollInvites(){
     try{ Music.sfx&&Music.sfx('ping'); }catch{}
   }catch{}
 }
-setInterval(pollInvites,10000); setTimeout(pollInvites,4000);
+setInterval(pollInvites,20000); setTimeout(pollInvites,4000);
 function closeInv(){ if(invShown)invSeen.add(invShown.pid+':'+invShown.ts); invShown=null; $('invPop').style.display='none'; }
 $('invNo').onclick=closeInv;
 $('invYes').onclick=()=>{
