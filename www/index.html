@@ -3828,6 +3828,10 @@ function runGame(THREE){
 
     // ---- لاعبون آخرون ----
     remotes.forEach(r=>{
+      // فلتر المسافة: اللاعب البعيد عن 50م ما يتعرض ولا يتحرك
+      const far=Math.hypot(r.tx-player.position.x,r.tz-player.position.z)>50;
+      if(far){ r.ch.visible=false; r.ch.position.set(r.tx,r.ty,r.tz); r.far=true; return; }
+      if(r.far){ r.far=false; r.ch.visible=true; r.ch.position.set(r.tx,r.ty,r.tz); }
       const k=Math.min(1,dt*10), p=r.ch.position;
       const ox=p.x,oz=p.z;
       p.x+=(r.tx-p.x)*k; p.y+=(r.ty-p.y)*k; p.z+=(r.tz-p.z)*k;
