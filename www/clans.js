@@ -387,6 +387,8 @@ export function createClans(THREE, o) {
       for (const [x, z] of [[-2.9, -1.9], [2.9, -1.9], [-2.9, 1.9], [2.9, 1.9]]) add(new THREE.BoxGeometry(.25, 3.2, .25), darkWoodM, x, 1.6, z);   // أعمدة خشب
       for (let k = 0; k < 6; k++) add(new THREE.BoxGeometry(.9, .6, .08), k % 2 ? stripeB() : stripeA(), -2.6 + k * .9 + .45 - .45, 3.25, 2.25).rotation.y = 0;   // شراع مخطط
       add(new THREE.BoxGeometry(3.4, .5, .1), trimM, 0, 3.7, 2.05);   // لوحة اسم
+      add(new THREE.BoxGeometry(2.9, .22, .06), dm('neon', () => new THREE.MeshStandardMaterial({ color: 0xff4a3a, emissive: 0xff3020, emissiveIntensity: 1.6 })), 0, 3.95, 2.12);   // نيون
+      for (const x of [-1.1, 1.1]) add(new THREE.BoxGeometry(.5, .75, .04), dm('poster', () => new THREE.MeshStandardMaterial({ color: 0xe8c04a, roughness: .8 })), x, 1.35, 2.06);   // بوسترات
       add(new THREE.BoxGeometry(1.4, .9, .1), darkWoodM, -1.6, 1.6, 2.02); add(new THREE.BoxGeometry(1.4, .9, .1), glassM, -1.6, 1.6, 2.04);   // شباك عرض
       add(new THREE.BoxGeometry(1.1, .12, .8), darkWoodM, 1.6, .6, 2.45);   // طاولة بضاعة
       for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(.3, .25, .3), sandM(), 1.2 + k * .4, .85, 2.45);
@@ -394,10 +396,13 @@ export function createClans(THREE, o) {
       add(new THREE.BoxGeometry(4.0, .3, 1.4), new THREE.MeshStandardMaterial({ color: 0xc9c9c2, roughness: .9 }), 0, .15, 2.0);   // درجة
       for (const x of [-1.2, 1.2]) add(new THREE.BoxGeometry(.8, .6, .08), glassM, x, 1.5, 1.85);   // شباك
       add(new THREE.BoxGeometry(3.7, .1, .1), trimM, 0, 2.6, 1.9);   // إفريز
+      add(new THREE.BoxGeometry(1.4, .5, .06), dm('greenL', () => new THREE.MeshStandardMaterial({ color: 0x3fd18a, emissive: 0x1f8a55, emissiveIntensity: 1.2 })), 0, 3.05, 1.92);   // لافتة صليب خضراء
     } else if (type === 'apt') {
       for (let f = 0; f < 3; f++) add(new THREE.BoxGeometry(4.2, .12, .6), ironM, 0, 1.9 + f * 2.2, 2.9);   // بلكونات
       for (let f = 0; f < 3; f++) for (const sx of [-1.1, 1.1]) add(new THREE.BoxGeometry(.7, .5, .2), dm('ac', () => new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: .6 })), sx, 2.6 + f * 2.2, 2.55);   // مكيفات
       add(new THREE.BoxGeometry(1.2, 2.2, .1), darkWoodM, 0, 1.1, 2.33);   // باب المدخل
+      add(new THREE.BoxGeometry(3.6, .25, .05), dm('neon2', () => new THREE.MeshStandardMaterial({ color: 0x4ad6ff, emissive: 0x2a9ad0, emissiveIntensity: 1.4 })), 0, 6.6, 2.35);   // لافتة نيون للعمارة
+      for (const y of [1.9, 4.1, 6.3]) for (const x of [-1.6, 1.6]) add(new THREE.BoxGeometry(.9, 1.0, .05), lampM(), x, y, 2.33);   // شبابيك مضاءة
     } else if (type === 'barracks') {
       for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(.7, .35, .35), sandM(), -2.1 + (k % 2) * .7, .2 + (k >> 1) * .35, 2.2);   // أكياس رمل
       add(new THREE.BoxGeometry(5.9, .12, 3.5), darkWoodM, 0, .08, 0);
@@ -817,10 +822,13 @@ export function createClans(THREE, o) {
     let attacker = null, ad = 6;
     for (const [pid, q] of enemies) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < ad) { ad = d; attacker = [pid, q]; } }
     const ids_ = [...sols];
+    if (rally.x === null) { rally.x = me.x; rally.z = me.z; }
+    const base = solFollow ? { x: me.x, z: me.z, ry: me.ry } : { x: rally.x, z: rally.z, ry: 0 };
+    rallyRing.position.set(rally.x, .04, rally.z); rallyRing.visible = !solFollow;
     ids_.forEach((s, i) => {
       if (s.dead) return;
-      const ang = me.ry + Math.PI + (i - (sols.length - 1) / 2) * .9;   // خلف اللاعب بزوايا مختلفة
-      const fx = me.x + Math.sin(ang) * 2.4, fz = me.z + Math.cos(ang) * 2.4;
+      const ang = base.ry + Math.PI + (i - (sols.length - 1) / 2) * .9;   // يتبعوك من ورا، أو يقفوا حول نقطة التجمع
+      const fx = base.x + Math.sin(ang) * 2.4, fz = base.z + Math.cos(ang) * 2.4;
       let tgt = attacker;
       if (!tgt) { let bd = SOL_RANGE; for (const [pid, q] of enemies) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < bd) { bd = d; tgt = [pid, q]; } } }
       let gx = fx, gz = fz, speed = 5.5, moving = Math.hypot(fx - s.x, fz - s.z) > 1.8, bd = 0;
@@ -881,6 +889,13 @@ export function createClans(THREE, o) {
   }
   // أمر الجنود: يروحوا يدمّروا المبنى اللي قدامك في أرض العدو
   let solOrder = null, solPend = 0, solFlushBusy = false, solFlushT = 0;
+  // نقطة التجمع: الجنود يقفوا هنا لحد ما تقف جنبهم وتفعّل «يتبعوني»
+  let solFollow = false;
+  const rally = (() => { try { const r = JSON.parse(localStorage.ls_rally || 'null'); if (r) return { x: r.x, z: r.z }; } catch {} return { x: null, z: null }; })();
+  const rallyRing = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.6, 40), new THREE.MeshBasicMaterial({ color: 0x7fd1c7, transparent: true, opacity: .7, depthWrite: false }));
+  rallyRing.rotation.x = -Math.PI / 2; rallyRing.visible = false; scene.add(rallyRing);
+  function setRally() { rally.x = me.x; rally.z = me.z; try { localStorage.ls_rally = JSON.stringify({ x: rally.x, z: rally.z }); } catch {} say('📍 نقطة تجمع الجنود اتحدّدت هنا', 1500); }
+  function nearSoldier() { return sols.some(s => Math.hypot(s.x - me.x, s.z - me.z) < 5); }
   async function orderSoldiers() {
     if (!war || !clan || !sols.length) return;
     const eid = war.a === clan.id ? war.b : war.a;
@@ -1087,6 +1102,8 @@ export function createClans(THREE, o) {
       else {
       { const nc = nearCar(); if (nc) list.push(['drivein', '🚗 اركب العربية']); }
       if (war && clan && sols.length) { if (solOrder) list.push(['scancel', '⛔ أوقف أمر الجنود']); else list.push(['sorder', '🎯 أمر الجنود يدمّروا اللي قدامي']); }
+      if (clan && sols.length && nearSoldier()) list.push(['sfollow', solFollow ? '⏹ الجنود يقفوا مكانهم' : '🫡 الجنود يتبعوني']);
+      if (clan && sols.length && inMyPlot()) list.push(['srally', '📍 حط نقطة تجمع الجنود هنا']);
       if (inMyPlot()) { list.push(['upgrade', '🛠 طوّر ' + WEAPONS[wpn.eq].n]); if (Object.keys(WEAPONS).filter(k => wpn.lv[k]).length > 1) list.push(['cycle', '🔁 بدّل السلاح']); }
       if (nearOwnTower()) list.push(['climb', '🪜 اطلع البرج']);
       if (nearOwnHouse()) list.push(['enter', '🚪 ادخل البيت']);
@@ -1118,6 +1135,8 @@ export function createClans(THREE, o) {
     else if (d.z) {
       const z = d.z;
       if (z === 'sorder') orderSoldiers();
+      else if (z === 'srally') setRally();
+      else if (z === 'sfollow') { solFollow = !solFollow; say(solFollow ? '🫡 الجنود بيتبعوك' : '⏹ الجنود وقفوا في نقطة التجمع', 1500); }
       else if (z === 'scancel') { solOrder = null; say('⛔ وقفت أمر الجنود', 1500); }
       else if (z === 'climb') climbUp(); else if (z === 'down') climbDown(); else if (z === 'enter') enterHouse(); else if (z === 'leavehouse') leaveHouse(); else if (z === 'drivein') boardCar(); else if (z === 'driveout') exitCar();
       else if (z === 'refine') refine('refin'); else if (z === 'mill') refine('mill'); else if (z === 'ammo') refine('factory');
@@ -1230,6 +1249,59 @@ export function createClans(THREE, o) {
     drv.c.x = drv.x; drv.c.z = drv.z; drv.c.m.position.set(drv.x, 0, drv.z); drv.c.m.rotation.y = drv.ry;
     me.x = drv.x; me.z = drv.z; me.ry = drv.ry; me.vx = Math.sin(drv.ry) * drv.sp; me.vz = Math.cos(drv.ry) * drv.sp; me.v = Math.abs(drv.sp);
   }
+
+  // برج شبكة كبير في وسط الجزيرة مكتوب عليه «LAST SIGNAL — آخر إشارة» (علامة للجزيرة)
+  function buildLattice() {
+    const g = new THREE.Group();
+    const steel = new THREE.MeshStandardMaterial({ color: 0x9aa1aa, roughness: .35, metalness: .9 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: .5, metalness: .8 });
+    const H = 34, B0 = 3.4, B1 = .7;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.0, .6, 24), new THREE.MeshStandardMaterial({ color: 0x5a5f66, roughness: .95 }));
+    base.position.y = .3; g.add(base);
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
+      const a = new THREE.Vector3(sx * B0 / 2, 0, sz * B0 / 2), b = new THREE.Vector3(sx * B1 / 2, H, sz * B1 / 2);
+      const dir = b.clone().sub(a), len = dir.length();
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, len, 6), steel);
+      leg.position.copy(a).add(b).multiplyScalar(.5); leg.quaternion.setFromUnitVectors(up, dir.normalize()); g.add(leg);
+    }
+    for (let y = 2.5; y < H; y += 2.5) {   // حلقات أفقية وأقطار متقاطعة
+      const t = y / H, w = B0 + (B1 - B0) * t;
+      for (let k = 0; k < 4; k++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(w, .07, .07), dark);
+        const ang = k * Math.PI / 2; bar.position.set(Math.cos(ang) * w / 2 * 0, y, 0);
+        const side = new THREE.Mesh(new THREE.BoxGeometry(.07, .07, w), dark); side.position.y = y;
+        if (k % 2 === 0) { bar.scale.x = 1; bar.position.z = w / 2 * (k === 0 ? 1 : -1); bar.rotation.y = 0; g.add(bar); }
+        else { side.position.x = w / 2 * (k === 1 ? 1 : -1); g.add(side); }
+      }
+      if (y < H - 2.5) for (let k = 0; k < 4; k++) {   // قطريات بين الحلقات
+        const y2 = y + 2.5, w2 = B0 + (B1 - B0) * (y2 / H), sx = k % 2 ? 1 : -1, sz = k < 2 ? 1 : -1;
+        const a = new THREE.Vector3(sx * w / 2, y, sz * w / 2), b = new THREE.Vector3(-sx * w2 / 2, y2, -sz * w2 / 2);
+        const d = b.clone().sub(a); const br = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, d.length(), 4), steel);
+        br.position.copy(a).add(b).multiplyScalar(.5); br.quaternion.setFromUnitVectors(up, d.normalize()); g.add(br);
+      }
+    }
+    // اللوحة: من الأربع جهات
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d');
+    const grad = x.createLinearGradient(0, 0, 0, 512); grad.addColorStop(0, '#1a0608'); grad.addColorStop(1, '#050507');
+    x.fillStyle = grad; x.fillRect(0, 0, 1024, 512);
+    x.strokeStyle = '#ff3b30'; x.lineWidth = 14; x.shadowColor = '#ff3b30'; x.shadowBlur = 30; x.strokeRect(24, 24, 976, 464);
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowBlur = 40;
+    x.fillStyle = '#ffffff'; x.font = 'bold 150px sans-serif'; x.fillText('LAST SIGNAL', 512, 200);
+    x.fillStyle = '#ff3b30'; x.font = 'bold 110px sans-serif'; x.fillText('آخر إشارة', 512, 360);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const panelM = new THREE.MeshStandardMaterial({ map: tex, emissive: 0x551010, emissiveMap: tex, emissiveIntensity: .9, roughness: .5 });
+    for (let k = 0; k < 4; k++) {
+      const pn = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.2), panelM);
+      pn.position.set(0, 22, 0); pn.position.add(new THREE.Vector3(Math.sin(k * Math.PI / 2), 0, Math.cos(k * Math.PI / 2)).multiplyScalar(B0 * .9));
+      pn.rotation.y = k * Math.PI / 2; g.add(pn);
+    }
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
+    beacon.position.y = H + 3.2; g.add(beacon);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 3, 6), steel); mast.position.y = H + 1.5; g.add(mast);
+    return g;
+  }
+  const lattice = buildLattice(); lattice.position.set(0, 0, 0); scene.add(lattice);
 
   /* ---- الحلقة ---- */
   const cam = { p: new THREE.Vector3(), t: new THREE.Vector3(), on: 0 }, tmp = new THREE.Vector3();

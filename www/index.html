@@ -459,6 +459,15 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <label>عبارتك (بتظهر للاعبين)</label>
     <textarea id="pfBio" maxlength="60" placeholder="اكتب عبارة قصيرة…"></textarea>
     <div class="sub" id="pfStats" style="margin-top:8px"></div>
+    <div class="pfHelp" style="margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font-size:13px;line-height:1.8">
+      <b>💰 كيف تكسب عملات؟</b>
+      <ul style="margin:6px 0 0;padding-inline-start:18px">
+        <li>كل عدو تقتله: +5 عملات</li>
+        <li>كل مهمة تكملها: +50 عملة، ومكافآت إضافية بين 10 و30</li>
+        <li>تفوز بحرب كلان: +500 عملة</li>
+        <li>هدايا من المطوّر تنزل في البريد (لازم تكون متصل وقت الإرسال)</li>
+      </ul>
+    </div>
     <button class="pbtn" id="pfSave" style="margin-top:10px">حفظ ونشر الملف</button>
     <div class="sub" id="pfMsg"></div>
   </div>
@@ -1574,11 +1583,13 @@ async function renderProfile(){
 $('pfChars').onclick=()=>go('chars');
 $('pfCopy').onclick=async()=>{ const v=$('pfId').textContent; if(!/^\d{6}$/.test(v))return; try{ await navigator.clipboard.writeText(v); $('pfCopy').textContent='✔'; setTimeout(()=>$('pfCopy').textContent='نسخ',1500); }catch{} };
 $('pfSave').onclick=async()=>{
+  const btn=$('pfSave'); if(btn.disabled)return;
   const name=$('pfName').value.trim()||'لاعب', bio=$('pfBio').value.trim(), sv=readSave();
   localStorage.ls_name=name; $('pname').value=name; localStorage.ls_prof=JSON.stringify({bio});
-  $('pfMsg').textContent='جاري النشر…';
+  $('pfMsg').textContent='جاري النشر…'; btn.disabled=true;
   try{ await Social.publishProfile({name,bio,char:selected,lvl:getLevel(),kills:sv.kills||0,msn:sv.msn||0}); $('pfMsg').textContent='✔ اتنشر ملفك، اللاعبين بقدروا يلقوك بالاسم أو الـ ID'; beat(); }
-  catch(e){ $('pfMsg').textContent=Social.errText(e); }
+  catch(e){ console.warn('publish',e); $('pfMsg').textContent=(Social.errText(e)||'تعذّر النشر')+' — جرب تاني'; }
+  finally{ btn.disabled=false; }
 };
 async function beat(){ if(localStorage.ls_pub!=='1'||!navigator.onLine)return; try{ await Social.beat(localStorage.ls_name); }catch{} }
 setInterval(beat,60000); setTimeout(beat,4000);
