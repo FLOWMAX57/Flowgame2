@@ -12,10 +12,10 @@
 </style>
 </head>
 <body>
-<h3>اختبار زمن الرسائل بين البوتات (MQTT على مناطق)</h3>
+<h3>اختبار MQTT: توقع الحركة + صلاحية 3 ثواني</h3>
 <p>
-  عدد البوتات: <input id="n" type="number" value="50" min="2" max="200">
-  بث كل (ms): <input id="hz" type="number" value="100" min="20" max="1000">
+  عدد البوتات: <input id="n" type="number" value="50" min="2" max="500">
+  بث كل (ms): <input id="hz" type="number" value="400" min="50" max="1000">
 </p>
 <button id="go">ابدأ</button>
 <button id="stop" disabled>أوقف</button>
@@ -26,9 +26,11 @@
 const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 const ZONE = 50;            // حجم المنطقة بالمتر
 const WORLD = 200;          // حجم العالم للاختبار
+const STALE_MS = 3000;      // أي حالة أقدم من 3 ثواني تنتهي
 const PREFIX = 'lsx/test/' + Math.random().toString(36).slice(2, 8) + '/';
 const out = document.getElementById('out');
 let bots = [], timer = null, batchTimer = null, t0 = 0;
+let bytesOut = 0, bytesIn = 0, stale = 0, predErr = [];
 
 const zoneOf = (x, z) => Math.floor((x + WORLD / 2) / ZONE) + '_' + Math.floor((z + WORLD / 2) / ZONE);
 const neighbors = (zk) => {
@@ -38,28 +40,30 @@ const neighbors = (zk) => {
 };
 
 function report(){
-  const lat = [], recv = [];
-  bots.forEach(b => { recv.push(b.got); lat.push(...b.lat.splice(0)); });
-  lat.sort((a,b)=>a-b);
-  const p = q => lat.length ? lat[Math.min(lat.length-1, Math.floor(q*lat.length))].toFixed(1) : '-';
-  const secs = (performance.now()-t0)/1000;
-  const avgRecv = recv.length ? (recv.reduce((a,b)=>a+b,0)/recv.length/secs).toFixed(1) : '-';
-  const conn = bots.filter(b=>b.ok).length;
-  const errs = bots.filter(b=>b.err).length;
-  const stuck = bots.filter(b=>!b.ok && !b.err && performance.now()-b.t1 > 10000).length;
+  const now = performance.now();
+  const secs = (now - t0) / 1000;
+  const conn = bots.filter(b => b.ok).length;
+  const errs = bots.filter(b => b.err).length;
+  const stuck = bots.filter(b => !b.ok && !b.err && now - b.t1 > 10000).length;
+  const pe = predErr.slice(-2000).sort((a,b)=>a-b);
+  const pAvg = pe.length ? (pe.reduce((a,b)=>a+b,0)/pe.length).toFixed(2) : '-';
+  const p95 = pe.length ? pe[Math.floor(pe.length*0.95)].toFixed(2) : '-';
   out.textContent =
     'بوتات: ' + bots.length + '  |  متصلين فعلاً: ' + conn + '\n' +
     'أخطاء اتصال: ' + errs + '  |  ما اتصلوا بعد 10 ثواني: ' + stuck + '\n' +
-    'متوسط رسائل مستلمة/ثانية لكل بوت: ' + avgRecv + '\n' +
-    'زمن الوصول (ms) متوسط: ' + (lat.length ? (lat.reduce((a,b)=>a+b,0)/lat.length).toFixed(1) : '-') +
-    '  |  p95: ' + p(0.95) + '\n' +
-    'عينات: ' + lat.length;
+    'بيانات مبعوتة/ثانية لكل بوت: ' + (bots.length ? (bytesOut/bots.length/secs/1024).toFixed(2) : '-') + ' KB\n' +
+    'بيانات مستلمة/ثانية لكل بوت: ' + (bots.length ? (bytesIn/bots.length/secs/1024).toFixed(2) : '-') + ' KB\n' +
+    'حالات منتهية (أقدم من 3 ثواني): ' + stale + '\n' +
+    'خطأ التوقع (متر) متوسط: ' + pAvg + '  |  p95: ' + p95;
 }
 
 function addBots(n, hz){
   for (let k = 0; k < n; k++) {
     const i = bots.length;
-    const bot = { x: Math.random()*WORLD-WORLD/2, z: Math.random()*WORLD-WORLD/2, got: 0, lat: [], err: false, ok: false, t1: performance.now() };
+    const bot = {
+      x: Math.random()*WORLD-WORLD/2, z: Math.random()*WORLD-WORLD/2,
+      vx: 0, vz: 0, seen: new Map(), ok: false, err: false, t1: performance.now(), tick: 0
+    };
     bot.client = mqtt.connect(BROKER, { clientId: 'b' + PREFIX + i, clean: true, reconnectPeriod: 0, connectTimeout: 10000 });
     bot.zone = zoneOf(bot.x, bot.z);
     bot.client.on('connect', () => {
@@ -69,8 +73,20 @@ function addBots(n, hz){
     bot.client.on('close', () => { bot.ok = false; });
     bot.client.on('error', () => { bot.err = true; });
     bot.client.on('message', (_t, msg) => {
-      bot.got++;
-      try { const d = JSON.parse(msg.toString()); if (d.t) bot.lat.push(performance.now() - d.t); } catch(e){}
+      const s = msg.toString();
+      bytesIn += s.length;
+      let d; try { d = JSON.parse(s); } catch(e) { return; }
+      const now = performance.now();
+      if (now - d.t > STALE_MS) { stale++; return; }           // صلاحية 3 ثواني
+      const prev = bot.seen.get(d.id);
+      // توقع: موقع المرسل الآن = آخر موقع + سرعته × الوقت المنقضي
+      if (prev) {
+        const dt = (now - prev.at) / 1000;
+        const px = prev.x + prev.vx * dt, pz = prev.z + prev.vz * dt;
+        // خطأ التوقع مقابل الموقع الفعلي اللي وصل
+        predErr.push(Math.hypot(px - d.x, pz - d.z));
+      }
+      bot.seen.set(d.id, { x: d.x, z: d.z, vx: d.vx, vz: d.vz, at: now });
     });
     bots.push(bot);
   }
@@ -78,11 +94,10 @@ function addBots(n, hz){
 
 document.getElementById('go').onclick = () => {
   const n = +document.getElementById('n').value || 50;
-  const hz = +document.getElementById('hz').value || 100;
+  const hz = +document.getElementById('hz').value || 400;
   document.getElementById('go').disabled = true;
   document.getElementById('stop').disabled = false;
   t0 = performance.now();
-  // دفعات 25 بوت كل ثانية عشان المتصفح والوسيط ما يتخنقوا
   let left = n;
   batchTimer = setInterval(() => {
     const k = Math.min(25, left);
@@ -90,18 +105,24 @@ document.getElementById('go').onclick = () => {
     left -= k;
     if (left <= 0) clearInterval(batchTimer);
   }, 1000);
-  // بث الموقع: كل بوت يتحرك شوية ويبعث لمنطقته
+
   timer = setInterval(() => {
     bots.forEach(b => {
       if (!b.client.connected) return;
-      b.x += (Math.random()-0.5)*2; b.z += (Math.random()-0.5)*2;
+      // حركة: السرعة تتغير أحياناً
+      if (Math.random() < 0.1) { b.vx = (Math.random()-0.5)*4; b.vz = (Math.random()-0.5)*4; }
+      const dt = hz / 1000;
+      b.x += b.vx * dt; b.z += b.vz * dt;
       const z = zoneOf(b.x, b.z);
       if (z !== b.zone) {
-        neighbors(b.zone).forEach(old => { if (!neighbors(z).includes(old)) b.client.unsubscribe(PREFIX + old); });
-        neighbors(z).forEach(nw => { if (!neighbors(b.zone).includes(nw)) b.client.subscribe(PREFIX + nw, { qos: 0 }); });
+        const oldN = neighbors(b.zone), newN = neighbors(z);
+        oldN.filter(o => !newN.includes(o)).forEach(o => b.client.unsubscribe(PREFIX + o));
+        newN.filter(nw => !oldN.includes(nw)).forEach(nw => b.client.subscribe(PREFIX + nw, { qos: 0 }));
         b.zone = z;
       }
-      b.client.publish(PREFIX + b.zone, JSON.stringify({ x: b.x, z: b.z, t: performance.now() }), { qos: 0 });
+      const payload = JSON.stringify({ id: b.client.options.clientId, x: +b.x.toFixed(2), z: +b.z.toFixed(2), vx: +b.vx.toFixed(2), vz: +b.vz.toFixed(2), t: performance.now() });
+      bytesOut += payload.length;
+      b.client.publish(PREFIX + b.zone, payload, { qos: 0 });
     });
     report();
   }, hz);
