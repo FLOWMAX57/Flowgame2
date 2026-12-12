@@ -2216,18 +2216,19 @@ function runGame(THREE){
   const BODY=1.7;                // ارتفاع جسم اللاعب
   // فهرسة مكانية (Spatial Grid) للتصادم: بدل ما نفحص كل العوائق (مئات) لكل لاعب/عدو كل فريم،
   // نفحص بس اللي في خلايا قريبة منه — تحسين حقيقي للـCPU خصوصاً مع كتر الشجر والمباني
-  const COL_CELL=12, colGrid=new Map();
+  const COL_CELL=12, colGrid=new Map(), dynColliders=[];   // dynColliders: عوائق متحركة (عربيات) — ما تتفهرس بالشبكة لأن موقعها يتغيّر كل فريم
   const colGridKey=(gx,gz)=>gx+'_'+gz;
   function colGridAdd(c){
     const gx1=Math.floor(c.x1/COL_CELL),gx2=Math.floor(c.x2/COL_CELL),gz1=Math.floor(c.z1/COL_CELL),gz2=Math.floor(c.z2/COL_CELL);
     for(let gx=gx1;gx<=gx2;gx++)for(let gz=gz1;gz<=gz2;gz++){const k=colGridKey(gx,gz);let a=colGrid.get(k);if(!a){a=[];colGrid.set(k,a);}a.push(c);}
   }
-  colliders.push=function(...items){ for(const it of items) colGridAdd(it); return Array.prototype.push.apply(this,items); };
+  colliders.push=function(...items){ for(const it of items){ if(it.car) dynColliders.push(it); else colGridAdd(it); } return Array.prototype.push.apply(this,items); };
   function colGridQuery(x,z,pad){
     const gx1=Math.floor((x-pad)/COL_CELL),gx2=Math.floor((x+pad)/COL_CELL),gz1=Math.floor((z-pad)/COL_CELL),gz2=Math.floor((z+pad)/COL_CELL);
     if(gx2-gx1>6||gz2-gz1>6) return colliders;   // نطاق واسع جداً (نادر): ما تستاهل فلترة، رجّع الكل
     const out=[],seen=new Set();
     for(let gx=gx1;gx<=gx2;gx++)for(let gz=gz1;gz<=gz2;gz++){const a=colGrid.get(colGridKey(gx,gz));if(a)for(const c of a)if(!seen.has(c)){seen.add(c);out.push(c);}}
+    for(const c of dynColliders) out.push(c);   // العربيات دايمًا تتفحص (عددها قليل)
     return out;
   }
   function addCollider(obj,pad=0){
