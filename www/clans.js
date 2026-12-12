@@ -799,11 +799,11 @@ export function createClans(THREE, o) {
   const errText = e => ({ OFFLINE: 'ما في إنترنت', DENIED: 'قاعدة البيانات رافضة — انشر قواعد Firestore الجديدة (FIREBASE.md)', NO_PLOT: 'ما لقينا قطعة فاضية — جرّب تاني', GONE: 'الكلان اتحذف' }[e && e.message] || ((e && e.message) || 'خطأ'));
   function closePanel() { panel.classList.add('hidden'); panel.innerHTML = ''; }
   function openPanel(html) { panel.innerHTML = `<h3><span>${html.title}</span><button class="cb gry" data-p="close">✕</button></h3>` + html.body; panel.classList.remove('hidden'); }
-  const SOL_MAX = 4, SOL_PRICE = 1000;   // كل لاعب يبدأ بصفر جنود، والحد 4، والجندي بـ1000 عملة
+  const SOL_MAX = 6, solPrice = n => (n >= 4 ? 5000 : 1000);   // كل لاعب يبدأ بصفر، والحد 6، أول 4 بـ1000 والخامس والسادس بـ5000
   let mySol = 0;
 
   // ---- الجنود المحليين: موديل مبسّط يتبع اللاعب، ويهاجم الأعداء القريبين وقت الحرب (محلي، بدون مزامنة) ----
-  const SOL_RANGE = 6, SOL_DMG = 12, SOL_CD = 1.0;
+  const SOL_RANGE = 6, SOL_DMG = 12, SOL_CD = 1.0, SOL_BDMG = 12;   // ضرر الجندي على المباني في الثانية
   const sols = [];   // { a, x, z, ry, walkT, cd }
   function ensureSols() {
     while (sols.length < mySol) { const a = avatar(o.me.char, o.me.outfit, 'جندي'); sols.push({ a, x: me.x, z: me.z, ry: me.ry, walkT: 0, cd: 0, hp: 100 }); }
@@ -811,22 +811,32 @@ export function createClans(THREE, o) {
   }
   function updSols(dt) {
     if (!sols.length) return;
+    if (!war) solOrder = null;
     const enemies = [...others.entries()].filter(([, q]) => q.got && q.enemy);
-    [...sols].forEach((s, i) => {
+    // لو في عدو قريب من اللاعب، كل الجنود يتوجهوا ليه (ده الهجوم عليك)
+    let attacker = null, ad = 6;
+    for (const [pid, q] of enemies) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < ad) { ad = d; attacker = [pid, q]; } }
+    const ids_ = [...sols];
+    ids_.forEach((s, i) => {
       if (s.dead) return;
       const ang = me.ry + Math.PI + (i - (sols.length - 1) / 2) * .9;   // خلف اللاعب بزوايا مختلفة
       const fx = me.x + Math.sin(ang) * 2.4, fz = me.z + Math.cos(ang) * 2.4;
-      let tgt = null, bd = SOL_RANGE;
-      for (const [pid, q] of enemies) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < bd) { bd = d; tgt = [pid, q]; } }
-      let gx = fx, gz = fz, speed = 5.5, moving = Math.hypot(fx - s.x, fz - s.z) > 1.8;
-      if (tgt) { gx = tgt[1].x; gz = tgt[1].z; speed = 6.5; moving = bd > 1.4; }
+      let tgt = attacker;
+      if (!tgt) { let bd = SOL_RANGE; for (const [pid, q] of enemies) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < bd) { bd = d; tgt = [pid, q]; } } }
+      let gx = fx, gz = fz, speed = 5.5, moving = Math.hypot(fx - s.x, fz - s.z) > 1.8, bd = 0;
+      if (tgt) { gx = tgt[1].x; gz = tgt[1].z; speed = 6.5; bd = Math.hypot(gx - s.x, gz - s.z); moving = bd > 1.4; }
+      else if (solOrder) {
+        gx = solOrder.x + Math.cos(i * 1.1) * 1.4; gz = solOrder.z + Math.sin(i * 1.1) * 1.4; speed = 5.5;
+        bd = Math.hypot(gx - s.x, gz - s.z); moving = bd > 1.0;
+        if (!moving && Math.hypot(solOrder.x - s.x, solOrder.z - s.z) < 3.5) solPend += SOL_BDMG * dt;   // يقف ويدمّر
+      }
       if (moving) {
         const dx = gx - s.x, dz = gz - s.z, d = Math.hypot(dx, dz) || 1, st = Math.min(d, speed * dt);
         const [nx, nz] = collide(s.x + dx / d * st, s.z + dz / d * st); s.x = nx; s.z = nz;
         s.ry += (Math.atan2(dx, dz) - s.ry) * Math.min(1, dt * 8);
         s.walkT += speed * dt * 3.6;
       } else if (tgt) {
-        s.ry += (Math.atan2(tgt[1].x - s.x, tgt[1].z - s.z) - s.ry) * Math.min(1, dt * 8);   // يلف للهدف ويضرب
+        s.ry += (Math.atan2(tgt[1].x - s.x, tgt[1].z - s.z) - s.ry) * Math.min(1, dt * 8);
       }
       // أعداء قريبين بيضربوا الجندي (محلياً): الجندي بيقع لو صحته خلصت
       for (const [, q] of enemies) if (Math.hypot(q.x - s.x, q.z - s.z) < 1.8) s.hp -= 15 * dt;
@@ -869,6 +879,37 @@ export function createClans(THREE, o) {
       boardUI('bank');
     } catch (e) { say2('❌ ' + errText(e)); }
   }
+  // أمر الجنود: يروحوا يدمّروا المبنى اللي قدامك في أرض العدو
+  let solOrder = null, solPend = 0, solFlushBusy = false, solFlushT = 0;
+  async function orderSoldiers() {
+    if (!war || !clan || !sols.length) return;
+    const eid = war.a === clan.id ? war.b : war.a;
+    try {
+      const d = await Clan.builds(eid); if (!d || !d.b) return;
+      const pc = plotCenter(+eid.slice(1)); let best = null, bd = 9;
+      d.b.forEach(e => { if (e[0] === 'flag') return; const dx = pc.x + e[1] - me.x, dz = pc.z + e[2] - me.z, dist = Math.hypot(dx, dz); if (dist < bd && Math.cos(Math.atan2(dx, dz) - me.ry) > .2) { bd = dist; best = e; } });
+      if (!best) return say('ما في مبنى للعدو قدامك', 1000);
+      solOrder = { eid, x: pc.x + best[1], z: pc.z + best[2], name: (BUILDS[best[0]] || { n: 'مبنى' }).n };
+      solPend = 0; say('🎯 الجنود رايحين يدمّروا ' + solOrder.name, 2200);
+    } catch { say('ما قدرنا نحدد المبنى', 1200); }
+  }
+  // الضرر على المبنى يتجمع ويتكتب كل 1.5 ثانية (عشان ما نكتبش على السيرفر كل فريم)
+  async function flushSolDmg() {
+    if (solFlushBusy || !solOrder || !war) return;
+    solFlushBusy = true; const dmg = solPend; solPend = 0;
+    try {
+      const ord = solOrder; const d = await Clan.builds(ord.eid); if (!d || !d.b) { solPend += dmg; return; }
+      const pc = plotCenter(+ord.eid.slice(1));
+      const i = d.b.findIndex(e => e[0] !== 'flag' && Math.abs(pc.x + e[1] - ord.x) < .05 && Math.abs(pc.z + e[2] - ord.z) < .05);
+      if (dmg <= 0) return;
+      if (i < 0) { solOrder = null; say('💥 الجنود دمّروا المبنى ✅', 2200); return; }
+      const full = (BUILDS[d.b[i][0]] || { hp: 200 }).hp, hp = (d.b[i][5] ?? full) - dmg;
+      d.lastWar = war.id;
+      if (hp <= 0) { d.b.splice(i, 1); solOrder = null; await Clan.saveBuilds(ord.eid, d, d.ut); say('💥 الجنود دمّروا ' + ord.name + ' ✅', 2200); }
+      else { d.b[i][5] = hp; await Clan.saveBuilds(ord.eid, d, d.ut); }
+    } catch { solPend += dmg; }
+    finally { solFlushBusy = false; }
+  }
   async function buySoldier() {
     const msg = panel.querySelector('#solMsg'), say2 = t => { if (msg) msg.textContent = t; };
     if (!clan) return;
@@ -876,10 +917,11 @@ export function createClans(THREE, o) {
       const cur = ((await Clan.mine(ids.uid)) || {}).s | 0;   // نقرأ العدد الحالي من السيرفر عشان ما نغلطش
       mySol = cur;
       if (cur >= SOL_MAX) return say2('❌ وصلت الحد الأقصى ' + SOL_MAX + ' جنود');
-      if (o.garage.coins() < SOL_PRICE) return say2('❌ عملاتك ما تكفي (محتاج ' + SOL_PRICE + ')');
-      o.garage.add(-SOL_PRICE);
+      const price = solPrice(cur);
+      if (o.garage.coins() < price) return say2('❌ عملاتك ما تكفي (محتاج ' + price + ')');
+      o.garage.add(-price);
       try { await Clan.setSoldiers(ids.uid, cur + 1); mySol = cur + 1; ensureSols(); say('🪖 اشتريت جندي — عندك ' + mySol + ' / ' + SOL_MAX, 2000); boardUI('sol'); }
-      catch (e) { o.garage.add(SOL_PRICE); say2('❌ تعذّر الشراء: ' + errText(e)); }
+      catch (e) { o.garage.add(price); say2('❌ تعذّر الشراء: ' + errText(e)); }
     } catch (e) { say2('❌ تعذّر الشراء: ' + errText(e)); }
   }
   async function boardUI(tab = clan ? 'clan' : 'list') {
@@ -912,9 +954,9 @@ export function createClans(THREE, o) {
       return;
     }
     if (tab === 'sol' && clan) {
-      show(`<div class="csub">جنودك: <b id="solN">…</b> / ${SOL_MAX} • سعر الجندي <b>${SOL_PRICE}</b> ⬤ • عملاتك: <b>${o.garage.coins()}</b> ⬤</div>
-        <div class="csub">كل لاعب يبدأ بصفر جنود، والحد ${SOL_MAX} لكل واحد.</div>
-        <button class="cb" data-p="sol:buy">🪖 اشتري جندي (${SOL_PRICE} ⬤)</button><div class="csub" id="solMsg"></div>
+      show(`<div class="csub">جنودك: <b id="solN">…</b> / ${SOL_MAX} • سعر الجندي القادم <b>${solPrice(mySol)}</b> ⬤ • عملاتك: <b>${o.garage.coins()}</b> ⬤</div>
+        <div class="csub">أول 4 جنود بـ1000 عملة، والخامس والسادس بـ5000 للواحد.</div>
+        <button class="cb" data-p="sol:buy">🪖 اشتري جندي (${solPrice(mySol)} ⬤)</button><div class="csub" id="solMsg"></div>
         <h3 style="margin-top:12px">جنود الكلان</h3><div id="solRoster" class="csub">جاري التحميل…</div>`);
       Clan.mine(ids.uid).then(m => { mySol = (m && m.s) | 0; const el = panel.querySelector('#solN'); if (el) el.textContent = mySol; }).catch(() => {});
       Clan.members(clan.id).then(ms => { const el = panel.querySelector('#solRoster'); if (el) el.innerHTML = ms.map(m => `<div class="crow"><div class="tx"><b>${esc(m.name)}</b><small>🪖 ${(m.s | 0)} / ${SOL_MAX}</small></div></div>`).join('') || 'ما في أعضاء'; }).catch(() => {});
@@ -1044,6 +1086,7 @@ export function createClans(THREE, o) {
       else if (drv.on) list.push(['driveout', '⬇️ انزل من العربية']);
       else {
       { const nc = nearCar(); if (nc) list.push(['drivein', '🚗 اركب العربية']); }
+      if (war && clan && sols.length) { if (solOrder) list.push(['scancel', '⛔ أوقف أمر الجنود']); else list.push(['sorder', '🎯 أمر الجنود يدمّروا اللي قدامي']); }
       if (inMyPlot()) { list.push(['upgrade', '🛠 طوّر ' + WEAPONS[wpn.eq].n]); if (Object.keys(WEAPONS).filter(k => wpn.lv[k]).length > 1) list.push(['cycle', '🔁 بدّل السلاح']); }
       if (nearOwnTower()) list.push(['climb', '🪜 اطلع البرج']);
       if (nearOwnHouse()) list.push(['enter', '🚪 ادخل البيت']);
@@ -1074,7 +1117,9 @@ export function createClans(THREE, o) {
     else if (d.g === 'ok') confirmBuild(); else if (d.g === 'rot') { if (ghost) ghost.r = (ghost.r + 1) & 3; } else if (d.g === 'no') cancelGhost();
     else if (d.z) {
       const z = d.z;
-      if (z === 'climb') climbUp(); else if (z === 'down') climbDown(); else if (z === 'enter') enterHouse(); else if (z === 'leavehouse') leaveHouse(); else if (z === 'drivein') boardCar(); else if (z === 'driveout') exitCar();
+      if (z === 'sorder') orderSoldiers();
+      else if (z === 'scancel') { solOrder = null; say('⛔ وقفت أمر الجنود', 1500); }
+      else if (z === 'climb') climbUp(); else if (z === 'down') climbDown(); else if (z === 'enter') enterHouse(); else if (z === 'leavehouse') leaveHouse(); else if (z === 'drivein') boardCar(); else if (z === 'driveout') exitCar();
       else if (z === 'refine') refine('refin'); else if (z === 'mill') refine('mill'); else if (z === 'ammo') refine('factory');
       else if (z === 'ghostno') cancelGhost();
       else if (z === 'upgrade') upgradeWeapon(); else if (z === 'cycle') cycleWeapon();
@@ -1225,6 +1270,7 @@ export function createClans(THREE, o) {
     u.war = !!war && !dead;   // في حرب: وضعية السلاح الجاهز
     if (sols.length !== mySol) ensureSols();
     updSols(dt);
+    if (solOrder && performance.now() > solFlushT) { solFlushT = performance.now() + 1500; flushSolDmg(); }
     animateCharacter(me.a, u.walkT, Math.min(1, me.v / 5.2)); gpsUpdate(now / 1000);
     if (me.swing > 0 && u.arms) u.arms[1].rotation.x = -2.2 * Math.sin(me.swing / .3 * Math.PI);
     if (clan) setTag(me.a, o.me.name, clan.tag, clan.color);
