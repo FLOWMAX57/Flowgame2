@@ -817,6 +817,28 @@ export function createClans(THREE, o) {
   }
   // طلقة بسيطة: ومضة فوهة + خط أثر سريع يختفي
   const shotMat = () => dm('shotTr', () => new THREE.LineBasicMaterial({ color: 0xffd36a, transparent: true, opacity: .9 }));
+  // هل فيه حيطة أو مبنى بيقطع خط الرؤية بين نقطتين؟ (البوابة المفتوحة لأهل الكلان ما بتقطع)
+  function blockedLine(x0, z0, x1, z1) {
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / .25));
+    for (const rec of plots.values()) for (const b of rec.cols) {
+      if (b.gate && clan && rec.data && plotAt(b.x, b.z) === +clan.id.slice(1)) continue;
+      for (let k = 1; k < n; k++) {
+        const t = k / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+        if (Math.abs(x - b.x) < b.hx && Math.abs(z - b.z) < b.hz) return true;
+      }
+    }
+    return false;
+  }
+  // مكان قريب فيه خط رؤية واضح على العدو (للاختباء والتموضع)
+  function clearSpot(s, tx, tz) {
+    let best = null, bd = Infinity;
+    for (let a = 0; a < 8; a++) {
+      const ang = a * Math.PI / 4, cx = s.x + Math.cos(ang) * 2.5, cz = s.z + Math.sin(ang) * 2.5;
+      const d = Math.hypot(cx - tx, cz - tz);
+      if (d < SOL_RANGE && d < bd && !blockedLine(cx, cz, tx, tz)) { bd = d; best = [cx, cz]; }
+    }
+    return best;
+  }
   function soldierShot(s, tx, tz) {
     const fx = s.x + Math.sin(s.ry) * .35, fz = s.z + Math.cos(s.ry) * .35, fy = 1.3;
     const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(fx, fy, fz), new THREE.Vector3(tx, 1.0, tz)]);
@@ -864,6 +886,11 @@ export function createClans(THREE, o) {
         bd = Math.hypot(gx - s.x, gz - s.z); moving = bd > 1.0;
         if (!moving && Math.hypot(solOrder.x - s.x, solOrder.z - s.z) < 3.5) solPend += SOL_BDMG * dt;   // يقف ويدمّر
       }
+      if (tgt && aiming && blockedLine(s.x, s.z, tgt[1].x, tgt[1].z)) {
+        const spot = clearSpot(s, tgt[1].x, tgt[1].z);
+        aiming = false; bd = 99;
+        if (spot) { gx = spot[0]; gz = spot[1]; moving = true; } else moving = false;   // ما في مكان واضح: يستنى
+      }
       if (moving) {
         const dx = (bd < SHOOT_D * .55 && tgt) ? -(gx - s.x) : (gx - s.x), dz = (bd < SHOOT_D * .55 && tgt) ? -(gz - s.z) : (gz - s.z);
         const d = Math.hypot(dx, dz) || 1, st = Math.min(d, speed * dt);
@@ -883,6 +910,7 @@ export function createClans(THREE, o) {
         soldierShot(s, tgt[1].x, tgt[1].z);
         if (Math.random() < SOL_ACC && rtc) rtc.reliable({ t: 'hit', to: tgt[0], d: SOL_DMG });   // نسبة إصابة واقعية بدل ضمان 100%
       }
+      for (const o2 of sols) if (o2 !== s && !o2.dead && !o2.dying) { const dx = s.x - o2.x, dz = s.z - o2.z, d = Math.hypot(dx, dz); if (d < 1.4 && d > .001) { const p = (1.4 - d) * .5; s.x += dx / d * p; s.z += dz / d * p; } }
       s.a.visible = true; s.a.position.set(s.x, 0, s.z); s.a.rotation.y = s.ry;
       animateCharacter(s.a, s.walkT, moving ? Math.min(1, speed / 5.2) : 0);
     });
