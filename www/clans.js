@@ -814,6 +814,14 @@ export function createClans(THREE, o) {
   // ---- الجنود المحليين: بيشيلوا بندقية حقيقية (كلاش)، يصوّبوا ويطلقوا من مدى بعيد وقت الحرب (محلي، بدون مزامنة) ----
   const SOL_RANGE = 16, SOL_DMG = 9, SOL_CD = .55, SOL_BDMG = 12, SOL_ACC = .82;   // مدى إطلاق أطول + ضرر لكل طلقة + نسبة إصابة
   const sols = [];   // { a, x, z, ry, walkT, cd }
+  let solTac = 'norm';
+  const TAC_LBL = { norm: 'عادي', flank: 'هجوم من الجنب', cover: 'امشي ورا الحيطان' };
+  // أقرب مكان مختبي من العدو (وراء حيطة) قريب من الجندي
+  function hideSpot(s, tx, tz) {
+    let best = null, bd = Infinity;
+    for (let a = 0; a < 8; a++) { const ang = a * Math.PI / 4, cx = s.x + Math.cos(ang) * 2.5, cz = s.z + Math.sin(ang) * 2.5, d = Math.hypot(cx - s.x, cz - s.z); if (d < bd && blockedLine(cx, cz, tx, tz)) { bd = d; best = [cx, cz]; } }
+    return best;
+  }
   function ensureSols() {
     while (sols.length < mySol) { const a = avatar(o.me.char, o.me.outfit, 'جندي', true); sols.push({ a, x: me.x, z: me.z, ry: me.ry, walkT: 0, cd: 0, hp: 100 }); }
     while (sols.length > mySol) { const s = sols.pop(); scene.remove(s.a); }
@@ -880,9 +888,21 @@ export function createClans(THREE, o) {
       let gx = fx, gz = fz, speed = 5.5, moving = Math.hypot(fx - s.x, fz - s.z) > 1.8, bd = 0, aiming = false;
       if (tgt) {
         gx = tgt[1].x; gz = tgt[1].z; speed = 6.5; bd = Math.hypot(gx - s.x, gz - s.z);
+        if (solTac === 'flank') {
+          // يهاجم من الجنب: يتمركز على جنب العدو (جندي على كل جنب)، بدل ما يتجمع من قدام
+          let vx = me.x - gx, vz = me.z - gz; const vd = Math.hypot(vx, vz) || 1; vx /= vd; vz /= vd;
+          const side = i % 2 ? 1 : -1, fx2 = gx + vx * SHOOT_D + (-vz) * side * 5, fz2 = gz + vz * SHOOT_D + vx * side * 5;
+          if (Math.hypot(fx2 - s.x, fz2 - s.z) > 1.5) { gx = fx2; gz = fz2; bd = 99; moving = true; }
+          else { moving = false; aiming = bd <= SOL_RANGE; }
+        } else if (solTac === 'cover') {
+          // يمشي ورا الحيطان: لو مختبي ما يطلق، ولو لأ يدور على مكان مختبي
+          if (blockedLine(s.x, s.z, gx, gz)) { moving = false; aiming = false; }
+          else { const sp = hideSpot(s, gx, gz); if (sp) { gx = sp[0]; gz = sp[1]; bd = 99; moving = true; } else { moving = false; aiming = bd <= SOL_RANGE; } }
+        } else {
         if (bd > SOL_RANGE) moving = true;          // بعيد شديد: يقرّب
         else if (bd < SHOOT_D * .55) moving = true; // قريب شديد: يبعّد شوية بدل اللزوق
         else { moving = false; aiming = true; }     // في مدى الرماية المثالي: يقف ويصوّب
+        }
       }
       else if (solOrder) {
         gx = solOrder.x + Math.cos(i * 1.1) * 1.4; gz = solOrder.z + Math.sin(i * 1.1) * 1.4; speed = 5.5;
@@ -1183,6 +1203,7 @@ export function createClans(THREE, o) {
       }
     }
     const sig = list.map(x => x.join()).join('|'); if (sig === actSig) return; actSig = sig;
+    if (mySol > 0) list.push(['tac', '🧭 ' + TAC_LBL[solTac]]);
     actsEl.innerHTML = list.map(([id, t]) => `<button data-z="${id}">${t}</button>`).join('');
   }
   root.addEventListener('click', e => {
@@ -1197,6 +1218,7 @@ export function createClans(THREE, o) {
     else if (d.g === 'ok') confirmBuild(); else if (d.g === 'rot') { if (ghost) ghost.r = (ghost.r + 1) & 3; } else if (d.g === 'no') cancelGhost();
     else if (d.z) {
       const z = d.z;
+      if (z === 'tac') { const k = Object.keys(TAC_LBL); solTac = k[(k.indexOf(solTac) + 1) % k.length]; say('🧭 التكتيك: ' + TAC_LBL[solTac], 2000); actSig = ''; return; }
       if (z === 'sorder') orderSoldiers();
       else if (z === 'srally') setRally();
       else if (z === 'sfollow') { solFollow = !solFollow; say(solFollow ? '🫡 الجنود بيتبعوك' : '⏹ الجنود وقفوا في نقطة التجمع', 1500); }
