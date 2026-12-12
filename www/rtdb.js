@@ -15,6 +15,13 @@ export class IslandRTC {
     this.lastN = new Map(); this.evSeen = new Set(); this.seenAt = new Map(); this.es = null;
   }
   base() { return 'rt/' + this.room + '/' + this.pid; }
+  async pingNow() {
+    try {
+      const tok = (await identity()).token, t0 = performance.now();
+      const r = await fetch(DB + 'rt/_ping.json?shallow=true&auth=' + encodeURIComponent(tok), { cache: 'no-store' });
+      if (r.ok) { globalThis.__ping = Math.round(performance.now() - t0); globalThis.__pingT = Date.now(); }
+    } catch {}
+  }
   async req(method, path, body) {
     const t = (await identity()).token;
     const r = await fetch(DB + path + '.json?auth=' + encodeURIComponent(t), { method, headers: { 'Content-Type': 'application/json' }, body: body !== undefined ? JSON.stringify(body) : undefined });
@@ -28,6 +35,8 @@ export class IslandRTC {
     this.startStream();
     this.timers.push(setInterval(() => { if (!this.streamLive()) this.poll().catch(() => {}); }, POLL));   // الاستعلام الدوري بس احتياط لو البث ما اشتغل
     this.timers.push(setInterval(() => this.sweep(), 1000));
+    // البنق الحقيقي: طلب صغير جداً (shallow) كل ثانيتين، مش تحميل الغرفة كلها
+    this.timers.push(setInterval(() => this.pingNow(), 2000));
     return this.pid;
   }
   // كتابة حالة اللاعب (الحركة مخففة لـ 8 مرات بالثانية)
@@ -44,7 +53,7 @@ export class IslandRTC {
   send(o) {
     if (this.dead) return;
     this.latest = o;
-    if (!this.flushT) this.flushT = setTimeout(() => { this.flushT = null; this.push().catch(() => {}); }, 120);
+    if (!this.flushT) this.flushT = setTimeout(() => { this.flushT = null; this.push().catch(() => {}); }, this.peers.size > 60 ? 250 : 120);
   }
   // رسالة مضمونة: بتتكتب كحدث وبتتمسح بعد شوية
   reliable(o) {
@@ -57,11 +66,10 @@ export class IslandRTC {
   }
   async poll() {
     if (this.busy || this.dead) return;
+    if (this.peers.size > 60 && (this.skip = (this.skip || 0) + 1) % 3) return;   // غرفة كبيرة: نقلل الاستعلام عشان البيانات
     this.busy = true;
     try {
-      const t0 = performance.now();
       const room = await this.req('GET', 'rt/' + this.room);
-      globalThis.__ping = Math.round(performance.now() - t0); globalThis.__pingT = Date.now();   // زمن الرد من الخادم (ms) — يظهر في شريط الحالة
       const now = Date.now();
       const seen = new Set();
       for (const [pid, p] of Object.entries(room || {})) if (this.ingest(pid, p, now)) seen.add(pid);
