@@ -1124,7 +1124,16 @@ const reloadNew=()=>setTimeout(()=>location.href=location.pathname+'?u='+Date.no
 let updShown=false;
 async function checkUpdate(manual){
   if(updShown)return false;
-  if(Net.isNative()){ if(manual)checkAppUpdate(true); return false; }   // داخل التطبيق: الملفات بتتحمّل من الـ APK نفسه، فالتحديث بيجي كـ APK جديد
+  if(Net.isNative()){
+    if(manual){ checkAppUpdate(true); return false; }
+    // التحديث الإجباري داخل التطبيق: لو التغيير في الملفات بس (مش في كود التطبيق الأصلي)، ننزل المتغير وبعدين نعيد تشغيل اللعبة
+    try{
+      const rem=JSON.parse(new TextDecoder().decode(await ghFile('update.json')));
+      let lv=0; try{ lv=Math.max(+localStorage.ls_upd_v||0, 0); }catch{}
+      if(rem&&rem.v>lv&&!rem.native){ const ok=await runUpdate(()=>{},()=>{},rem); if(ok){ location.reload(); return true; } }
+    }catch{}
+    return false;
+  }   // داخل التطبيق: الملفات بتتحمّل من الـ APK نفسه، فالتحديث بيجي كـ APK جديد
   const say=t=>{ if(manual)$('ver').textContent=t; };
   if(!navigator.onLine){ say('وصّل بالإنترنت أولاً.'); return false; }
   let loc=null, rem=null;
