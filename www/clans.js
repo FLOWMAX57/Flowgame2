@@ -755,6 +755,20 @@ export function createClans(THREE, o) {
       say('ناس تانين بيبنوا هسي — جرّب تاني', 2500);
     } catch (e) { say('تعذّر البناء: ' + errText(e), 3000); } finally { const b = $('.cghost .ok'); if (b) b.disabled = false; }
   }
+  // مبنى قريب من اللاعب ومجروح (في قطعة الكلان)
+  const nearRepair = () => { const d = clanB; if (!clan || !d || !d.b) return null; return d.b.find(e => { const full = (BUILDS[e[0]] || { hp: 200 }).hp, hp = e[5] ?? full; return hp < full && Math.hypot(e[1] - me.x, e[2] - me.z) < 3.5 && plotAt(e[1], e[2]) === +clan.id.slice(1); }) || null; };
+  const repairCost = e => { const full = (BUILDS[e[0]] || { hp: 200 }).hp, hp = e[5] ?? full; return Math.max(1, Math.ceil((full - hp) / 20)); };   // 1 خشب لكل 20 صحة
+  async function doRepair() {
+    const e0 = nearRepair(); if (!e0) return;
+    try {
+      const d = await Clan.builds(clan.id); if (!d || !d.b) return;
+      const e = d.b.find(x => x[4] === e0[4]); if (!e) return;
+      const c = repairCost(e), full = (BUILDS[e[0]] || { hp: 200 }).hp;
+      if (d.bank.w < c) return say('🪵 الخشب في الخزنة ما يكفي (' + c + ')', 2000);
+      d.bank.w -= c; e[5] = full;
+      await Clan.saveBuilds(clan.id, d, d.ut); clanB = d; renderPlot(clan.id, d); say('🔧 اتصلّح المبنى', 2000);
+    } catch (err) { say(errText(err), 2500); }
+  }
   async function demolish(cid, idx) {
     try {
       const d = await Clan.builds(cid); const b = d && d.b[idx]; if (!b || b[0] === 'flag') return;
@@ -1204,6 +1218,7 @@ export function createClans(THREE, o) {
     }
     const sig = list.map(x => x.join()).join('|'); if (sig === actSig) return; actSig = sig;
     if (mySol > 0) list.push(['tac', '🧭 ' + TAC_LBL[solTac]]);
+    { const rp = nearRepair(); if (rp) list.push(['repair', '🔧 صلّح (' + repairCost(rp) + ' خشب)']); }
     actsEl.innerHTML = list.map(([id, t]) => `<button data-z="${id}">${t}</button>`).join('');
   }
   root.addEventListener('click', e => {
@@ -1218,6 +1233,7 @@ export function createClans(THREE, o) {
     else if (d.g === 'ok') confirmBuild(); else if (d.g === 'rot') { if (ghost) ghost.r = (ghost.r + 1) & 3; } else if (d.g === 'no') cancelGhost();
     else if (d.z) {
       const z = d.z;
+      if (z === 'repair') { doRepair(); return; }
       if (z === 'tac') { const k = Object.keys(TAC_LBL); solTac = k[(k.indexOf(solTac) + 1) % k.length]; say('🧭 التكتيك: ' + TAC_LBL[solTac], 2000); actSig = ''; return; }
       if (z === 'sorder') orderSoldiers();
       else if (z === 'srally') setRally();
