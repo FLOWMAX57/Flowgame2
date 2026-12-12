@@ -4,6 +4,7 @@ const http = require('http');
 const crypto = require('crypto');
 
 const ZONE = 50;          // حجم المنطقة بالمتر
+const VIEW = +process.env.VIEW || 60; // مسافة الرؤية بالمتر: ما يُرسل لأبعد منها
 const STALE_MS = 3000;    // أي لاعب ما بعث لمدة 3 ثواني يتشال
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
@@ -62,7 +63,9 @@ function start(port, opts = {}) {
       for (const other of set) {
         if (other === id) continue;
         const q = players.get(other);
-        if (q) send(q.ws, out);
+        if (!q) continue;
+        if (Math.hypot(q.x - d.x, q.z - d.z) > VIEW) continue; // فلتر المسافة
+        send(q.ws, out);
       }
     }
   }
