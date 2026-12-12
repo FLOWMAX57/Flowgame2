@@ -595,6 +595,7 @@ export function createClans(THREE, o) {
         left(pid) { gone(pid); },
         msg(pid, m) {
           const q = others.get(pid); if (!q) return;
+          if (m.t === 'sig') { if (SIGS[m.k]) { say(q.name + ': ' + SIGS[m.k], 2500); q.sig = { t: performance.now(), txt: SIGS[m.k] }; } return; }
           if (m.t === 'p') { if (![m.x, m.z, m.r].every(Number.isFinite) || !inMap(m.x, m.z)) return; q.tx = m.x; q.tz = m.z; q.tr = m.r; q.sw = m.w | 0; if (!q.got) { q.got = true; q.x = m.x; q.z = m.z; } q.c = String(m.c || ''); q.cn = String(m.cn || ''); q.cc = String(m.cc || '#fff'); q.enemy = isEnemy(q.c); q.sl = Array.isArray(m.sl) ? m.sl.slice(0, 6).filter(a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite)) : []; setTag(q.a, q.name, q.cn, q.enemy ? '#ff6a5a' : q.cc); }
           else if (m.t === 'hit' && m.to === rtc.pid) hurt(Math.min(40, m.d | 0), q);
           else if (m.t === 'kill' && m.by === rtc.pid) gotKill(q);
@@ -835,6 +836,7 @@ export function createClans(THREE, o) {
   const errText = e => ({ OFFLINE: 'ما في إنترنت', DENIED: 'قاعدة البيانات رافضة — انشر قواعد Firestore الجديدة (FIREBASE.md)', NO_PLOT: 'ما لقينا قطعة فاضية — جرّب تاني', GONE: 'الكلان اتحذف' }[e && e.message] || ((e && e.message) || 'خطأ'));
   function closePanel() { panel.classList.add('hidden'); panel.innerHTML = ''; }
   function openPanel(html) { panel.innerHTML = `<h3><span>${html.title}</span><button class="cb gry" data-p="close">✕</button></h3>` + html.body; panel.classList.remove('hidden'); }
+  const SIGS = { danger: '⚠️ خطر!', come: '👋 تعال هنا', attack: '⚔️ هاجم!', help: '🆘 ساعدني!' };
   const SOL_MAX = 6, solPrice = n => (n >= 4 ? 5000 : 1000);   // كل لاعب يبدأ بصفر، والحد 6، أول 4 بـ1000 والخامس والسادس بـ5000
   let mySol = 0;
 
@@ -1240,6 +1242,7 @@ export function createClans(THREE, o) {
     const sig = list.map(x => x.join()).join('|'); if (sig === actSig) return; actSig = sig;
     if (mySol > 0) list.push(['tac', '🧭 ' + TAC_LBL[solTac]]);
     { const rp = nearRepair(); if (rp) list.push(['repair', '🔧 صلّح (' + repairCost(rp) + ' خشب)']); }
+    list.push(['sigs', '📣 إشارة']);
     actsEl.innerHTML = list.map(([id, t]) => `<button data-z="${id}">${t}</button>`).join('');
   }
   root.addEventListener('click', e => {
@@ -1251,11 +1254,13 @@ export function createClans(THREE, o) {
       if (!rtc.stream) { rtc.mic().then(() => { if (rtc.stream) { rtc.setMic(true); for (const p of rtc.peers.values()) rtc.drop(p.info.pid, true); say('🎙 المايك اشتغل'); b.textContent = '🎙'; } else say('🎙 المايك ممنوع'); }); return; }
       rtc.setMic(!rtc.micOn); b.textContent = rtc.micOn ? '🎙' : '🔇';
     }
+    else if (d.sg !== undefined) { if (d.sg && SIGS[d.sg]) { rtc && rtc.reliable({ t: 'sig', k: d.sg }); say('📣 ' + SIGS[d.sg], 2000); } actSig = ''; }
     else if (d.g === 'ok') confirmBuild(); else if (d.g === 'rot') { if (ghost) ghost.r = (ghost.r + 1) & 3; } else if (d.g === 'no') cancelGhost();
     else if (d.z) {
       const z = d.z;
       if (z === 'repair') { doRepair(); return; }
       if (z === 'tac') { const k = Object.keys(TAC_LBL); solTac = k[(k.indexOf(solTac) + 1) % k.length]; say('🧭 التكتيك: ' + TAC_LBL[solTac], 2000); actSig = ''; return; }
+      if (z === 'sigs') { actsEl.innerHTML = Object.entries(SIGS).map(([k, v]) => '<button data-sg="' + k + '">' + v + '</button>').join('') + '<button data-sg="">✕</button>'; return; }
       if (z === 'sorder') orderSoldiers();
       else if (z === 'srally') setRally();
       else if (z === 'sfollow') { solFollow = !solFollow; say(solFollow ? '🫡 الجنود بيتبعوك' : '⏹ الجنود وقفوا في نقطة التجمع', 1500); }
