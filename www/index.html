@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>LAST SIGNAL – آخر إشارة</title>
+<script src="https://cdn.jsdelivr.net/npm/twemoji@14.0.2/dist/twemoji.min.js" crossorigin="anonymous" defer onload="window.iconify&&window.iconify()" onerror="console.warn('twemoji: بدون نت — هيظهر الإيموجي العادي')"></script>
 <style>
+img.twe{height:1.15em;width:1.15em;vertical-align:-.22em;margin:0 .03em;object-fit:contain;display:inline-block}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;height:100%;background:#0b0d12;color:#fff;font-family:system-ui,Tahoma,sans-serif;overflow:hidden;touch-action:none}
 canvas{display:block;position:fixed;inset:0}
@@ -668,6 +670,25 @@ import * as Social from './social.js';
 import * as Media from './media.js';
 import * as Shop from './shop.js';
 const $ = id => document.getElementById(id);
+/* ---- إيموجي ← أيقونات/شعارات حقيقية (Twemoji)، بدون ما توقف اللعبة لو ما في نت ---- */
+(function(){
+  let busy=false, queued=false;
+  function run(){
+    if(!window.twemoji){ return; }
+    busy=true;
+    try{ twemoji.parse(document.body,{folder:'svg',ext:'.svg',className:'twe'}); }catch{}
+    busy=false; if(queued){ queued=false; run(); }
+  }
+  window.iconify=()=>{ if(busy){ queued=true; return; } run(); };
+  document.addEventListener('error',e=>{
+    const t=e.target; if(t&&t.tagName==='IMG'&&t.classList&&t.classList.contains('twe')){
+      try{ t.replaceWith(document.createTextNode(t.alt||'')); }catch{}
+    }
+  },true);
+  const mo=new MutationObserver(()=>{ if(!window.twemoji)return; clearTimeout(mo._t); mo._t=setTimeout(()=>window.iconify(),120); });
+  addEventListener('DOMContentLoaded',()=>{ mo.observe(document.body,{childList:true,subtree:true,characterData:true}); window.iconify(); });
+  if(document.readyState!=='loading'){ mo.observe(document.body,{childList:true,subtree:true,characterData:true}); setTimeout(()=>window.iconify(),0); }
+})();
 let selected = localStorage.getItem('ls_char'); if(!CHARS[selected]) selected='rmox';
 /* ---- إعدادات + بيانات اللاعب ---- */
 const SET=(()=>{ const d={q:1,fps:60,adapt:0,time:'auto',music:.5,sfx:1,sens:1,mute:0}; try{ return Object.assign(d,JSON.parse(localStorage.ls_set||'{}')); }catch{ return d; } })();
