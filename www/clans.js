@@ -138,7 +138,10 @@ export function createClans(THREE, o) {
   #isl.cln .cghost{position:absolute;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;direction:rtl}
   #isl.cln .cghost button{padding:11px 16px;border-radius:22px;font-size:15px;font-weight:700;color:#fff;border:1px solid #ffffff55;background:rgba(14,16,22,.85)}
   #isl.cln .cghost .ok{background:linear-gradient(#26a65b,#157a3f)}#isl.cln .cghost .no{background:rgba(120,30,30,.85)}
-  #isl.cln .iacts{max-width:60vw}
+  #isl.cln .iacts{max-width:74vw;gap:5px;bottom:calc(12px + env(safe-area-inset-bottom))}
+  #isl.cln .iacts button{padding:6px 10px;font-size:12px;border-radius:14px;box-shadow:0 2px 8px #0006}
+  #isl.cln .cghost{bottom:calc(52px + env(safe-area-inset-bottom))}
+  #isl.cln .cghost button{padding:6px 10px;font-size:12px;border-radius:14px}
   </style>
   <div class="itop"><button class="ib" data-a="exit" aria-label="خروج">✕</button><div class="ttl">⚔️ ماب الكلانات</div><button class="ib mic" data-a="mic" aria-label="المايك">🔇</button><button class="ib" data-a="board" aria-label="لوحة الكلانات">📜</button></div>
   <canvas class="imap" width="240" height="240"></canvas>
