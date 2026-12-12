@@ -2627,7 +2627,7 @@ function runGame(THREE){
     return null;
   };
   /* ---------- السوق الشعبي (أم درمان): منطقة آمنة فيها تجار ---------- */
-  const SOUQ={x:-70,z:-120,R:24}, vendors=[];
+  const SOUQ={x:-70,z:-120,R:24}, SOUQ2={x:-165,z:140,R:20}, NEST={x:-225,z:205,R:34}, SAFES=[SOUQ,SOUQ2], vendors=[], worldTicks=[];
   {
     const wood=new THREE.MeshStandardMaterial({color:0x6a4a2c,roughness:.9}), cloths=[0xb8322c,0x2f8a4a,0x2c5fb8,0xd8a62a,0x8a3a8a,0xe8e0cc];
     const robe=[0xf0ecdc,0xd8cdb0,0xcfc8e0], skin=[0x7a4a30,0x5e3822,0x8d5a3a];
@@ -2665,6 +2665,141 @@ function runGame(THREE){
     const sg=new THREE.Mesh(new THREE.BoxGeometry(5,.9,.1),new THREE.MeshStandardMaterial({color:0x2a1c12,roughness:.9})); sg.position.set(SOUQ.x,3.6,SOUQ.z-12.5); scene.add(sg);
     for(const dx of [-2.2,2.2]){ const pl=cs(new THREE.Mesh(new THREE.BoxGeometry(.18,3.6,.18),wood)); pl.position.set(SOUQ.x+dx,1.8,SOUQ.z-12.5); scene.add(pl); }
   }
+  /* ===================== توسعة الخريطة: محلات، سوق ثاني، مستشفى، محطة وقود، مسجد، مدرسة، أبراج، مقبرة، ووكر الزومبي ===================== */
+  progress(70,'بناء أحياء جديدة…');
+  {
+    const M=(c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+    const woodX=M(0x6a4a2c), robes=[0xf0ecdc,0xd8cdb0,0xcfc8e0,0xe6dcc0], skins=[0x7a4a30,0x5e3822,0x8d5a3a];
+    const cloths=[0xb8322c,0x2f8a4a,0x2c5fb8,0xd8a62a,0x8a3a8a,0xe8e0cc];
+    const box=(w,h,d,mat,x,y,z,parent=scene,col=false)=>{ const m=cs(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat)); m.position.set(x,y,z); parent.add(m); if(col){ m.updateWorldMatrix(true,false); addCollider(m,.1); } return m; };
+    const cyl=(rt,rb,h,mat,x,y,z,seg=12,parent=scene)=>{ const m=cs(new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat)); m.position.set(x,y,z); parent.add(m); return m; };
+    const signTex=(txt,bg,fg)=>{ const c=document.createElement('canvas'); c.width=512; c.height=128; const g=c.getContext('2d'); g.fillStyle=bg; g.fillRect(0,0,512,128); g.strokeStyle=fg; g.lineWidth=6; g.strokeRect(6,6,500,116);
+      g.fillStyle=fg; g.font='bold 62px Arial,Tahoma'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(txt,256,68); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; };
+    const signMesh=(txt,bg,fg,w,h)=>new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:signTex(txt,bg,fg)}));
+    const vendorFig=(parent,ci,x,z)=>{ const v=new THREE.Group(); v.position.set(x,0,z);
+      const body=cs(new THREE.Mesh(new THREE.CapsuleGeometry(.28,.9,4,8),M(robes[ci%4],.95))); body.position.y=.95; v.add(body);
+      const head=cs(new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),M(skins[ci%3],.8))); head.position.y=1.75; v.add(head);
+      const tb=cs(new THREE.Mesh(new THREE.SphereGeometry(.23,12,8,0,6.283,0,1.4),M(0xffffff,.9))); tb.position.y=1.82; v.add(tb); parent.add(v); return v; };
+    const addVendor=(wx,wz,item,price,label,v)=>vendors.push({x:wx,z:wz,item,price,label,v});
+    const rotXZ=(x,z,rot,lx,lz)=>({x:x+Math.cos(rot)*lx+Math.sin(rot)*lz, z:z-Math.sin(rot)*lx+Math.cos(rot)*lz});   // نقطة محلية → عالمية
+    // رَكوبة (بسطة) بتاجر — نسخة معممة للأسواق الجديدة
+    const stall2=(x,z,rot,ci,item,price,label)=>{
+      const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rot; scene.add(g);
+      for(const [px,pz] of [[-1.7,-1.1],[1.7,-1.1],[-1.7,1.1],[1.7,1.1]]) cyl(.07,.07,2.6,woodX,px,1.3,pz,6,g);
+      const roof=box(4,.1,2.9,M(cloths[ci%6],.95),0,2.65,0,g); roof.rotation.z=.05;
+      const tbl=box(3,.9,.9,woodX,0,.45,.55,g);
+      const gm=M({ammo:0x4a5a3a,medkit:0xf0f0f0,armor:0x3a4a6a,rifle:0x2a2a2a,sniper:0x1e1e22,food:0xc8863a,water:0x3a8ad0}[item]||0x777777,.7);
+      for(let i=0;i<5;i++) box(.4,.28,.3,gm,-1.1+i*.55,1.04,.55,g);
+      const v=vendorFig(g,ci,0,-.5); g.updateMatrixWorld(true); addCollider(tbl,.15);
+      addVendor(x+Math.sin(rot)*.55,z+Math.cos(rot)*.55,item,price,label,v);
+    };
+    // واجهة محل: مبنى (بيت بباب حقيقي) + مظلة + لافتة + ترابيزة + تاجر قدّام الباب
+    const shopFront=(x,z,rot,o)=>{
+      house({x,z,w:9,d:7,h:4.4,wall:o.wall,roof:o.roof||0x5a4a3a,rot,lit:true,bricks:!!o.bricks});
+      const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rot; scene.add(g);
+      const aw=box(9.6,.12,2.4,M(o.awn,.95),0,3.3,4.6,g); aw.rotation.x=.18;
+      for(const sx of[-4.4,4.4]) cyl(.07,.07,3.3,woodX,sx,1.65,5.7,6,g);
+      const sg=signMesh(o.name,o.bg,o.fg,5.2,1.3); sg.position.set(0,4.55,3.58); g.add(sg);
+      const tbl=box(3.4,.95,.8,woodX,0,.48,5.0,g); const sh=box(3.0,.25,.5,M(0xd8d0b8,.8),0,1.1,5.0,g);
+      const v=vendorFig(g,o.ci||0,0,4.35); g.updateMatrixWorld(true); addCollider(tbl,.12);
+      const p=rotXZ(x,z,rot,0,4.1); addVendor(p.x,p.z-0,o.item,o.price,o.label,v);
+      if(o.item2){ const v2=vendorFig(g,(o.ci||0)+1,3.2,4.35); const p2=rotXZ(x,z,rot,3.2,4.1); addVendor(p2.x,p2.z,o.item2,o.price2,o.label2,v2); }
+    };
+    // ---- شارع المحلات (شرق الطريق الرئيسي، شمال وجنوب) ----
+    shopFront(40,-12,0,{name:'صيدلية الشفاء',bg:'#ffffff',fg:'#1a8a4a',wall:0xd9e2d6,awn:0x2f8a4a,item:'medkit',price:35,label:'إسعافات',item2:'armor',price2:55,label2:'درع واقي',ci:1});
+    shopFront(56,-12,0,{name:'بقالة الأمل',bg:'#f5e6b8',fg:'#8a3a1a',wall:0xcdb88a,awn:0xd8a62a,item:'food',price:15,label:'أكل (+25 صحة)',item2:'water',price2:10,label2:'موية (+15 صحة)',ci:2});
+    shopFront(72,-12,0,{name:'محل الصقر للسلاح',bg:'#1c1c20',fg:'#ffcf3a',wall:0x6a6e72,awn:0x3a3a3e,item:'ammo',price:25,label:'ذخيرة',item2:'rifle',price2:450,label2:'بندقية هجومية',ci:0,bricks:true});
+    shopFront(88,-12,0,{name:'ورشة الذخيرة والقنص',bg:'#22281c',fg:'#d8e8a0',wall:0x5e6a52,awn:0x4a5a3a,item:'sniper',price:900,label:'قناصة',item2:'ammo',price2:25,label2:'ذخيرة',ci:3,bricks:true});
+    shopFront(40,14,Math.PI,{name:'محل الإلكترونيات',bg:'#10182a',fg:'#7fd0ff',wall:0xb8bcc4,awn:0x2c5fb8,item:'armor',price:55,label:'درع واقي',ci:2});
+    shopFront(56,14,Math.PI,{name:'مخبز أم درمان',bg:'#fff0d0',fg:'#b0561e',wall:0xd8b98c,awn:0xb8322c,item:'food',price:15,label:'عيش وفول (+25 صحة)',ci:1});
+    // ---- سوق الجمعة (سوق ثاني) ----
+    {
+      const S2=SOUQ2, D=Math.PI;
+      const rug=new THREE.Mesh(new THREE.PlaneGeometry(14,8),M(0x2a4a6a,1)); rug.rotation.x=-Math.PI/2; rug.position.set(S2.x,.03,S2.z); rug.receiveShadow=true; scene.add(rug);
+      stall2(S2.x-10,S2.z-8,0,0,'rifle',450,'بندقية هجومية'); stall2(S2.x,S2.z-8,0,1,'ammo',25,'ذخيرة'); stall2(S2.x+10,S2.z-8,0,2,'armor',55,'درع واقي');
+      stall2(S2.x-10,S2.z+8,D,3,'food',15,'أكل (+25 صحة)'); stall2(S2.x,S2.z+8,D,4,'medkit',35,'إسعافات'); stall2(S2.x+10,S2.z+8,D,5,'sniper',900,'قناصة');
+      const sg=signMesh('سوق الجمعة','#2a1c12','#ffcf6a',6,1.5); sg.position.set(S2.x,4.2,S2.z-12.5); scene.add(sg);
+      for(const dx of[-2.8,2.8]) cyl(.1,.1,4.2,woodX,S2.x+dx,2.1,S2.z-12.5,6);
+      for(let i=0;i<6;i++){ const a=i/6*6.283; box(.9,.9,.9,M(0x8a6a3a,1),S2.x+Math.cos(a)*15,.45,S2.z+Math.sin(a)*14,scene,true); }
+    }
+    // ---- مستشفى الأمل ----
+    {
+      const hx=-150, hz=-40;
+      house({x:hx,z:hz,w:24,d:14,h:8,wall:0xe6e8e8,roof:0x9a3a3a,lit:true});
+      const g=new THREE.Group(); g.position.set(hx,0,hz); scene.add(g);
+      const crossM=new THREE.MeshBasicMaterial({color:0xd02020});
+      const c1=new THREE.Mesh(new THREE.PlaneGeometry(1.2,3.6),crossM), c2=new THREE.Mesh(new THREE.PlaneGeometry(3.6,1.2),crossM); for(const c of[c1,c2]){ c.position.set(0,6.4,7.2); g.add(c); }
+      const sg=signMesh('مستشفى الأمل','#ffffff','#b02020',7,1.7); sg.position.set(0,4.6,7.18); g.add(sg);
+      lootCrate(hx-7,hz-3,0,'med'); lootCrate(hx+7,hz-3,Math.PI,'med'); lootCrate(hx,hz-4.5,0,'med');
+      const tbl=box(3,.95,.8,woodX,6,.48,9.5,g); g.updateMatrixWorld(true); addCollider(tbl,.12); const v=vendorFig(g,1,6,8.9); addVendor(hx+6,hz+8.9,'medkit',30,'إسعافات',v);
+      car('suv',{x:hx+16,z:hz+12,rot:.5,color:0xf4f4f4,clean:1,name:'إسعاف'});
+    }
+    // ---- محطة وقود ----
+    {
+      const gx=100, gz=48, can=M(0xc8c8cc,.5,.4), red=M(0xc0282a,.6);
+      for(const [dx,dz] of[[-6,-3],[6,-3],[-6,3],[6,3]]) box(.5,5,.5,can,gx+dx,2.5,gz+dz,scene,true);
+      box(16,.4,9,can,gx,5.2,gz); box(16.2,.5,.3,red,gx,5.2,gz+4.5);
+      for(const dx of[-4,0,4]){ box(.8,1.7,.6,red,gx+dx,.85,gz,scene,true); box(.6,.5,.04,M(0x222222,.5),gx+dx,1.4,gz+.32); }
+      for(const [dx,dz,c] of[[10,-6,0xc0282a],[11.5,-5,0xd8a62a],[10.8,-7.2,0x2c5fb8]]){ cyl(.45,.45,1.1,M(c,.6,.3),gx+dx,.55,gz+dz,10); }
+      house({x:gx+4,z:gz-14,w:9,d:7,h:4.2,wall:0xd0c8b0,roof:0x8a3a30,lit:true});
+      const sg=signMesh('محطة الوقود','#c0282a','#ffffff',6,1.5); sg.position.set(gx,6.2,gz+4.7); scene.add(sg);
+      lootCrate(gx-9,gz-8,.4,'ind'); lootCrate(gx+9,gz+8,-.3,'ind');
+      car('sedan',{x:gx-3,z:gz+10,rot:.2,color:0x6a6a70,rust:true,name:'عربية قديمة'});
+    }
+    // ---- مسجد بقبة ومئذنة ----
+    {
+      const mx=-110, mz=-62;
+      house({x:mx,z:mz,w:18,d:14,h:7,wall:0xeae0c8,roof:0x2f6a4a,lit:true});
+      const dome=cs(new THREE.Mesh(new THREE.SphereGeometry(4.2,24,12,0,6.283,0,Math.PI/2),M(0x2f8a5a,.4,.3))); dome.position.set(mx,7.1,mz); scene.add(dome);
+      cyl(.08,.08,2.2,M(0xd8c060,.3,.8),mx,12.5,mz,6);
+      const mn=new THREE.Group(); mn.position.set(mx+12,0,mz+6); scene.add(mn);
+      cyl(.9,1.1,13,M(0xeae0c8,.9),0,6.5,0,16,mn); cyl(1.35,1.35,.35,M(0xc8b888,.8),0,10.2,0,16,mn); cyl(.7,.8,3,M(0xeae0c8,.9),0,11.7,0,16,mn);
+      const cone=cs(new THREE.Mesh(new THREE.ConeGeometry(1,2.4,16),M(0x2f8a5a,.4,.3))); cone.position.y=14.4; mn.add(cone);
+      const tp=cyl(1.2,1.2,13,M(0,1),0,6.5,0,8,mn); tp.visible=false; mn.updateMatrixWorld(true); addCollider(tp,.1);
+      const sg=signMesh('مسجد النور','#143a28','#f0e6b0',5,1.2); sg.position.set(mx,4.8,mz+7.1); scene.add(sg);
+    }
+    // ---- مدرسة + سارية علم ----
+    {
+      const sx=150, sz=-75;
+      house({x:sx,z:sz,w:26,d:11,h:5.4,wall:0xd8c8a0,roof:0x7a3a2a,lit:true});
+      const sg=signMesh('مدرسة الوحدة','#1a3a6a','#ffffff',7,1.5); sg.position.set(sx,4.2,sz+5.6); scene.add(sg);
+      cyl(.08,.08,9,M(0xcccccc,.4,.8),sx+9,4.5,sz+11,8); const fl=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.6),new THREE.MeshBasicMaterial({map:flagTex(),side:THREE.DoubleSide})); fl.position.set(sx+10.2,8.1,sz+11); scene.add(fl);
+      lootCrate(sx-6,sz-2,0,'ind');
+    }
+    // ---- برج مياه ----
+    { const wx=60, wz=85, st2=M(0x8a8f94,.6,.4);
+      for(const [dx,dz] of[[-2.4,-2.4],[2.4,-2.4],[-2.4,2.4],[2.4,2.4]]) box(.35,10,.35,st2,wx+dx,5,wz+dz,scene,true);
+      box(5.6,.3,5.6,st2,wx,10,wz); cyl(3.4,3.4,4.2,M(0x7c9ab0,.5,.3),wx,12.3,wz,18); const rf=cs(new THREE.Mesh(new THREE.ConeGeometry(3.6,1.4,18),M(0x555a5e,.6))); rf.position.set(wx,15.1,wz); scene.add(rf);
+      lootCrate(wx+5,wz+5,.4,'ind'); }
+    // ---- برج اتصالات (بعيد، شمال شرق) ----
+    { const tx=240, tz=-210, rM=M(0xb8b8b8,.6,.5);
+      for(const [dx,dz] of[[-2,-2],[2,-2],[-2,2],[2,2]]){ const l=cyl(.1,.2,32,rM,tx+dx*.6,16,tz+dz*.6,6); l.rotation.z=-dx*.02; l.rotation.x=dz*.02; }
+      for(let y=4;y<30;y+=5){ box(4,.1,.1,rM,tx,y,tz-1.2); box(4,.1,.1,rM,tx,y,tz+1.2); box(.1,.1,4,rM,tx-1.2,y,tz); box(.1,.1,4,rM,tx+1.2,y,tz); }
+      const lamp=new THREE.Mesh(new THREE.SphereGeometry(.4,10,8),new THREE.MeshBasicMaterial({color:0xff2020})); lamp.position.set(tx,32.5,tz); scene.add(lamp);
+      const pl=new THREE.PointLight(0xff2020,3,60,2); pl.position.set(tx,32,tz); scene.add(pl); worldTicks.push((dt,t)=>{ const on=Math.sin(t*3)>0; lamp.visible=on; pl.intensity=on?3:0; });
+      box(6,3,6,M(0x777770,.9),tx+6,1.5,tz+6,scene,true); lootCrate(tx+6,tz+9.5,0,'mil'); }
+    // ---- مقبرة ----
+    { const gx=-40, gz=215; box(30,.1,22,M(0x4a4a3a,1),gx,.05,gz);
+      for(let i=0;i<5;i++)for(let j=0;j<4;j++){ const h=.9+((i*7+j*3)%5)*.12; const m=box(.7,h,.18,M(0x9a9a92,.95),gx-12+i*6,h/2,gz-8+j*5.4,scene,true); m.rotation.y=((i+j)%3-1)*.12; }
+      for(let i=-15;i<=15;i+=2) box(.12,1.2,.12,woodX,gx+i,.6,gz-11); lootCrate(gx,gz,0,'ind'); }
+    // ---- وكر الزومبي ----
+    {
+      const N=NEST, flesh=M(0x5a2a30,.85), bone=M(0xd8d0b8,.9), ground=new THREE.Mesh(new THREE.CircleGeometry(N.R,40),M(0x261618,1)); ground.rotation.x=-Math.PI/2; ground.position.set(N.x,.04,N.z); ground.receiveShadow=true; scene.add(ground);
+      const ring=new THREE.Mesh(new THREE.RingGeometry(N.R*.28,N.R*.3,40),new THREE.MeshBasicMaterial({color:0xa01820,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.position.set(N.x,.07,N.z); scene.add(ring);
+      let sd=91; const r=()=>{ sd=(sd*16807)%2147483647; return sd/2147483647; };
+      for(let i=0;i<16;i++){ const a=r()*6.283, d=9+r()*(N.R-12), s=1.1+r()*2.2; const m=cs(new THREE.Mesh(new THREE.SphereGeometry(s,12,8,0,6.283,0,Math.PI/2),flesh)); m.position.set(N.x+Math.cos(a)*d,0,N.z+Math.sin(a)*d); m.scale.y=.8+r()*.8; scene.add(m); m.updateWorldMatrix(true,false); addCollider(m,0); }
+      for(let i=0;i<26;i++){ const a=i/26*6.283+r()*.1, h=2.5+r()*3.5; const sp=cs(new THREE.Mesh(new THREE.ConeGeometry(.35,h,6),bone)); sp.position.set(N.x+Math.cos(a)*(N.R-1),h/2,N.z+Math.sin(a)*(N.R-1)); sp.rotation.z=(r()-.5)*.4; scene.add(sp); }
+      for(let i=0;i<6;i++){ const a=r()*6.283, d=6+r()*18; const t=cyl(.15,.35,4+r()*3,M(0x2a2018,1),N.x+Math.cos(a)*d,2.5,N.z+Math.sin(a)*d,6); t.rotation.z=(r()-.5)*.3; }
+      const heart=cs(new THREE.Mesh(new THREE.SphereGeometry(3,20,14),new THREE.MeshStandardMaterial({color:0x8a1a2a,emissive:0x6a0a14,emissiveIntensity:.8,roughness:.5}))); heart.position.set(N.x,3,N.z); scene.add(heart); heart.updateWorldMatrix(true,false); addCollider(heart,0);
+      for(let i=0;i<5;i++){ const a=i/5*6.283; const tn=cs(new THREE.Mesh(new THREE.CylinderGeometry(.25,.6,5,8),flesh)); tn.position.set(N.x+Math.cos(a)*3.2,1.6,N.z+Math.sin(a)*3.2); tn.rotation.z=Math.cos(a)*.7; tn.rotation.x=-Math.sin(a)*.7; scene.add(tn); }
+      const nl=new THREE.PointLight(0xff2a30,6,48,2); nl.position.set(N.x,5,N.z); scene.add(nl);
+      worldTicks.push((dt,t)=>{ const k=1+Math.sin(t*2.2)*.06+Math.max(0,Math.sin(t*4.4))*.04; heart.scale.setScalar(k); nl.intensity=5+Math.sin(t*2.2)*2; });
+      for(let i=0;i<5;i++){ const a=i/5*6.283+.4; lootCrate(N.x+Math.cos(a)*10,N.z+Math.sin(a)*10,a,'nest'); }
+      const sgp=signMesh('☠ وكر الزومبي ☠','#1a0608','#ff4a4a',8,2); sgp.position.set(N.x,5,N.z+N.R+1); scene.add(sgp);
+      cyl(.12,.12,5,woodX,N.x-3.8,2.5,N.z+N.R+1,6); cyl(.12,.12,5,woodX,N.x+3.8,2.5,N.z+N.R+1,6);
+    }
+  }
+
   let mapTrees=[];
   const housesCenters=houses.map(c=>({x:(c.x1+c.x2)/2,z:(c.z1+c.z2)/2}));
 
@@ -2877,12 +3012,12 @@ function runGame(THREE){
     setHeld(player,st.cur);
 
     /* ---------- الأعداء ---------- */
-    const ETYPE={walker:{hp:60,sp:2.0,dmg:8,s:1},runner:{hp:40,sp:4.6,dmg:6,s:.95},brute:{hp:220,sp:1.7,dmg:20,s:1.35},bomber:{hp:50,sp:3.4,dmg:0,s:1.0}};
-    const CODE={w:'walker',r:'runner',b:'brute',x:'bomber'}, RCODE={walker:'w',runner:'r',brute:'b',bomber:'x'};
+    const ETYPE={walker:{hp:60,sp:2.0,dmg:8,s:1},runner:{hp:40,sp:4.6,dmg:6,s:.95},brute:{hp:220,sp:1.7,dmg:20,s:1.35},bomber:{hp:50,sp:3.4,dmg:0,s:1.0},boss:{hp:1200,sp:2.7,dmg:32,s:2.1}};
+    const CODE={w:'walker',r:'runner',b:'brute',x:'bomber',B:'boss'}, RCODE={walker:'w',runner:'r',brute:'b',bomber:'x',boss:'B'};
     const zg={body:new THREE.BoxGeometry(.5,.62,.28),head:new THREE.SphereGeometry(.15,10,8),upper:new THREE.CapsuleGeometry(.08,.22,3,6),fore:new THREE.CapsuleGeometry(.065,.24,3,6),thigh:new THREE.CapsuleGeometry(.11,.28,3,6),shin:new THREE.CapsuleGeometry(.09,.3,3,6),foot:new THREE.BoxGeometry(.18,.1,.3),eye:new THREE.SphereGeometry(.022,6,4)};
     const zeye=new THREE.MeshBasicMaterial({color:0xd8e04a});
     const zm={};
-    function zmat(type){ if(!zm[type]){ const c={walker:[0x7a8a64,0x4a4538],runner:[0x8c7b62,0x3b3b42],brute:[0x6c7a58,0x2e2927],bomber:[0xa8704a,0x8a3a1e]}[type];
+    function zmat(type){ if(!zm[type]){ const c={walker:[0x7a8a64,0x4a4538],runner:[0x8c7b62,0x3b3b42],brute:[0x6c7a58,0x2e2927],bomber:[0xa8704a,0x8a3a1e],boss:[0x7a3a5a,0x2a1420]}[type];
       zm[type]={skin:new THREE.MeshStandardMaterial({color:c[0],roughness:.9}),cloth:new THREE.MeshStandardMaterial({color:c[1],roughness:1}),blood:new THREE.MeshStandardMaterial({color:0x5a0e0e,roughness:.8})}; } return zm[type]; }
     function makeZombie(type){
       const m=zmat(type), s=ETYPE[type].s, root=new THREE.Group(); root.rotation.order='YXZ';
@@ -2897,8 +3032,8 @@ function runGame(THREE){
       const arms=[],elbows=[]; for(const sd of[-1,1]){ const a=joint(torso,sd*.33,.56,0); add(zg.upper,m.cloth,a,0,-.15,0); const e=joint(a,0,-.3,0); add(zg.fore,m.skin,e,0,-.17,0); arms.push(a); elbows.push(e); }
       root.userData={legs,knees,feet,arms,elbows,torso,zombie:true}; root.scale.setScalar(1.05*s); return root;
     }
-    const enemies=new Map(); let eid=0, spawnT=2, guardT=3;
-    const LANDMARKS=[{n:'المنطقة الصناعية',x:225,z:188,R:42,g:5},{n:'نقطة التفتيش العسكرية',x:14,z:-150,R:22,g:3}];
+    const enemies=new Map(); let eid=0, spawnT=2, guardT=3, bossT=0;
+    const LANDMARKS=[{n:'المنطقة الصناعية',x:225,z:188,R:42,g:5},{n:'نقطة التفتيش العسكرية',x:14,z:-150,R:22,g:3},{n:'وكر الزومبي',x:NEST.x,z:NEST.z,R:NEST.R,g:12,nest:true},{n:'المقبرة',x:-40,z:215,R:16,g:4},{n:'مستشفى الأمل',x:-150,z:-40,R:20,g:3},{n:'محطة الوقود',x:100,z:48,R:16,g:3}];
     function spawnEnemy(id,type,x,z,hp){
       const mesh=makeZombie(type); mesh.position.set(x,0,z); scene.add(mesh);
       const e={id,type,mesh,x,z,tx:x,tz:z,tr:0,hp:hp===undefined?ETYPE[type].hp:hp,wander:Math.random()*6.28,wt:0,idle:false,atk:0,t:0,mv:0,alert:0};
@@ -2923,20 +3058,21 @@ function runGame(THREE){
       if(enemies.size<want&&spawnT<=0){
         spawnT=1.2; const b=T[(Math.random()*T.length)|0], a=Math.random()*6.283, d=45+Math.random()*40;
         const x=b.x+Math.cos(a)*d, z=b.z+Math.sin(a)*d;
-        if(Math.abs(x)<330&&Math.abs(z)<330&&!blocked(x,z)&&Math.hypot(x-SOUQ.x,z-SOUQ.z)>SOUQ.R+10){ const r=Math.random(); spawnEnemy('e'+(++eid),r<.1?'brute':r<.2?'bomber':r<.42?'runner':'walker',x,z); }
+        if(Math.abs(x)<330&&Math.abs(z)<330&&!blocked(x,z)&&!SAFES.some(S=>Math.hypot(x-S.x,z-S.z)<S.R+10)){ const r=Math.random(); spawnEnemy('e'+(++eid),r<.1?'brute':r<.2?'bomber':r<.42?'runner':'walker',x,z); }
       }
       // حرّاس المواقع الجديدة: لو لاعب قرب المنطقة الصناعية/نقطة التفتيش نضمن وجود مصابين فيها
-      guardT-=dt;
+      guardT-=dt; bossT-=dt;
       if(guardT<=0){ guardT=2.5;
         for(const L of LANDMARKS){
           if(!T.some(p=>Math.hypot(p.x-L.x,p.z-L.z)<L.R+60))continue;
+          if(L.nest&&bossT<=0){ let has=false; enemies.forEach(e=>{ if(e.type==='boss')has=true; }); if(!has){ spawnEnemy('e'+(++eid),'boss',L.x+4,L.z+4); notice('☠ حارس الوكر صحى!'); } }
           let n=0; enemies.forEach(e=>{ if(Math.hypot(e.x-L.x,e.z-L.z)<L.R)n++; });
           if(n<L.g&&enemies.size<want+6){ const a=Math.random()*6.283, d=Math.random()*L.R, x=L.x+Math.cos(a)*d, z=L.z+Math.sin(a)*d; if(!blocked(x,z)){ const r=Math.random(); spawnEnemy('e'+(++eid),r<.25?'brute':r<.5?'runner':'walker',x,z); } }
         }
       }
       for(const e of enemies.values()){
         let best=null,bd=1e9; for(const p of T){ const d=Math.hypot(p.x-e.x,p.z-e.z); if(d<bd){bd=d;best=p;} }
-        if(bd>150||Math.hypot(e.x-SOUQ.x,e.z-SOUQ.z)<SOUQ.R-4){ killEnemy(e); continue; }   // السوق منطقة آمنة
+        if(bd>150||SAFES.some(S=>Math.hypot(e.x-S.x,e.z-S.z)<S.R-4)){ killEnemy(e); continue; }   // السوق منطقة آمنة
         const ty=ETYPE[e.type]; let mv=0; e.alert-=dt;
         if(bd<(e.alert>0?60:28)){
           const dx=best.x-e.x, dz=best.z-e.z, L=Math.max(bd,.001); e.tr=Math.atan2(dx,dz);
@@ -2960,7 +3096,8 @@ function runGame(THREE){
       const e=enemies.get(id); if(!e)return;
       if(isHost()){
         e.hp-=dmg; e.alert=8;
-        if(e.hp<=0){ killEnemy(e); st.kills++; addCoins(5); msnKill(); logEvent('💀 قتلت عدو (+5 عملات)'); }
+        if(e.hp<=0){ const bossDown=e.type==='boss'; killEnemy(e); st.kills++; addCoins(5); msnKill(); logEvent('💀 قتلت عدو (+5 عملات)');
+          if(bossDown){ bossT=600; addCoins(500); reward({ammo:3,hp:100,armor:100}); notice('👑 قتلت حارس الوكر! +500 عملة + غنائم'); logEvent('👑 حارس الوكر مات (+500 عملة)'); save(); } }
       }
     }
     function onEnemies(m){
@@ -3156,15 +3293,25 @@ function runGame(THREE){
       c.open=true; c.t=300; c.glow.visible=false;
       const r=Math.random(); let rw, txt;
       if(c.kind==='mil'){ rw={ammo:2,armor:40}; txt='📦 صندوق عسكري: ذخيرة + درع'; }
+      else if(c.kind==='med'){ rw={hp:60,armor:r<.3?20:0}; txt='🏥 صندوق طبي (+60 صحة)'; }
+      else if(c.kind==='nest'){ rw={ammo:3,hp:50,armor:50}; txt='💀 غنيمة الوكر: ذخيرة كبيرة + صحة + درع'; if(r<.5)take('rifle'); }
       else if(r<.4){ rw={ammo:1}; txt='📦 ذخيرة'; } else if(r<.7){ rw={hp:40}; txt='📦 إسعافات (+40 صحة)'; } else if(r<.9){ rw={armor:30}; txt='📦 درع (+30)'; } else { rw={ammo:2,hp:20}; txt='📦 غنيمة كبيرة: ذخيرة + صحة'; }
-      reward(rw); const coins=10+((Math.random()*20)|0); addCoins(coins); notice(txt+' (+'+coins+' عملة)'); save();
+      reward(rw); const coins=c.kind==='nest'?80+((Math.random()*120)|0):10+((Math.random()*20)|0); addCoins(coins); notice(txt+' (+'+coins+' عملة)'); save();
     }
     function buyFrom(v){
       if(getCoins()<v.price){ notice('عملاتك ما كفاية ('+getCoins()+'/'+v.price+')'); return; }
-      if(v.item==='medkit'&&st.hp>=100){ notice('صحتك كاملة'); return; }
-      if(v.item==='armor'&&st.armor>=100){ notice('الدرع كامل'); return; }
-      if(v.item==='ammo'&&!(st.owned.pistol||st.owned.rifle||st.owned.sniper)){ notice('ما عندك سلاح'); return; }
-      addCoins(-v.price); reward(v.item==='ammo'?{ammo:1}:v.item==='medkit'?{hp:50}:{armor:50}); notice('✔ اشتريت '+v.label); sfx('hit'); save();
+      const it=v.item;
+      if(it==='medkit'&&st.hp>=100){ notice('صحتك كاملة'); return; }
+      if((it==='food'||it==='water')&&st.hp>=100){ notice('صحتك كاملة'); return; }
+      if(it==='armor'&&st.armor>=100){ notice('الدرع كامل'); return; }
+      if(it==='ammo'&&!(st.owned.pistol||st.owned.rifle||st.owned.sniper)){ notice('ما عندك سلاح'); return; }
+      if((it==='rifle'||it==='sniper')&&st.owned[it]&&st.ammo[it].res>=WEAPONS[it].mag*6){ notice('ذخيرتك كافية'); return; }
+      addCoins(-v.price);
+      if(it==='rifle'||it==='sniper') take(it);
+      else if(it==='food') st.hp=Math.min(100,st.hp+25);
+      else if(it==='water') st.hp=Math.min(100,st.hp+15);
+      else reward(it==='ammo'?{ammo:1}:it==='medkit'?{hp:50}:{armor:50});
+      notice('✔ اشتريت '+v.label); sfx('hit'); save();
     }
     function interactUpdate(dt){
       const act=(st.actHeld||keys.KeyE)&&!st.down; const pr=E('prompt'); let txt='';
@@ -3185,7 +3332,7 @@ function runGame(THREE){
             if(act){ st.lootT=(st.lootT||0)+dt; txt='جاري الفتح '+Math.round(st.lootT/1.6*100)+'%'; if(st.lootT>=1.6){ st.lootT=0; openCrate(lc); } } else st.lootT=0;
           } else {
             st.lootT=0; let vd=null;
-            if(!st.down) for(const v of vendors){ if(Math.hypot(v.x-player.position.x,v.z-player.position.z)<3.2){ vd=v; break; } }
+            if(!st.down){ let bd=3.2; for(const v of vendors){ const d=Math.hypot(v.x-player.position.x,v.z-player.position.z); if(d<bd){ bd=d; vd=v; } } }
             if(vd){ txt='اضغط مطولاً: شراء '+vd.label+' ('+vd.price+' عملة)';
               if(act){ st.buyT=(st.buyT||0)+dt; txt='جاري الشراء '+Math.round(st.buyT/.9*100)+'%'; if(st.buyT>=.9){ st.buyT=-.6; buyFrom(vd); } } else st.buyT=0;
             } else st.buyT=0;
@@ -3430,7 +3577,7 @@ function runGame(THREE){
   const radarCv=document.getElementById('radar'), radarCx=radarCv&&radarCv.getContext?radarCv.getContext('2d'):null, RR=95, RPX=58;
   /* ---------- الخريطة: صورة واقعية للعالم تتولّد مرة واحدة، تُستخدم في الرادار الصغير والخريطة الكاملة ---------- */
   const MAPR=340, MAPS=900/(MAPR*2);
-  const PLACES=[['القاعدة',-28,-15,'#3ddc84'],['السوق الشعبي',SOUQ.x,SOUQ.z,'#ffcf6a'],['المنطقة الصناعية',225,188,'#c9c9c9'],['نقطة التفتيش',14,-150,'#ff8a6a'],['الطريق السريع',0,-250,'#ffffff']];
+  const PLACES=[['وكر الزومبي',NEST.x,NEST.z,'#ff3b3b'],['سوق الجمعة',SOUQ2.x,SOUQ2.z,'#ffcf6a'],['شارع المحلات',64,-12,'#7fd0ff'],['مستشفى الأمل',-150,-40,'#ff6a8a'],['محطة الوقود',100,48,'#ffb060'],['القاعدة',-28,-15,'#3ddc84'],['السوق الشعبي',SOUQ.x,SOUQ.z,'#ffcf6a'],['المنطقة الصناعية',225,188,'#c9c9c9'],['نقطة التفتيش',14,-150,'#ff8a6a'],['الطريق السريع',0,-250,'#ffffff']];
   let worldMapCv=null;
   function ensureMap(){
     if(worldMapCv)return worldMapCv;
@@ -3449,6 +3596,10 @@ function runGame(THREE){
     // السوق: ساحة وسجادة ورواكيب
     g.fillStyle='#b29b6a'; g.beginPath(); g.arc(X(SOUQ.x),Z(SOUQ.z),SOUQ.R*S*.8,0,7); g.fill(); g.fillStyle='#8a2a2a'; g.fillRect(X(SOUQ.x-5),Z(SOUQ.z-3),10*S,6*S);
     for(const v of vendors){ g.fillStyle=['#b8322c','#2f8a4a','#2c5fb8'][vendors.indexOf(v)%3]; g.fillRect(X(v.x)-5,Z(v.z)-4,10,8); }
+    // الوكر (بقعة داكنة حمراء) وسوق الجمعة وشارع المحلات
+    g.fillStyle='rgba(60,10,16,.85)'; g.beginPath(); g.arc(X(NEST.x),Z(NEST.z),NEST.R*S,0,7); g.fill(); g.strokeStyle='#d02a30'; g.lineWidth=2; g.stroke();
+    g.fillStyle='#b29b6a'; g.beginPath(); g.arc(X(SOUQ2.x),Z(SOUQ2.z),SOUQ2.R*S*.8,0,7); g.fill(); g.fillStyle='#2a4a6a'; g.fillRect(X(SOUQ2.x-7),Z(SOUQ2.z-4),14*S,8*S);
+    g.fillStyle='#d9d4c4'; g.fillRect(X(36),Z(-16),60*S,8*S);
     // البيوت والمستودعات: ظل + سقف
     for(const h of houses){ const w=(h.x2-h.x1)*S, d=(h.z2-h.z1)*S; g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(X(h.x1)+2,Z(h.z1)+2,w,d); g.fillStyle='#b8aa94'; g.fillRect(X(h.x1),Z(h.z1),w,d); g.fillStyle='#7a4a3a'; g.fillRect(X(h.x1)+2,Z(h.z1)+2,w-4,d-4); }
     g.strokeStyle='rgba(255,255,255,.07)'; g.lineWidth=1; for(let i=-300;i<=300;i+=100){ g.beginPath(); g.moveTo(X(i),0); g.lineTo(X(i),900); g.moveTo(0,Z(i)); g.lineTo(900,Z(i)); g.stroke(); }
@@ -3483,7 +3634,7 @@ function runGame(THREE){
   function loop(now){
     requestAnimationFrame(loop);
     if(SET.fps===30&&now-last<29)return;   // سقف 30 إطار لتوفير البطارية
-    const dt=Math.min(.05,(now-last)/1000); last=now;
+    const dt=Math.min(.05,(now-last)/1000); last=now; for(const f of worldTicks)f(dt,now/1000);
     // ---- الحركة (نسبة لاتجاه الكاميرا) ----
     let ix=joy.x, iy=joy.y;
     if(keys.KeyA)ix-=1; if(keys.KeyD)ix+=1; if(keys.KeyW)iy-=1; if(keys.KeyS)iy+=1;
