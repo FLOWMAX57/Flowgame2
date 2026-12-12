@@ -551,7 +551,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   <div class="panel glass" id="pg-set">
     <h3>SETTINGS · الإعدادات<button class="pclose">✕</button></h3>
     <label>جودة الرسوم (تُطبّق عند الدخول للعبة)</label>
-    <div class="seg" id="sQ"><button data-v="0">منخفضة</button><button data-v="1">متوسطة</button><button data-v="2">عالية</button></div>
+    <div class="seg" id="sQ"><button data-v="-1">اقتصادي جداً</button><button data-v="0">منخفضة</button><button data-v="1">متوسطة</button><button data-v="2">عالية</button></div>
     <label>الإطارات المستهدفة (FPS)</label>
     <div class="seg" id="sFps"><button data-v="30">30</button><button data-v="60">60</button><button data-v="90">90</button></div>
     <label>التكيّف — يقلل الدقة تلقائياً لما الإطارات تنزل (ممكن الصورة تبقى مغبشة)</label>
@@ -2025,18 +2025,20 @@ document.addEventListener('visibilitychange',()=>setTimeout(cloudSync,300));
 
 /* ============ اللعبة ============ */
 function runGame(THREE){
-  const renderer=new THREE.WebGLRenderer({antialias:SET.q>1,powerPreference:'high-performance'});
-  const PR_MAX=Math.min(devicePixelRatio,[1,1.25,1.5][SET.q]||1.25); let prNow=PR_MAX;
+  const QL=Math.max(-1,Math.min(2,SET.q|0));   // -1 اقتصادي جداً، 0 منخفضة، 1 متوسطة، 2 عالية
+  const renderer=new THREE.WebGLRenderer({antialias:QL>1,powerPreference:'high-performance'});
+  const PR_MAX=Math.min(devicePixelRatio,[0.75,1,1.25,1.5][QL+1]); let prNow=PR_MAX;
   renderer.setPixelRatio(PR_MAX);
   renderer.setSize(innerWidth,innerHeight);
-  renderer.shadowMap.enabled=SET.q>0; renderer.shadowMap.type=SET.q>1?THREE.PCFSoftShadowMap:THREE.PCFShadowMap; renderer.shadowMap.autoUpdate=false; renderer.shadowMap.needsUpdate=true; let shF=0;
+  renderer.shadowMap.enabled=QL>0; renderer.shadowMap.type=QL>1?THREE.PCFSoftShadowMap:THREE.PCFShadowMap; renderer.shadowMap.autoUpdate=false; renderer.shadowMap.needsUpdate=true; let shF=0;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.0;
   document.body.prepend(renderer.domElement);
 
   const scene=new THREE.Scene();
-  scene.fog=new THREE.Fog(0xbcd2e6,35,340);
-  const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,0.1,600);
+  const FOG_FAR=[150,220,340,340][QL+1];   // مسافة الرؤية: أقل فى الاقتصادي عشان نرسم أشياء أقل
+  scene.fog=new THREE.Fog(0xbcd2e6,35,FOG_FAR);
+  const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,0.1,FOG_FAR+80);
 
   /* ---------- أدوات الخامات ---------- */
   const rnd=(()=>{let s=12345;return()=>{s=(s*16807)%2147483647;return s/2147483647;};})();
@@ -2169,8 +2171,8 @@ function runGame(THREE){
 
   /* ---------- الإضاءة ---------- */
   const hemi=new THREE.HemisphereLight(0xcfe3ff,0x4a4034,.6); scene.add(hemi);
-  const sun=new THREE.DirectionalLight(0xfff0d0,3); sun.castShadow=true; sun.shadow.mapSize.set(...(SET.q>1?[2048,2048]:[1024,1024]));
-  const sc=sun.shadow.camera; sc.left=-45;sc.right=45;sc.top=45;sc.bottom=-45;sc.near=1;sc.far=250;
+  const sun=new THREE.DirectionalLight(0xfff0d0,3); sun.castShadow=true; sun.shadow.mapSize.set(...(QL>1?[2048,2048]:QL>0?[1024,1024]:[512,512]));
+  const sc=sun.shadow.camera; sc.left=-45;sc.right=45;sc.top=45;sc.bottom=-45;sc.near=1;sc.far=Math.min(250,FOG_FAR);
   sun.shadow.bias=-0.0004; sun.shadow.normalBias=.04; scene.add(sun,sun.target);
   const moon=new THREE.DirectionalLight(0x8fa8ff,0); scene.add(moon,moon.target);
   const torch=new THREE.SpotLight(0xfff2d0,0,45,.5,.55,1.6); scene.add(torch,torch.target);
@@ -2990,7 +2992,7 @@ function runGame(THREE){
   /* ---------- أشجار وصخور (Instancing) ---------- */
   progress(80,'زراعة الغابة…');
   {
-    const N=420, pts=[]; mapTrees=pts;
+    const N=[140,220,420,420][QL+1], pts=[]; mapTrees=pts;
     while(pts.length<N){
       const x=(rnd()-.5)*680, z=(rnd()-.5)*680;
       if(Math.abs(x)<9||Math.abs(z)<9||Math.hypot(x,z)<16) continue;
@@ -3010,8 +3012,9 @@ function runGame(THREE){
       colliders.push({x1:x-.4*s,x2:x+.4*s,z1:z-.4*s,z2:z+.4*s});
     });
     [trunk,...cones].forEach(o=>{o.castShadow=true;o.receiveShadow=true;scene.add(o);});
-    const rock=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x7b7a75,roughness:1,flatShading:true}),90);
-    for(let i=0;i<90;i++){
+    const RN=[35,55,90,90][QL+1];
+    const rock=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x7b7a75,roughness:1,flatShading:true}),RN);
+    for(let i=0;i<RN;i++){
       const x=(rnd()-.5)*500,z=(rnd()-.5)*500,s=.3+rnd()*1.3;
       q.setFromEuler(new THREE.Euler(rnd()*3,rnd()*3,rnd()*3));
       m.compose(new THREE.Vector3(x,s*.4,z),q,new THREE.Vector3(s*1.2,s*.7,s)); rock.setMatrixAt(i,m);
