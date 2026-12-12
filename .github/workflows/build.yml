@@ -45,6 +45,8 @@ jobs:
           else
             echo "::warning::DEBUG_KEYSTORE_BASE64 غير مضاف - المفتاح حيتغير في كل بناء"
           fi
+      - name: Check update list
+        run: node scripts/check-update-list.js
       - name: Build
         run: |
           npm install
@@ -64,8 +66,8 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
       # تحديث التطبيق من داخل اللعبة: بيتنشر كـ GitHub Release (اللعبة بتقرا آخر إصدار وتنزّل الـ APK منو)
       - name: Publish in-app update
-        # بيتنشر تلقائي مع أي رفع على main، أو يدوي بخيار publish
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
+        # النشر للاعبين يدوي بس: Run workflow ← فعّل publish
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NOTES: ${{ inputs.notes }}
