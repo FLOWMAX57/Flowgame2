@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>اختبار MQTT للمناطق</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#111;color:#eee;margin:0;padding:16px}
+  button{background:#2a7;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:16px;margin:4px}
+  pre{background:#000;padding:10px;border-radius:8px;white-space:pre-wrap;font-size:14px}
+  input{background:#222;color:#eee;border:1px solid #444;border-radius:6px;padding:6px;width:80px}
+</style>
+</head>
+<body>
+<h3>اختبار زمن الرسائل بين البوتات (MQTT على مناطق)</h3>
+<p>
+  عدد البوتات: <input id="n" type="number" value="50" min="2" max="200">
+  بث كل (ms): <input id="hz" type="number" value="100" min="20" max="1000">
+</p>
+<button id="go">ابدأ</button>
+<button id="stop" disabled>أوقف</button>
+<pre id="out">جاهز.</pre>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"></script>
+<script>
+const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+const ZONE = 50;            // حجم المنطقة بالمتر
+const WORLD = 200;          // حجم العالم للاختبار
+const PREFIX = 'lsx/test/' + Math.random().toString(36).slice(2, 8) + '/';
+const out = document.getElementById('out');
+let bots = [], timer = null, t0 = 0;
+
+const zoneOf = (x, z) => Math.floor((x + WORLD / 2) / ZONE) + '_' + Math.floor((z + WORLD / 2) / ZONE);
+const neighbors = (zk) => {
+  const [a, b] = zk.split('_').map(Number), r = [];
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) r.push((a + dx) + '_' + (b + dz));
+  return r;
+};
+
+function report(){
+  const lat = [], recv = [];
+  bots.forEach(b => { recv.push(b.got); lat.push(...b.lat.splice(0)); });
+  lat.sort((a,b)=>a-b);
+  const p = q => lat.length ? lat[Math.min(lat.length-1, Math.floor(q*lat.length))].toFixed(1) : '-';
+  const secs = (performance.now()-t0)/1000;
+  const avgRecv = recv.length ? (recv.reduce((a,b)=>a+b,0)/recv.length/secs).toFixed(1) : '-';
+  out.textContent =
+    'بوتات: ' + bots.length + '\n' +
+    'متوسط رسائل مستلمة/ثانية لكل بوت: ' + avgRecv + '\n' +
+    'زمن الوصول (ms) متوسط: ' + (lat.length ? (lat.reduce((a,b)=>a+b,0)/lat.length).toFixed(1) : '-') +
+    '  |  p95: ' + p(0.95) + '\n' +
+    'عينات: ' + lat.length + '\n' +
+    'أخطاء اتصال: ' + bots.filter(b=>b.err).length;
+}
+
+document.getElementById('go').onclick = () => {
+  const n = +document.getElementById('n').value || 50;
+  const hz = +document.getElementById('hz').value || 100;
+  document.getElementById('go').disabled = true;
+  document.getElementById('stop').disabled = false;
+  t0 = performance.now();
+  for (let i = 0; i < n; i++) {
+    const bot = { x: Math.random()*WORLD-WORLD/2, z: Math.random()*WORLD-WORLD/2, got: 0, lat: [], err: false };
+    bot.client = mqtt.connect(BROKER, { clientId: 'b' + PREFIX + i, clean: true, reconnectPeriod: 0 });
+    bot.zone = zoneOf(bot.x, bot.z);
+    bot.client.on('connect', () => {
+      neighbors(bot.zone).forEach(z => bot.client.subscribe(PREFIX + z, { qos: 0 }));
+    });
+    bot.client.on('error', () => { bot.err = true; });
+    bot.client.on('message', (_t, msg) => {
+      bot.got++;
+      try { const d = JSON.parse(msg.toString()); if (d.t) bot.lat.push(performance.now() - d.t + (d.clk || 0)); } catch(e){}
+    });
+    bots.push(bot);
+  }
+  // بث الموقع: كل بوت يتحرك شوية ويبعث لمنطقته
+  timer = setInterval(() => {
+    bots.forEach(b => {
+      if (!b.client.connected) return;
+      b.x += (Math.random()-0.5)*2; b.z += (Math.random()-0.5)*2;
+      const z = zoneOf(b.x, b.z);
+      if (z !== b.zone) {
+        neighbors(b.zone).forEach(old => { if (!neighbors(z).includes(old)) b.client.unsubscribe(PREFIX + old); });
+        neighbors(z).forEach(nw => { if (!neighbors(b.zone).includes(nw)) b.client.subscribe(PREFIX + nw, { qos: 0 }); });
+        b.zone = z;
+      }
+      b.client.publish(PREFIX + b.zone, JSON.stringify({ x: b.x, z: b.z, t: performance.now() }), { qos: 0 });
+    });
+    report();
+  }, hz);
+};
+
+document.getElementById('stop').onclick = () => {
+  clearInterval(timer);
+  bots.forEach(b => b.client && b.client.end(true));
+  bots = [];
+  document.getElementById('go').disabled = false;
+  document.getElementById('stop').disabled = true;
+  out.textContent += '\nتوقف.';
+};
+</script>
+</body>
+</html>
