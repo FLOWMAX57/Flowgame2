@@ -2800,6 +2800,118 @@ function runGame(THREE){
     }
   }
 
+  /* ---------- الحي المدمّر: بيوت منهارة بتفاصيل دمار (InstancedMesh = رسم قليل) ---------- */
+  progress(72,'بيوت مدمّرة…');
+  const RUIN={x:-62,z:155,R:48};
+  {
+    let sd=4242; const R=()=>{ sd=(sd*16807)%2147483647; return sd/2147483647; };
+    const pick=a=>a[Math.floor(R()*a.length)];
+    const dummy=new THREE.Object3D();
+    const mkInst=(geo,cap,rough=1)=>{ const list=[];
+      return {
+        add(x,y,z,sx,sy,sz,col,rx=0,ry=0,rz=0){ list.push([x,y,z,sx,sy,sz,col,rx,ry,rz]); },
+        build(){ if(!list.length)return; const m=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({color:0xffffff,roughness:rough,flatShading:true}),list.length);
+          const c=new THREE.Color(); list.forEach((q,i)=>{ dummy.position.set(q[0],q[1],q[2]); dummy.scale.set(q[3],q[4],q[5]); dummy.rotation.set(q[7],q[8],q[9]); dummy.updateMatrix(); m.setMatrixAt(i,dummy.matrix); c.setHex(q[6]); const j=.82+R()*.3; c.multiplyScalar(j); m.setColorAt(i,c); });
+          m.castShadow=cap; m.receiveShadow=true; m.frustumCulled=false; scene.add(m); } }; };
+    const IB=mkInst(new THREE.BoxGeometry(1,1,1),true), IR=mkInst(new THREE.DodecahedronGeometry(1,0),true), IC=mkInst(new THREE.CylinderGeometry(1,1,1,5),false,.6);
+    const PL=[0xb9ad98,0xa39880,0xc4b8a0,0x9d927e], BR=0x8a4a3a, CH=0x1f1c19, CO=0x6c6c69, WD=0x4a3524, RB=0x6a3a22;
+    const L2W=(x,z,rot,lx,lz)=>({x:x+Math.cos(rot)*lx+Math.sin(rot)*lz, z:z-Math.sin(rot)*lx+Math.cos(rot)*lz});
+    const addCol=(wx,wz,sx,sz,rot,y2,pad=.05)=>{ const odd=Math.abs(Math.sin(rot))>.5; const hx=(odd?sz:sx)/2, hz=(odd?sx:sz)/2; colliders.push({x1:wx-hx-pad,x2:wx+hx+pad,z1:wz-hz-pad,z2:wz+hz+pad,y1:0,y2}); };
+    // قطع صلبة بين فتحات النوافذ
+    const solids=(hh,wins)=>{ const o=[]; let cur=0; for(const [a,b] of wins){ if(a>=hh)break; if(a>cur+.05)o.push([cur,a]); cur=Math.max(cur,b); } if(cur<hh-.05)o.push([cur,hh]); return o; };
+    const rubblePile=(cx,cz,rad,n,hmax=.8)=>{ for(let i=0;i<n;i++){ const a=R()*6.283, r=Math.sqrt(R())*rad, s=.18+R()*.5*hmax; IR.add(cx+Math.cos(a)*r,s*.45,cz+Math.sin(a)*r,s*(.8+R()*.8),s*(.5+R()*.6),s*(.8+R()*.8),pick([0x8c8579,0x6e6a62,0x9a6a50,0xa39880,0x57534d]),R()*3,R()*3,R()*3); } };
+    const rebar=(x,y,z,len)=>{ IC.add(x,y+len/2,z,.025,len,.025,RB,(R()-.5)*.6,0,(R()-.5)*.6); };
+    const scorch=(x,z,r,op=.55)=>{ const m=new THREE.Mesh(new THREE.CircleGeometry(r,20),new THREE.MeshBasicMaterial({color:0x0b0a09,transparent:true,opacity:op,depthWrite:false})); m.rotation.x=-Math.PI/2; m.position.set(x,.035,z); scene.add(m); };
+    const smokes=[];
+    const fire=(x,z,s=1)=>{
+      const l=new THREE.PointLight(0xff7a22,6,22,2); l.position.set(x,1.6,z); scene.add(l);
+      const fm=new THREE.MeshBasicMaterial({color:0xff8a1a,transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending});
+      const fl=[]; for(let i=0;i<3;i++){ const c=new THREE.Mesh(new THREE.ConeGeometry(.35*s,1.3*s,6),fm); c.position.set(x+(i-1)*.3,.65*s,z+((i*7)%3-1)*.2); scene.add(c); fl.push(c); }
+      const sm=new THREE.MeshBasicMaterial({color:0x2a2a2a,transparent:true,opacity:.4,depthWrite:false});
+      const pf=[]; for(let i=0;i<6;i++){ const p=new THREE.Mesh(new THREE.SphereGeometry(.7,8,6),sm.clone()); scene.add(p); pf.push({p,o:i/6}); }
+      worldTicks.push((dt,t)=>{ l.intensity=5+Math.sin(t*13+x)*1.6+Math.sin(t*23)*.8; fl.forEach((c,i)=>{ c.scale.set(1+Math.sin(t*9+i)*.18,1+Math.sin(t*11+i*2)*.3,1); });
+        for(const q of pf){ const k=((t*.12+q.o)%1); q.p.position.set(x+Math.sin(k*5+q.o*9)*1.2,1.5+k*13,z+Math.cos(k*4+q.o*7)*1.0); const sc=.8+k*3.2; q.p.scale.setScalar(sc); q.p.material.opacity=.42*(1-k); } });
+    };
+    // بيت مدمّر: جدران متكسّرة بارتفاعات مختلفة + فتحات + ردم + حديد تسليح + أثاث محروق
+    const ruin=(x,z,rot,w,d,h,o={})=>{
+      scorch(x,z,Math.max(w,d)*.85,.5);
+      IB.add(x,.03,z,w,.06,d,0x57534c,0,rot,0);                       // أرضية متشققة
+      for(let i=0;i<5;i++){ const l=L2W(x,z,rot,(R()-.5)*w*.8,(R()-.5)*d*.8); IB.add(l.x,.07,l.z,.05,.02,1+R()*2,0x1a1917,0,rot+R()*3,0); }
+      const T=.28, sides=[ {len:w,off:d/2,axis:'x',door:true}, {len:w,off:-d/2,axis:'x'}, {len:d,off:w/2,axis:'z'}, {len:d,off:-w/2,axis:'z'} ];
+      for(const s of sides){
+        const n=Math.ceil(s.len/.8), sw=s.len/n, phase=R()*6;
+        for(let i=0;i<n;i++){
+          const c=(i+.5)*sw-s.len/2;
+          if(s.door && Math.abs(c)<.95) continue;
+          let hh; const edge=(i<1||i>=n-1);
+          hh=edge?h*(.65+R()*.35): (R()<.28? .25+R()*.9 : h*(.45+.5*Math.abs(Math.sin(i*.55+phase))));
+          if(o.big) hh=Math.min(h,hh*1.25+1);
+          const wins=(i%4===2)?(h>6?[[1,2.3],[4,5.3],[7,8.3]]:[[1,2.3]]):[];
+          const col=(R()<.3)?BR:pick(PL);
+          const char=R()<.22;
+          for(const [a,b] of solids(hh,wins)){
+            const lx=s.axis==='x'?c:s.off, lz=s.axis==='x'?s.off:c;
+            const wp=L2W(x,z,rot,lx,lz);
+            IB.add(wp.x,(a+b)/2,wp.z,s.axis==='x'?sw*.98:T,b-a,s.axis==='x'?T:sw*.98,char&&b>2?CH:col,0,rot,0);
+          }
+          const lx=s.axis==='x'?c:s.off, lz=s.axis==='x'?s.off:c, wp=L2W(x,z,rot,lx,lz);
+          addCol(wp.x,wp.z,s.axis==='x'?sw:T,s.axis==='x'?T:sw,rot,Math.max(hh,.3));
+          if(hh<h*.8&&R()<.45) for(let k=0;k<2;k++) rebar(wp.x+(R()-.5)*.5,hh-.05,wp.z+(R()-.5)*.5,.6+R()*1.1);
+          if(R()<.35) rubblePile(wp.x+Math.sin(rot+(s.axis==='x'?0:1.57))*(s.off>0?1:-1)*1.1*(R()+.3),wp.z+Math.cos(rot+(s.axis==='x'?0:1.57))*(s.off>0?1:-1)*1.1*(R()+.3),1.1,2,.7);
+        }
+      }
+      // سقف منهار: بلاطة مائلة مستندة على الجدار الخلفي + بلاطة ساقطة
+      { const lp=L2W(x,z,rot,0,-d/2+d*.22); IB.add(lp.x,h*.55,lp.z,w*.62,.22,d*.45,CO,.55,rot,0); const lp2=L2W(x,z,rot,w*.15,d*.12); IB.add(lp2.x,.5,lp2.z,w*.38,.2,d*.3,CO,.06,rot+.3,.05);
+        addCol(lp2.x,lp2.z,w*.34,d*.26,rot,.65); }
+      // عوارض خشب محروقة ساقطة
+      for(let i=0;i<4;i++){ const l=L2W(x,z,rot,(R()-.5)*w*.8,(R()-.5)*d*.7); IB.add(l.x,.35+R()*.6,l.z,.18,.18,2.5+R()*2.5,CH,(R()-.5)*.5,rot+R()*3,(R()-.5)*.3); }
+      // ردم داخل وخارج
+      const inP=L2W(x,z,rot,(R()-.5)*w*.4,(R()-.5)*d*.4); rubblePile(inP.x,inP.z,Math.min(w,d)*.3,16,1.1);
+      const outP=L2W(x,z,rot,(R()-.5)*w,-d/2-1.8); rubblePile(outP.x,outP.z,2.6,14,1);
+      // أثاث محروق
+      { const a=L2W(x,z,rot,-w*.25,-d*.2); IB.add(a.x,.22,a.z,1.9,.14,1.0,CH,0,rot+.2,0); IB.add(a.x,.1,a.z,1.8,.2,.9,0x2a2622,0,rot+.2,0);   // سرير محروق
+        const b=L2W(x,z,rot,w*.28,-d*.25); IB.add(b.x,.3,b.z,1.7,.5,.8,0x2b241f,0,rot-.4,0); IB.add(b.x,.62,b.z,1.7,.55,.2,CH,.1,rot-.4,0);  // كنبة
+        const c=L2W(x,z,rot,w*.05,d*.25); IB.add(c.x,.3,c.z,1.1,.08,.8,WD,0,rot+.5,.9); IC.add(c.x+.3,.4,c.z,.04,.7,.04,WD,.2,0,1.2);       // ترابيزة مقلوبة
+        const e=L2W(x,z,rot,-w*.4,d*.3); IB.add(e.x,.9,e.z,.5,1.8,1.1,0x3a2e22,0,rot,.5); }          // دولاب مائل
+      // غنيمة داخل البيت
+      { const l=L2W(x,z,rot,w*.3,-d*.05); lootCrate(l.x,l.z,rot+R()*3,o.loot||'ind'); }
+      if(o.fire){ const f=L2W(x,z,rot,-w*.1,d*.05); fire(f.x,f.z,1.1); }
+      return true;
+    };
+    ruin(-96,125,0,9,7,3.6,{fire:true});
+    ruin(-70,116,Math.PI/2,8,8,3.4);
+    ruin(-38,127,Math.PI,10,7,3.8,{loot:'mil'});
+    ruin(-98,164,Math.PI/2,8,6,3.2);
+    ruin(-72,178,Math.PI,9,7,3.5,{fire:true});
+    ruin(-36,166,Math.PI*1.5,8,7,3.4);
+    ruin(-75,208,0,14,9,9,{big:true,loot:'mil'});                      // عمارة منهارة (3 طوابق)
+    // بلاطات طوابق معلّقة في العمارة
+    IB.add(-75,3,208,13,.3,4,CO,.0,0,.0); IB.add(-79,6,206,8,.3,6,CO,.22,0,.08); IB.add(-72,2.1,214,6,.25,3,CO,-.5,0,0);
+    for(let i=0;i<9;i++) rebar(-82+R()*14,3.2+R()*3,203+R()*8,1.3+R()*1.5);
+    rubblePile(-75,216,7,40,1.6);
+    // حفرة قصف في وسط الحي + حلقة ردم
+    { const cx=-62,cz=148; scorch(cx,cz,7.5,.75); scorch(cx,cz,4.5,.8);
+      for(let i=0;i<22;i++){ const a=i/22*6.283, r=5.2+R()*2.4, s=.35+R()*.6; IR.add(cx+Math.cos(a)*r,s*.4,cz+Math.sin(a)*r,s*1.3,s*.8,s*1.1,pick([0x6e6a62,0x57534d,0x9a6a50]),R()*3,R()*3,R()*3); }
+      const m=new THREE.Mesh(new THREE.CylinderGeometry(4.5,3,.5,18),new THREE.MeshStandardMaterial({color:0x2a2520,roughness:1})); m.position.set(cx,-.22,cz); scene.add(m);
+      fire(cx+1,cz-1,.9); }
+    // سيارات محروقة (هيكل فقط) وحواجز أكياس رمل وعمود كهرباء ساقط
+    const wreck=(x,z,rot)=>{ IB.add(x,.55,z,1.9,.7,4.2,CH,0,rot,.04); IB.add(x,1.12,z-.2,1.7,.55,2.2,0x2c2724,0,rot,.03); IB.add(x,.48,z+2.2,.1,.1,.1,CH);
+      for(const [wx,wz] of [[-.95,-1.3],[.95,-1.3],[-.95,1.3]]) { const p=L2W(x,z,rot,wx,wz); IC.add(p.x,.32,p.z,.34,.22,.34,0x111111,0,0,1.5708); }
+      addCol(x,z,2.1,4.3,rot,1.2,.1); scorch(x,z,3,.45); };
+    wreck(-50,140,.3); wreck(-78,158,-.9); wreck(-45,182,1.2); wreck(-100,145,2.1);
+    const sandbags=(x,z,rot,n)=>{ for(let i=0;i<n;i++){ const p=L2W(x,z,rot,(i-n/2)*1.05,0); for(let r=0;r<2;r++) IB.add(p.x,.2+r*.34,p.z,1.0,.32,.5,pick([0x8a7a58,0x7a6c4c,0x97875f]),0,rot,0); addCol(p.x,p.z,1.0,.5,rot,.75); } };
+    sandbags(-62,112,0,6); sandbags(-24,150,Math.PI/2,5); sandbags(-62,192,0,4);
+    { IC.add(-52,.28,128,.18,12,.18,WD,0,0,1.45);                                                     // عمود كهرباء ساقط
+      IC.add(-46,.35,128.4,.06,5,.06,0x222222,0,1,1.4); }
+    // حديد مقوّس/صفيح ملتوي
+    for(let i=0;i<14;i++){ IB.add(-100+R()*80,.12+R()*.3,115+R()*95,1.2+R()*1.6,.05,.9+R()*1.1,pick([0x6a6a6a,0x7a4a30,0x555555]),(R()-.5)*.6,R()*3,(R()-.5)*.6); }
+    IB.build(); IR.build(); IC.build();
+    // لافتة تحذير عند المدخل
+    { const c=document.createElement('canvas'); c.width=512; c.height=128; const g=c.getContext('2d'); g.fillStyle='#d8a020'; g.fillRect(0,0,512,128); g.fillStyle='#111'; g.font='bold 58px Arial,Tahoma'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('⚠ حي منكوب ⚠',256,68);
+      const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; const sg=new THREE.Mesh(new THREE.PlaneGeometry(5,1.25),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide})); sg.position.set(-62,3.4,108); scene.add(sg);
+      for(const dx of [-2.4,2.4]){ const p=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,3.6,6),new THREE.MeshStandardMaterial({color:0x3a2a1c})); p.position.set(-62+dx,1.8,108); scene.add(p); } }
+  }
+
   let mapTrees=[];
   const housesCenters=houses.map(c=>({x:(c.x1+c.x2)/2,z:(c.z1+c.z2)/2}));
 
@@ -3033,7 +3145,7 @@ function runGame(THREE){
       root.userData={legs,knees,feet,arms,elbows,torso,zombie:true}; root.scale.setScalar(1.05*s); return root;
     }
     const enemies=new Map(); let eid=0, spawnT=2, guardT=3, bossT=0;
-    const LANDMARKS=[{n:'المنطقة الصناعية',x:225,z:188,R:42,g:5},{n:'نقطة التفتيش العسكرية',x:14,z:-150,R:22,g:3},{n:'وكر الزومبي',x:NEST.x,z:NEST.z,R:NEST.R,g:12,nest:true},{n:'المقبرة',x:-40,z:215,R:16,g:4},{n:'مستشفى الأمل',x:-150,z:-40,R:20,g:3},{n:'محطة الوقود',x:100,z:48,R:16,g:3}];
+    const LANDMARKS=[{n:'المنطقة الصناعية',x:225,z:188,R:42,g:5},{n:'نقطة التفتيش العسكرية',x:14,z:-150,R:22,g:3},{n:'وكر الزومبي',x:NEST.x,z:NEST.z,R:NEST.R,g:12,nest:true},{n:'المقبرة',x:-40,z:215,R:16,g:4},{n:'مستشفى الأمل',x:-150,z:-40,R:20,g:3},{n:'محطة الوقود',x:100,z:48,R:16,g:3},{n:'الحي المدمّر',x:RUIN.x,z:RUIN.z,R:RUIN.R,g:7}];
     function spawnEnemy(id,type,x,z,hp){
       const mesh=makeZombie(type); mesh.position.set(x,0,z); scene.add(mesh);
       const e={id,type,mesh,x,z,tx:x,tz:z,tr:0,hp:hp===undefined?ETYPE[type].hp:hp,wander:Math.random()*6.28,wt:0,idle:false,atk:0,t:0,mv:0,alert:0};
@@ -3577,7 +3689,7 @@ function runGame(THREE){
   const radarCv=document.getElementById('radar'), radarCx=radarCv&&radarCv.getContext?radarCv.getContext('2d'):null, RR=95, RPX=58;
   /* ---------- الخريطة: صورة واقعية للعالم تتولّد مرة واحدة، تُستخدم في الرادار الصغير والخريطة الكاملة ---------- */
   const MAPR=340, MAPS=900/(MAPR*2);
-  const PLACES=[['وكر الزومبي',NEST.x,NEST.z,'#ff3b3b'],['سوق الجمعة',SOUQ2.x,SOUQ2.z,'#ffcf6a'],['شارع المحلات',64,-12,'#7fd0ff'],['مستشفى الأمل',-150,-40,'#ff6a8a'],['محطة الوقود',100,48,'#ffb060'],['القاعدة',-28,-15,'#3ddc84'],['السوق الشعبي',SOUQ.x,SOUQ.z,'#ffcf6a'],['المنطقة الصناعية',225,188,'#c9c9c9'],['نقطة التفتيش',14,-150,'#ff8a6a'],['الطريق السريع',0,-250,'#ffffff']];
+  const PLACES=[['الحي المدمّر',RUIN.x,RUIN.z,'#c8b090'],['وكر الزومبي',NEST.x,NEST.z,'#ff3b3b'],['سوق الجمعة',SOUQ2.x,SOUQ2.z,'#ffcf6a'],['شارع المحلات',64,-12,'#7fd0ff'],['مستشفى الأمل',-150,-40,'#ff6a8a'],['محطة الوقود',100,48,'#ffb060'],['القاعدة',-28,-15,'#3ddc84'],['السوق الشعبي',SOUQ.x,SOUQ.z,'#ffcf6a'],['المنطقة الصناعية',225,188,'#c9c9c9'],['نقطة التفتيش',14,-150,'#ff8a6a'],['الطريق السريع',0,-250,'#ffffff']];
   let worldMapCv=null;
   function ensureMap(){
     if(worldMapCv)return worldMapCv;
