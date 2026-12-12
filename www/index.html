@@ -2214,6 +2214,22 @@ function runGame(THREE){
   const surfaces=[];             // أرضيات وسلالم يمشي عليها اللاعب
   const camBlocks=[];            // جدران وأسقف البيوت: الكاميرا والرصاص ما يخترقوها
   const BODY=1.7;                // ارتفاع جسم اللاعب
+  // فهرسة مكانية (Spatial Grid) للتصادم: بدل ما نفحص كل العوائق (مئات) لكل لاعب/عدو كل فريم،
+  // نفحص بس اللي في خلايا قريبة منه — تحسين حقيقي للـCPU خصوصاً مع كتر الشجر والمباني
+  const COL_CELL=12, colGrid=new Map();
+  const colGridKey=(gx,gz)=>gx+'_'+gz;
+  function colGridAdd(c){
+    const gx1=Math.floor(c.x1/COL_CELL),gx2=Math.floor(c.x2/COL_CELL),gz1=Math.floor(c.z1/COL_CELL),gz2=Math.floor(c.z2/COL_CELL);
+    for(let gx=gx1;gx<=gx2;gx++)for(let gz=gz1;gz<=gz2;gz++){const k=colGridKey(gx,gz);let a=colGrid.get(k);if(!a){a=[];colGrid.set(k,a);}a.push(c);}
+  }
+  colliders.push=function(...items){ for(const it of items) colGridAdd(it); return Array.prototype.push.apply(this,items); };
+  function colGridQuery(x,z,pad){
+    const gx1=Math.floor((x-pad)/COL_CELL),gx2=Math.floor((x+pad)/COL_CELL),gz1=Math.floor((z-pad)/COL_CELL),gz2=Math.floor((z+pad)/COL_CELL);
+    if(gx2-gx1>6||gz2-gz1>6) return colliders;   // نطاق واسع جداً (نادر): ما تستاهل فلترة، رجّع الكل
+    const out=[],seen=new Set();
+    for(let gx=gx1;gx<=gx2;gx++)for(let gz=gz1;gz<=gz2;gz++){const a=colGrid.get(colGridKey(gx,gz));if(a)for(const c of a)if(!seen.has(c)){seen.add(c);out.push(c);}}
+    return out;
+  }
   function addCollider(obj,pad=0){
     obj.updateWorldMatrix(true,true);
     const b=new THREE.Box3().setFromObject(obj);
@@ -2222,7 +2238,7 @@ function runGame(THREE){
   }
   const hitsY=(c,y)=>y<(c.y2??99)-.05&&y+BODY>(c.y1??0);
   function pushOut(p,R,y){
-    for(const c of colliders){
+    for(const c of colGridQuery(p.x,p.z,R+2)){
       if(!hitsY(c,y))continue;
       const nx=Math.max(c.x1,Math.min(p.x,c.x2)), nz=Math.max(c.z1,Math.min(p.z,c.z2));
       const dx=p.x-nx, dz=p.z-nz, d=Math.hypot(dx,dz);
@@ -3229,7 +3245,7 @@ function runGame(THREE){
     function killEnemy(e){ puff(new THREE.Vector3(e.mesh.position.x,1,e.mesh.position.z),'red',10); scene.remove(e.mesh); enemies.delete(e.id); }
     function ram(e,v){ if(isHost())hitEnemy(e.id,200); else send({t:'hit',id:e.id,dmg:200}); puff(new THREE.Vector3(e.mesh.position.x,1,e.mesh.position.z),'red',8); sfx('hit');
       e.hitT=.35; e.hitX=v?Math.sin(v.g.rotation.y)*1.1:0; e.hitZ=v?Math.cos(v.g.rotation.y)*1.1:0; }
-    function blocked(x,z){ for(const c of colliders) if(x>c.x1-1.5&&x<c.x2+1.5&&z>c.z1-1.5&&z<c.z2+1.5) return true; return false; }
+    function blocked(x,z){ for(const c of colGridQuery(x,z,1.5)) if(x>c.x1-1.5&&x<c.x2+1.5&&z>c.z1-1.5&&z<c.z2+1.5) return true; return false; }
     function collideR(p,R){ pushOut(p,R,0); }
     function targets(){
       const l=[]; if(!st.down) l.push({id:'me',x:player.position.x,y:player.position.y,z:player.position.z,reach:drv?drv.r+1:1.3});
