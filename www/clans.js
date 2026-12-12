@@ -32,6 +32,7 @@ export const BUILDS = {
   factory: { n: 'مصنع ذخيرة', ic: '🏭', w: 12, i: 12, sx: 5, sz: 4, hp: 450 },
   mill: { n: 'منشرة خشب', ic: '🪚', w: 8, i: 4, sx: 4, sz: 4, hp: 350 },
 };
+const SEASON_MS = 7 * 24 * 3600 * 1000;   // الموسم أسبوع
 const MAX_BUILDS = 80, WAR_MS = 30 * 60 * 1000, TOWER_R = 14, CLINIC_R = 6, TRAP_R = 2.4, HIT_R = 2.8, MAX_HP = 100;
 // أعلام الكلانات: لوحة واحدة flags.png (16 عمود × 64 بكسل) — Kenney Flag Pack (CC0)
 export const FLAGS = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AZ BA BB BD BE BF BG BH BI BJ BM BN BO BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FM FO FR GA GB GB_ENG GB_SCT GB_WLS GD GE GH GI GL GM GN GQ GR GT GU GW GY HK HM HN HR HT HU ID IE IM IN IQ IQ_KR IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MO MR MS MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PF PG PH PK PL PR PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG UN US UY UZ VA VC VE VG VN VU WS YE ZA ZM ZW special_checkered special_skull'.split(' ');
@@ -92,6 +93,18 @@ export const Clan = {
   async wars(cid) {
     const [a, b] = await Promise.all([query('clan_wars', [['a', 'EQUAL', cid]], 20), query('clan_wars', [['b', 'EQUAL', cid]], 20)]);
     return [...a, ...b].sort((x, y) => y.ts - x.ts);
+  },
+  // ترتيب الموسم: انتصارات كل كلان في الحروب اللي خلصت هذا الأسبوع
+  async season() {
+    const start = Math.floor(Date.now() / SEASON_MS) * SEASON_MS, now = Date.now();
+    const rows = await query('clan_wars', [['ends', 'GREATER_THAN', start]], 200);
+    const wins = new Map();
+    for (const w of rows) {
+      if (!(w.ends <= now) || w.ka === w.kb) continue;
+      const winId = w.ka > w.kb ? w.a : w.b, winName = w.ka > w.kb ? w.an : w.bn;
+      const r = wins.get(winId) || { id: winId, name: winName, w: 0 }; r.w++; wins.set(winId, r);
+    }
+    return { start, end: start + SEASON_MS, table: [...wins.values()].sort((x, y) => y.w - x.w).slice(0, 10) };
   },
   declare(me, them) {
     const id = me.id + '_' + them.id + '_' + Date.now();
@@ -1037,7 +1050,7 @@ export function createClans(THREE, o) {
     } catch (e) { say2('❌ تعذّر الشراء: ' + errText(e)); }
   }
   async function boardUI(tab = clan ? 'clan' : 'list') {
-    const tabs = `<div style="display:flex;flex-wrap:wrap;margin-bottom:6px">${clan ? `<button class="cb ${tab === 'clan' ? '' : 'gry'}" data-p="t:clan">🛡 كلاني</button><button class="cb ${tab === 'war' ? '' : 'gry'}" data-p="t:war">⚔️ الحرب</button><button class="cb ${tab === 'sol' ? '' : 'gry'}" data-p="t:sol">🪖 الجنود</button><button class="cb ${tab === 'bank' ? '' : 'gry'}" data-p="t:bank">💰 خزنة الكلان</button>` : `<button class="cb ${tab === 'new' ? '' : 'gry'}" data-p="t:new">➕ أنشئ كلان</button>`}<button class="cb ${tab === 'list' ? '' : 'gry'}" data-p="t:list">📜 الكلانات</button><button class="cb ${tab === 'build' ? '' : 'gry'}" data-p="t:build">🔨 البناء</button><button class="cb ${tab === 'garage' ? '' : 'gry'}" data-p="t:garage">🚗 المعرض</button></div>`;
+    const tabs = `<div style="display:flex;flex-wrap:wrap;margin-bottom:6px">${clan ? `<button class="cb ${tab === 'clan' ? '' : 'gry'}" data-p="t:clan">🛡 كلاني</button><button class="cb ${tab === 'war' ? '' : 'gry'}" data-p="t:war">⚔️ الحرب</button><button class="cb ${tab === 'sol' ? '' : 'gry'}" data-p="t:sol">🪖 الجنود</button><button class="cb ${tab === 'bank' ? '' : 'gry'}" data-p="t:bank">💰 خزنة الكلان</button>` : `<button class="cb ${tab === 'new' ? '' : 'gry'}" data-p="t:new">➕ أنشئ كلان</button>`}<button class="cb ${tab === 'list' ? '' : 'gry'}" data-p="t:list">📜 الكلانات</button><button class="cb ${tab === 'build' ? '' : 'gry'}" data-p="t:build">🔨 البناء</button><button class="cb ${tab === 'garage' ? '' : 'gry'}" data-p="t:garage">🚗 المعرض</button><button class="cb ${tab === 'season' ? '' : 'gry'}" data-p="t:season">🏅 الموسم</button></div>`;
     const show = body => openPanel({ title: '📜 لوحة الكلانات', body: tabs + body });
     if (tab === 'new') {
       show(`<div class="csub">الكلان بياخد قطعة أرض فاضية (${PLOT}×${PLOT} متر) وبيكون فيها علمكم. أنت القائد.</div>
@@ -1083,6 +1096,14 @@ export function createClans(THREE, o) {
       return;
     }
     if (tab === 'garage') { show(`<div class="csub" id="gMsg">اشترِ بعملاتك: <b id="gCoins">${o.garage.coins()}</b> ⬤</div>${garageHTML()}`); return; }
+    if (tab === 'season') {
+      show('<div class="csub">جاري التحميل…</div>');
+      Clan.season().then(se => {
+        const left = Math.max(0, se.end - Date.now()), d = Math.floor(left / 86400000), h = Math.floor(left % 86400000 / 3600000);
+        show('<h3>🏅 ترتيب الموسم</h3><div class="csub">الموسم الأسبوعي — يتبقى ' + d + ' يوم و' + h + ' ساعة. الفائز بالموسم بياخد جايزة.</div>' + (se.table.length ? se.table.map((r, i) => '<div class="crow"><div class="tx"><b>' + (i + 1) + '. ' + esc(r.name) + '</b></div><span>' + r.w + ' فوز</span></div>').join('') : '<div class="csub">ما في حروب خلصت في الموسم ده لسه.</div>'));
+      }).catch(err => show('<div class="csub">' + esc(errText(err)) + '</div>'));
+      return;
+    }
     if (tab === 'war' && clan) {
       show(`<div id="wNow" class="csub">جاري التحميل…</div>${clan.leader === ids.uid ? `<h3 style="margin-top:10px">أعلن حرب</h3><div class="csub">اكتب اسم الكلان بالضبط. الحرب 30 دقيقة، والأعضاء من الطرفين بيتنقلوا لساحة حرب واحدة. اقتل أعداءك وارفع عدّاد كلانك — وبرج الحراسة بيضرب الأعداء الجوة أرضكم.</div>
         <input class="cin" id="wName" maxlength="14" placeholder="اسم الكلان العدو"><button class="cb red" data-p="declare">⚔️ أعلن الحرب</button><div class="csub" id="wMsg"></div>` : '<div class="csub">القائد بس البيعلن الحرب.</div>'}`);
