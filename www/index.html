@@ -674,6 +674,7 @@ import {CHARS,buildCharacter,animateCharacter,setWeapon,applyOutfit} from './cha
 import {loadModel} from './gltf.js';
 import {garageHTML,buyVehicle,GARAGE_CSS,VEHICLES} from './garage.js';
 import {createProgress} from './progress.js';
+import * as Ev from './events.js';
 import {Music} from './music.js';
 import {createLobby} from './lobby.js';
 import * as Cloud from './cloud.js';
@@ -709,7 +710,7 @@ const getCoins=()=>+localStorage.ls_coins||0;
 const addCoins=n=>{ try{ localStorage.ls_coins=getCoins()+(n>0?Math.round(n*Media.config.coinX*Prog.mult.coin()):n); }catch{} };
 const baseXp=()=>{ const s=readSave(); return (s.kills||0)*10+(s.msn||0)*100; };
 const progToast=m=>{ try{ logEvent(m); const d=document.createElement('div'); d.textContent=m; d.style.cssText='position:fixed;left:50%;bottom:16%;transform:translateX(-50%);background:#0b1a12ee;border:1px solid #3ddc84;color:#fff;padding:9px 16px;border-radius:12px;z-index:9500;font:700 14px Tahoma,Arial;direction:rtl;transition:opacity .6s;box-shadow:0 4px 20px #000a'; document.body.appendChild(d); setTimeout(()=>d.style.opacity=0,2600); setTimeout(()=>d.remove(),3300); }catch{} };
-const Prog=createProgress({ baseXp, inGame:()=>typeof started!=='undefined'&&started, toast:progToast, addCoins:(n)=>{ try{ localStorage.ls_coins=getCoins()+n; }catch{} refreshTop(); }, onChange:()=>refreshTop() });
+const Prog=createProgress({ nextEvent:()=>{ const e=Ev.getEvent(),T=Ev.TYPES; if(e.phase)return `${T[e.type].ic} ${T[e.type].n} — ${e.phase==='active'?'شغّال الآن!':'بعد '+Ev.fmt(e.ms)}`; const n=e.next; return `${T[n.type].ic} ${T[n.type].n} بعد ${Ev.fmt(n.ms)}`; }, baseXp, inGame:()=>typeof started!=='undefined'&&started, toast:progToast, addCoins:(n)=>{ try{ localStorage.ls_coins=getCoins()+n; }catch{} refreshTop(); }, onChange:()=>refreshTop() });
 const getLevel=()=>1+Math.floor((baseXp()+Prog.xp())/200);
 /* ---- ملابس وإكسسوارات ---- */
 const CLOTHES=[
@@ -1043,7 +1044,7 @@ $('joinOnline').onclick=async()=>{
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const UPDATE_FILES=['update.json','index.html','garage.js','progress.js','shop.js','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','clans.js','flags.png','rtc.js','rtdb.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
+const UPDATE_FILES=['update.json','index.html','garage.js','progress.js','events.js','shop.js','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','clans.js','flags.png','rtc.js','rtdb.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
 // GitHub Pages/raw ما بيرجعوا ترويسة CORS، فما نقدر نقرأ محتواهم من جوا تطبيق مثبّت.
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
@@ -2486,10 +2487,15 @@ function runGame(THREE){
     const lid=new THREE.Group(); lid.position.set(0,.66,-.4); const lm=cs(new THREE.Mesh(new THREE.BoxGeometry(1.24,.12,.84),lootBody)); lm.position.set(0,.06,.4); lid.add(lm); g.add(lid);
     const glow=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.02,16),new THREE.MeshBasicMaterial({color:0xffd34a,transparent:true,opacity:.35,depthWrite:false,blending:THREE.AdditiveBlending})); glow.position.y=.02; g.add(glow);
     scene.add(g); const col=addCollider(body,.05); col.y2=.7;
-    lootCrates.push({x,z,g,lid,glow,kind,open:false,t:0,a:0});
+    const c={x,z,g,lid,glow,kind,open:false,t:0,a:0}; lootCrates.push(c); return c;
   }
   lootCrate(214,160,0.2); lootCrate(252,192,Math.PI/2); lootCrate(196,196,0); lootCrate(190,205,.6); lootCrate(262,165,-.4); lootCrate(192,160,0);
   lootCrate(12.5,-145.5,1.2,'mil'); lootCrate(15.5,-155.5,.3,'mil');
+  // قوافل الإمداد (مخفية، بتظهر وقت الحدث)
+  const EVT={cur:null, conv:[], bossSlot:-1};
+  Ev.SITES.forEach(([sx,sz],si)=>{ [[0,0,'nest'],[2.2,1,'nest'],[-1.8,1.6,'mil']].forEach(([dx,dz,k],j)=>{ const c=lootCrate(sx+dx,sz+dz,j*.9,k); c.conv=si; c.open=true; c.g.visible=false; EVT.conv.push(c); }); });
+  const convBeacon=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,90,14,1,true),new THREE.MeshBasicMaterial({color:0x55ffaa,transparent:true,opacity:.3,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,side:THREE.DoubleSide})); convBeacon.visible=false; scene.add(convBeacon);
+  function convoyShow(si){ EVT.conv.forEach(c=>{ const on=c.conv===si; if(on&&!c.shown){ c.open=false; c.g.visible=true; c.glow.visible=true; c.shown=true; } if(!on&&c.shown){ c.open=true; c.g.visible=false; c.shown=false; } if(si<0&&c.shown){ c.open=true; c.g.visible=false; c.shown=false; } }); if(si>=0){ const p=Ev.SITES[si]; convBeacon.position.set(p[0],45,p[1]); convBeacon.visible=true; } else convBeacon.visible=false; }
 
   /* ---------- سيارات محطمة/متروكة على جوانب الطرق (ديكور واقعي لنهاية العالم) ---------- */
   progress(66,'إضافة الحطام…');
@@ -3343,13 +3349,14 @@ function runGame(THREE){
 
     function hostSim(dt){
       const T=targets(); if(!T.length)return;
-      const want=Math.round(Math.min(30,10+3*remotes.size+(kDay<.4?6:0)+Math.round(storm*6))*Media.config.zombieX);
+      const want=Math.round(Math.min(30,10+3*remotes.size+(kDay<.4?6:0)+Math.round(storm*6))*Media.config.zombieX)+((EVT.cur&&EVT.cur.phase==='active'&&EVT.cur.type==='wave')?22:0);
       spawnT-=dt;
       if(enemies.size<want&&spawnT<=0){
         spawnT=1.2; const b=T[(Math.random()*T.length)|0], a=Math.random()*6.283, d=45+Math.random()*40;
         const x=b.x+Math.cos(a)*d, z=b.z+Math.sin(a)*d;
         if(Math.abs(x)<330&&Math.abs(z)<330&&!blocked(x,z)&&!SAFES.some(S=>Math.hypot(x-S.x,z-S.z)<S.R+10)){ const r=Math.random(); spawnEnemy('e'+(++eid),r<.1?'brute':r<.2?'bomber':r<.42?'runner':'walker',x,z); }
       }
+      if(EVT.cur&&EVT.cur.phase==='active'&&EVT.cur.type==='boss'&&EVT.bossSlot!==EVT.cur.slot){ EVT.bossSlot=EVT.cur.slot; bossT=0; }
       // حرّاس المواقع الجديدة: لو لاعب قرب المنطقة الصناعية/نقطة التفتيش نضمن وجود مصابين فيها
       guardT-=dt; bossT-=dt;
       if(guardT<=0){ guardT=2.5;
@@ -3386,8 +3393,8 @@ function runGame(THREE){
       const e=enemies.get(id); if(!e)return;
       if(isHost()){
         e.hp-=dmg; e.alert=8;
-        if(e.hp<=0){ const bossDown=e.type==='boss'; killEnemy(e); st.kills++; Prog.track('kill'); addCoins(5); msnKill(); logEvent('💀 قتلت عدو (+5 عملات)');
-          if(bossDown){ Prog.track('boss'); bossT=600; addCoins(500); reward({ammo:3,hp:100,armor:100}); notice('👑 قتلت حارس الوكر! +500 عملة + غنائم'); logEvent('👑 حارس الوكر مات (+500 عملة)'); save(); } }
+        if(e.hp<=0){ const bossDown=e.type==='boss'; killEnemy(e); st.kills++; Prog.track('kill'); addCoins(5+((EVT.cur&&EVT.cur.phase==='active'&&EVT.cur.type==='wave')?5:0)); msnKill(); logEvent('💀 قتلت عدو (+5 عملات)');
+          if(bossDown){ Prog.track('boss'); bossT=600; addCoins((EVT.cur&&EVT.cur.phase==='active'&&EVT.cur.type==='boss')?1200:500); reward({ammo:3,hp:100,armor:100}); notice('👑 قتلت حارس الوكر! +500 عملة + غنائم'); logEvent('👑 حارس الوكر مات (+500 عملة)'); save(); } }
       }
     }
     function onEnemies(m){
@@ -3630,13 +3637,23 @@ function runGame(THREE){
           }
         }
       }
-      for(const c of lootCrates){ if(c.open){ c.t-=dt; if(c.t<=0){ c.open=false; c.glow.visible=true; } } const tgt=c.open?-1.9:0; c.a+=(tgt-c.a)*Math.min(1,dt*6); c.lid.rotation.x=c.a; }
+      for(const c of lootCrates){ if(c.open&&!c.conv){ c.t-=dt; if(c.t<=0){ c.open=false; c.glow.visible=true; } } const tgt=c.open?-1.9:0; c.a+=(tgt-c.a)*Math.min(1,dt*6); c.lid.rotation.x=c.a; }
       if(pr.textContent!==txt){ pr.textContent=txt; pr.style.display=txt?'block':'none'; }
     }
 
     /* ---------- الرسائل والواجهة ---------- */
     let noticeT=0;
     function notice(t){ const el=E('msg'); el.textContent=t; el.style.opacity=1; noticeT=4; }
+    // ---- الأحداث الحية: بانر + تفعيل ----
+    { let el=document.getElementById('evBanner'); if(!el){ el=document.createElement('div'); el.id='evBanner'; el.style.cssText='position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;max-width:92vw;background:linear-gradient(90deg,#3a0d0dee,#1a0a2eee);border:1px solid #ff6a4a;color:#fff;padding:6px 14px;border-radius:12px;font:700 13px Tahoma,Arial;direction:rtl;text-align:center;box-shadow:0 4px 18px #000a;display:none;pointer-events:none'; document.body.appendChild(el); }
+      let lastKey='';
+      const evTick=()=>{ const e=Ev.getEvent(), T=Ev.TYPES; EVT.cur=e.phase?e:null;
+        const on=e.phase==='active'&&e.type==='convoy'; convoyShow(on?e.site:-1);
+        if(!e.phase||!started){ el.style.display='none'; if(!e.phase)lastKey=''; return; }
+        const k=e.slot+e.phase; if(k!==lastKey){ lastKey=k; const t=T[e.type]; const m=e.phase==='warn'?`⚠️ ${t.ic} ${t.n} بعد 5 دقائق! استعد`:`${t.ic} ${t.n} بدأت! ${t.d}`; try{ notice(m); logEvent(m); }catch{} }
+        let tail=''; const tgt=e.type==='convoy'?Ev.SITES[e.site]:e.type==='boss'?[NEST.x,NEST.z]:null; if(tgt&&e.phase==='active'){ tail=' • 📍 '+Math.round(Math.hypot(tgt[0]-player.position.x,tgt[1]-player.position.z))+'م'; }
+        const t=T[e.type]; el.textContent=`${t.ic} ${t.n} ${e.phase==='warn'?'بعد':'الآن • باقي'} ${Ev.fmt(e.ms)}${tail}`; el.style.display='block'; };
+      clearInterval(window.__evI); window.__evI=setInterval(evTick,1000); evTick(); }
     noticeFn=notice;
     let lastHud='';
     function hud(){

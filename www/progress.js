@@ -127,6 +127,7 @@ export function createProgress(api) {
     let h = `<h2><span>🎯 مركز التحديات • مستوى ${L}</span><button class="px" data-a="x">✕</button></h2><div class="tabs">${tabs.map(t => `<button data-t="${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`;
     if (tab === 'day') {
       const day = loginDay();
+      if (api.nextEvent) h += `<div class="row" style="background:#5a1a1a55"><div class="big">⏰</div><div class="m">الحدث القادم<div class="s">${esc(api.nextEvent())}</div></div></div>`;
       h += `<div class="sum">🔥 دخول متتالي: ${S.streak.n} يوم</div><div class="days">${STREAK.map((c, i) => `<div class="${i < day - (loginReady() ? 1 : 0) ? 'on' : ''} ${i === day - 1 ? 'cur' : ''}">يوم ${i + 1}<br><b>${c}</b></div>`).join('')}</div>`;
       h += `<div class="row"><div class="big">🎁</div><div class="m">مكافأة اليوم ${day}: <b>${STREAK[day - 1]}</b> عملة</div><button class="go" data-a="login" ${loginReady() ? '' : 'disabled'}>${loginReady() ? 'استلم' : 'استلمتها ✔'}</button></div>`;
       const cl = chestLeft();
