@@ -322,6 +322,79 @@ export function buildWorld(THREE, scene, opt = {}) {
       W.ticks.push((dt, t) => { for (const g of gulls) { const a = g.ph + t * g.sp; g.gg.position.set(Math.cos(a) * g.r, g.h + Math.sin(t * .7 + g.ph) * 1.5, Math.sin(a) * g.r); g.gg.rotation.y = -a + (g.sp > 0 ? Math.PI : 0); g.gg.rotation.z = g.sp > 0 ? .25 : -.25; const f = Math.sin(t * g.fl + g.ph) * .6; g.wL.rotation.z = f; g.wR.rotation.z = -f; } }); }
   }
 
+  /* --- واقعية الجزيرة: مياه متحركة وضحلة + خامة أرض + عشب وزهور وصخور وشجيرات + مسارات + غيوم + يراعات --- */
+  { const cvs = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    // أ) ماء: خريطة نتوءات تتحرك + حلقة ضحلة فيروزية عند الشاطئ
+    { const bt = cvs(256, 256, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const x = rnd() * w, y = rnd() * h, l = 6 + rnd() * 22; g.strokeStyle = `rgba(${rnd() > .5 ? 255 : 0},${rnd() > .5 ? 255 : 0},255,${.05 + rnd() * .1})`; g.lineWidth = 1 + rnd() * 2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y + (rnd() - .5) * 6, x + l, y); g.stroke(); } });
+      bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(90, 90); bt.colorSpace = THREE.NoColorSpace; sea.material.bumpMap = bt; sea.material.bumpScale = 2.4; sea.material.needsUpdate = true;
+      W.ticks.push((dt, t) => { bt.offset.set(t * .006, t * .004); });
+      const st = cvs(256, 256, (g, w, h) => { const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, 'rgba(70,215,200,0)'); gr.addColorStop(.5, 'rgba(70,215,200,0)'); gr.addColorStop(.56, 'rgba(90,225,205,.85)'); gr.addColorStop(.72, 'rgba(60,190,205,.5)'); gr.addColorStop(.9, 'rgba(40,150,200,.14)'); gr.addColorStop(1, 'rgba(40,150,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+      const sh2 = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false })); sh2.rotation.x = -Math.PI / 2; sh2.position.y = -.44; scene.add(sh2);
+      const foam2 = new THREE.Mesh(new THREE.RingGeometry(66.5, 67.4, 90), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .3, side: THREE.DoubleSide, depthWrite: false })); foam2.rotation.x = -Math.PI / 2; foam2.position.y = -.45; scene.add(foam2);
+      W.ticks.push((dt, t) => { const k = (Math.sin(t * .9) + 1) / 2; foam2.scale.setScalar(1 + k * .02); foam2.material.opacity = .15 + k * .25; }); }
+    // ب) خامة تفاصيل للأرض
+    { const dt2 = cvs(256, 256, (g, w, h) => { g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, w, h); for (let i = 0; i < 5200; i++) { const v = 150 + rnd() * 105 | 0; g.fillStyle = `rgba(${v},${v},${v},${.25 + rnd() * .5})`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 3); } });
+      dt2.wrapS = dt2.wrapT = THREE.RepeatWrapping; dt2.repeat.set(95, 95); W.terrain.material.map = dt2; W.terrain.material.needsUpdate = true; }
+    // ج) عشب وزهور وصخور وشجيرات (instanced)
+    const okG = (x, z) => { const r = Math.hypot(x, z); return r > 8 && r < 58 && slopeAt(x, z) < .35 && free(x, z, 0) && Math.hypot(x - 6, z + 52) > 8 && Math.hypot(x - 28, z + 47) > 11 && Math.hypot(x + 54, z - 10) > 12 && Math.hypot(x + 56, z - 34) > 8 && Math.hypot(x - 3, z + 13.5) > 5 && !(Math.abs(x) < 3 && z > 6 && z < 58); };
+    const dm = new THREE.Object3D(), cc = new THREE.Color();
+    { const N = 1700, gI = new THREE.InstancedMesh(new THREE.ConeGeometry(.11, .6, 3).translate(0, .3, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), N); let n = 0;
+      for (let tr = 0; n < N && tr < 9000; tr++) { const a = rnd() * 6.283, r = 8 + rnd() * 50, x = Math.cos(a) * r, z = Math.sin(a) * r; if (!okG(x, z)) continue; const s = .6 + rnd() * 1.1; dm.position.set(x, groundH(x, z), z); dm.rotation.set((rnd() - .5) * .35, rnd() * 6, (rnd() - .5) * .35); dm.scale.set(s, s * (.7 + rnd() * .9), s); dm.updateMatrix(); gI.setMatrixAt(n, dm.matrix); cc.setHSL(.22 + rnd() * .07, .5 + rnd() * .2, .25 + rnd() * .15); gI.setColorAt(n, cc); n++; }
+      gI.count = n; gI.frustumCulled = false; scene.add(gI);
+      const FN = 320, fI = new THREE.InstancedMesh(new THREE.SphereGeometry(.075, 5, 4), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .7 }), FN); n = 0; const pal = [0xffffff, 0xf2d230, 0xe85a9a, 0xe8453a, 0xb08af0];
+      for (let tr = 0; n < FN && tr < 6000; tr++) { const a = rnd() * 6.283, r = 10 + rnd() * 47, x = Math.cos(a) * r, z = Math.sin(a) * r; if (!okG(x, z)) continue; dm.position.set(x, groundH(x, z) + .25 + rnd() * .12, z); dm.rotation.set(0, 0, 0); dm.scale.setScalar(.8 + rnd() * .7); dm.updateMatrix(); fI.setMatrixAt(n, dm.matrix); cc.setHex(pal[Math.floor(rnd() * pal.length)]); fI.setColorAt(n, cc); n++; }
+      fI.count = n; fI.frustumCulled = false; scene.add(fI); }
+    { const N = 85, rI = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), N); let n = 0;
+      for (let tr = 0; n < N && tr < 5000; tr++) { const beach = n < 45, a = rnd() * 6.283, r = beach ? 57 + rnd() * 9 : 10 + rnd() * 48, x = Math.cos(a) * r, z = Math.sin(a) * r; if (beach ? (trAbs(x, z) || (Math.abs(x) < 6 && z > 40) || Math.hypot(x - 6, z + 52) < 8 || Math.hypot(x - 28, z + 47) < 11 || Math.hypot(x + 56, z - 34) < 9 || Math.hypot(x - MT.x, z - MT.z) < 25) : !okG(x, z)) continue; const s = beach ? .25 + rnd() * .7 : .3 + rnd() * .9; dm.position.set(x, groundH(x, z) + s * .3, z); dm.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); dm.scale.set(s * (1 + rnd() * .6), s * .7, s * (.9 + rnd() * .5)); dm.updateMatrix(); rI.setMatrixAt(n, dm.matrix); cc.setHSL(.08 + rnd() * .04, .08 + rnd() * .1, .38 + rnd() * .22); rI.setColorAt(n, cc); if (s > .8) colliders.push([x, z, s * .8]); n++; }
+      rI.count = n; rI.castShadow = true; rI.frustumCulled = false; scene.add(rI); }
+    { const N = 34, bI = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), N * 3); let n = 0, k = 0;
+      for (let tr = 0; n < N && tr < 4000; tr++) { const a = rnd() * 6.283, r = 12 + rnd() * 44, x = Math.cos(a) * r, z = Math.sin(a) * r; if (!okG(x, z) || inForest(x, z)) continue; for (let j = 0; j < 3; j++) { const s = .5 + rnd() * .5; dm.position.set(x + (rnd() - .5) * 1.2, groundH(x, z) + s * .6, z + (rnd() - .5) * 1.2); dm.rotation.set(0, rnd() * 6, 0); dm.scale.set(s * 1.2, s * .85, s * 1.2); dm.updateMatrix(); bI.setMatrixAt(k, dm.matrix); cc.setHSL(.27 + rnd() * .06, .5, .18 + rnd() * .1); bI.setColorAt(k++, cc); } colliders.push([x, z, .9]); n++; }
+      bI.count = k; bI.castShadow = true; bI.frustumCulled = false; scene.add(bI); }
+    // د) مسارات ترابية بين الأماكن
+    { const dirt = cvs(128, 128, (g, w, h) => { g.fillStyle = '#9a7a52'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const v = 90 + rnd() * 80 | 0; g.fillStyle = `rgba(${v + 40},${v + 12},${v - 18},${.3 + rnd() * .4})`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 3); } });
+      dirt.wrapS = dirt.wrapT = THREE.RepeatWrapping; const dmat = new THREE.MeshStandardMaterial({ map: dirt, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const path = (x1, z1, x2, z2, w = 2.2) => { const L = Math.hypot(x2 - x1, z2 - z1), m = new THREE.Mesh(new THREE.PlaneGeometry(w, L), dmat.clone()); m.material.map = dirt.clone(); m.material.map.needsUpdate = true; m.material.map.repeat.set(w / 2.5, L / 2.5); m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(x2 - x1, z2 - z1); m.rotation.x = -Math.PI / 2; m.position.set((x1 + x2) / 2, .045, (z1 + z2) / 2); m.receiveShadow = true; scene.add(m); };
+      path(0, 8, 0, 30.2, 2.6); path(0, 62, 0, 69.5, 2.6); path(-7, 3, -24, 18); path(-8, -1, -50, 9); path(1, -8, 6, -48, 2.4); path(8, -6, 26, -44); path(8, 3, 24, 8); }
+    // هـ) غيوم تنجرف بلطف
+    { const ct = cvs(256, 128, (g, w, h) => { for (let i = 0; i < 26; i++) { const x = 50 + rnd() * 156, y = 44 + rnd() * 40, r = 22 + rnd() * 30, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,225,205,.55)'); gr.addColorStop(1, 'rgba(255,200,180,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); } });
+      const clouds = []; for (let i = 0; i < 12; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, transparent: true, depthWrite: false, fog: false, opacity: .55 + rnd() * .3, color: i % 3 === 0 ? 0xffc8b8 : 0xffe8d6 })); const s = 110 + rnd() * 120; sp.scale.set(s * 2, s, 1); scene.add(sp); clouds.push({ sp, r: 170 + rnd() * 230, h: 70 + rnd() * 70, a: rnd() * 6.283, v: .004 + rnd() * .006 }); }
+      W.ticks.push((dt, t) => { for (const c of clouds) { const a = c.a + t * c.v; c.sp.position.set(Math.cos(a) * c.r, c.h, Math.sin(a) * c.r); } }); }
+    // و) يراعات ليلية قرب الغابة والساحة
+    { const N = 70, pos = new Float32Array(N * 3), seeds = []; for (let i = 0; i < N; i++) { const near = i < 40, cx = near ? 42 : 0, cz = near ? -30 : 0, rr = near ? 18 : 16; seeds.push({ x: cx + (rnd() - .5) * rr * 2, z: cz + (rnd() - .5) * rr * 2, y: .8 + rnd() * 2.2, p: rnd() * 6.28, s: .3 + rnd() * .5 }); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const ff = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xd8ff7a, size: .32, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending })); ff.frustumCulled = false; scene.add(ff);
+      W.ticks.push((dt, t) => { for (let i = 0; i < N; i++) { const s = seeds[i]; pos[i * 3] = s.x + Math.sin(t * s.s + s.p) * 1.6; pos[i * 3 + 1] = s.y + Math.sin(t * s.s * 1.7 + s.p) * .5; pos[i * 3 + 2] = s.z + Math.cos(t * s.s * .8 + s.p) * 1.6; } geo.attributes.position.needsUpdate = true; ff.material.opacity = .65 + Math.sin(t * 3) * .25; }); }
+
+    // ز) لوحة الشرف (تتحدّث من الفائزين في الغرفة + أرقام الجهاز القياسية)
+    { const hx = 3, hz = -13.5, ry = toward(hx, hz), g = new THREE.Group(); g.position.set(hx, groundH(hx, hz), hz); g.rotation.y = ry; scene.add(g);
+      const stone = M(0x8a8478, 1), gold = M(0xd9a82a, .35, { metalness: .8 }), dark = M(0x2a1a0e, .9);
+      const bx2 = (w, h, d, x, y, z, m) => { const o = sh(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)); o.position.set(x, y, z); g.add(o); return o; };
+      bx2(6.4, .3, 2.2, 0, .15, 0, stone); bx2(5.9, .3, 1.8, 0, .45, 0, stone);
+      for (const sx of [-1, 1]) bx2(.32, 4.7, .32, sx * 2.85, 2.65, -.25, M(0x5a3a1c, .85));
+      bx2(6.1, .3, .7, 0, 5.15, -.2, M(0x5a3a1c, .85));
+      const cv2 = document.createElement('canvas'); cv2.width = 1024; cv2.height = 640; const cx = cv2.getContext('2d'), tex = new THREE.CanvasTexture(cv2); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.375), new THREE.MeshBasicMaterial({ map: tex })); board.position.set(0, 2.9, -.05); g.add(board);
+      bx2(5.7, .16, .22, 0, 4.66, -.06, gold); bx2(5.7, .16, .22, 0, 1.13, -.06, gold); bx2(.16, 3.6, .22, -2.78, 2.9, -.06, gold); bx2(.16, 3.6, .22, 2.78, 2.9, -.06, gold);
+      const cup = new THREE.Group(); cup.position.set(0, 5.3, -.2); g.add(cup);
+      const lathe = new THREE.LatheGeometry([[0, 0], [.34, 0], [.38, .08], [.2, .14], [.14, .34], [.15, .5], [.4, .74], [.42, .86], [.34, .86], [.3, .78], [0, .6]].map(p => new THREE.Vector2(p[0], p[1])), 14);
+      const cm = sh(new THREE.Mesh(lathe, gold)); cup.add(cm); for (const sx of [-1, 1]) { const hd = new THREE.Mesh(new THREE.TorusGeometry(.17, .03, 5, 10, Math.PI), gold); hd.position.set(sx * .42, .66, 0); hd.rotation.z = sx > 0 ? -Math.PI / 2 : Math.PI / 2; cup.add(hd); }
+      W.ticks.push((dt, t) => { cup.rotation.y = t * .6; });
+      for (const sx of [-1, 1]) { const tp = sh(new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1.5, 6), dark)); tp.position.set(sx * 3.6, .75, .4); g.add(tp); const fm2 = new THREE.Mesh(new THREE.ConeGeometry(.14, .45, 6), new THREE.MeshBasicMaterial({ color: 0xff9a2a })); fm2.position.set(sx * 3.6, 1.7, .4); g.add(fm2); W.ticks.push((dt, t) => { fm2.scale.y = 1 + Math.sin(t * 13 + sx) * .2; }); }
+      const tl = new THREE.PointLight(0xffb060, 2.4, 12, 2); tl.position.set(0, 2.6, 1.6); g.add(tl);
+      const cs2 = Math.cos(ry), sn2 = Math.sin(ry); for (const sx of [-1, 1]) colliders.push([hx + cs2 * sx * 2.85, hz - sn2 * sx * 2.85, .5]); colliders.push([hx, hz, 2.2]);
+      zones.push({ id: 'honor', x: hx, z: hz + 2.5, r: 7, icon: '🏆', label: 'لوحة الشرف', info: 1 });
+      const CATS = [['🎣', 'أثقل سمكة'], ['🎯', 'أعلى نقاط رماية'], ['🦌', 'أكثر غزلان'], ['🏃', 'أسرع جري'], ['🐎', 'أسرع فارس']];
+      const draw = rows => { const w = 1024, h = 640, c = cx; const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#2b1a0c'); bg.addColorStop(1, '#170d05'); c.fillStyle = bg; c.fillRect(0, 0, w, h);
+        c.strokeStyle = '#d9a82a'; c.lineWidth = 6; c.strokeRect(14, 14, w - 28, h - 28); c.lineWidth = 2; c.strokeRect(26, 26, w - 52, h - 52);
+        c.fillStyle = '#ffd36a'; c.font = 'bold 70px Tahoma,Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🏆 لوحة الشرف 🏆', w / 2, 82);
+        c.strokeStyle = 'rgba(217,168,42,.6)'; c.beginPath(); c.moveTo(80, 132); c.lineTo(w - 80, 132); c.stroke();
+        CATS.forEach((ct, i) => { const y = 192 + i * 80, r = rows && rows[i]; c.fillStyle = i % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.09)'; c.fillRect(46, y - 36, w - 92, 72);
+          c.textAlign = 'right'; c.fillStyle = '#ffe9b0'; c.font = 'bold 40px Tahoma,Arial'; c.fillText(ct[0] + ' ' + ct[1], w - 66, y + 2);
+          c.textAlign = 'left'; c.fillStyle = r ? '#7dffa0' : '#8a7a60'; c.font = 'bold 38px Tahoma,Arial'; c.fillText(r ? r.val : '—', 70, y + 2);
+          c.textAlign = 'center'; c.fillStyle = r ? '#ffffff' : '#8a7a60'; c.font = 'bold 40px Tahoma,Arial'; c.fillText(r ? r.name : 'لسه ما في بطل', 500, y + 2); });
+        tex.needsUpdate = true; };
+      draw(null); W.honor = { set: draw }; }
+  }
+
   W.update = (dt, t, player) => {
     W.ticks.forEach(f => f(dt, t));
     for (const a of animals) {
