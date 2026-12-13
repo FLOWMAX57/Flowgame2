@@ -183,7 +183,7 @@ export function createIsland(THREE, o) {
     let list = [];
     if (me.sit >= 0) list = [['sit', '🧍 قف']];
     else if (!me.mode && race.phase === 'idle') {
-      for (const z of zones) if (Math.hypot(z.x - me.x, z.z - me.z) < z.r && z.id !== 'sun') list.push([z.id, z.icon + ' ' + z.label]);
+      for (const z of zones) if (Math.hypot(z.x - me.x, z.z - me.z) < z.r && z.id !== 'sun' && !z.info) list.push([z.id, z.icon + ' ' + z.label]);
       if (nearSeat() >= 0) list.push(['sit', '🪑 اجلس']);
       if (Math.hypot(MT.x - 8.5 - me.x, MT.z - me.z) < 7) list.unshift(['sunhint', '🌅 اقعد وشوف الغروب']);
     } else if (me.mode === 'ride' && race.phase === 'idle') { const z = zones.find(q => q.id === 'race'); if (Math.hypot(z.x - me.x, z.z - me.z) < z.r) list.push(['race', '🏁 سباق']); }

@@ -246,6 +246,82 @@ export function buildWorld(THREE, scene, opt = {}) {
     W.cps = []; for (let k2 = 1; k2 <= 4; k2++) { const [x, z] = P(th0 + k2 * Math.PI / 2, 0); W.cps.push({ x, z }); }
     const bm = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 14, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x4dffb0, transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); bm.visible = false; bm.position.y = 7; scene.add(bm); W.beacon = bm; }
 
+  /* --- توسعة الجزيرة: كافتيريا الشاطئ + كرة طائرة + مخيم + حطام سفينة + قوارب + نخيل + نوارس --- */
+  { const pad = (txt, bg, fg, w = 512, h = 128) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = fg; x.lineWidth = 6; x.strokeRect(5, 5, w - 10, h - 10); x.fillStyle = fg; x.font = 'bold 58px Tahoma,Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2, h / 2 + 3); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const bx = (g, w, h, d, px, py, pz, m, cast = true) => { const o = sh(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m), cast); o.position.set(px, py, pz); g.add(o); return o; };
+    const cyl = (g, rt, rb, h, px, py, pz, m, seg = 8) => { const o = sh(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m)); o.position.set(px, py, pz); g.add(o); return o; };
+    const thatch = M(0xc9a64a, .95), canvasM = [0xd94a3a, 0x3a7ad9, 0xe0b030, 0x3aa86a].map(c => M(c, .9));
+    // 1) كافتيريا الشاطئ
+    { const kx = 6, kz = -52, g = new THREE.Group(); g.position.set(kx, groundH(kx, kz), kz); scene.add(g);
+      bx(g, 8, .2, 5.4, 0, .1, 0, woodD);
+      for (const [x, z] of [[-3.6, -2.4], [3.6, -2.4], [-3.6, 2.4], [3.6, 2.4]]) cyl(g, .1, .1, 3.2, x, 1.7, z, woodD, 6);
+      const rf = sh(new THREE.Mesh(new THREE.ConeGeometry(6.2, 2, 4), thatch)); rf.rotation.y = Math.PI / 4; rf.scale.z = .72; rf.position.y = 4.2; g.add(rf);
+      bx(g, 5, 1.05, .8, 0, .72, -1.9, woodM); bx(g, 5.2, .1, 1, 0, 1.28, -1.9, woodD);
+      for (let i = 0; i < 4; i++) { const b = cyl(g, .13, .13, .3, -1.7 + i * 1.1, 1.48, -1.85, M([0xd94a3a, 0x3aa86a, 0xe0b030, 0x3a7ad9][i], .4), 8); }
+      for (let i = 0; i < 3; i++) { cyl(g, .22, .22, .06, -1.6 + i * 1.6, .8, .2, woodM, 10); cyl(g, .05, .05, .8, -1.6 + i * 1.6, .4, .2, woodD, 6); }
+      const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshBasicMaterial({ map: pad('☕ كافتيريا الشاطئ', '#2a1608', '#ffd28a') })); sg.position.set(0, 2.75, 2.65); g.add(sg);
+      for (let i = 0; i < 9; i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 5), new THREE.MeshBasicMaterial({ color: [0xffd28a, 0xff7a7a, 0x9affc0, 0x9ac8ff][i % 4] })); const t = i / 8; l.position.set(-3.6 + t * 7.2, 3.1 - Math.sin(t * Math.PI) * .35, 2.4); g.add(l); }
+      const lp = new THREE.PointLight(0xffc27a, 4, 14, 1.8); lp.position.set(0, 2.8, 1); g.add(lp);
+      for (const [ox, oz, ci] of [[-6.2, 4.5, 0], [6.4, 4.8, 1]]) { cyl(g, .5, .5, .06, ox, .8, oz, woodM, 12); cyl(g, .05, .05, .8, ox, .4, oz, woodD, 6); cyl(g, .04, .04, 2.6, ox, 1.3, oz, woodD, 6); const um = sh(new THREE.Mesh(new THREE.ConeGeometry(1.7, .7, 10), canvasM[ci])); um.position.set(ox, 2.7, oz); g.add(um);
+        for (let k = 0; k < 2; k++) { const a = k * 3.14 + .5; cyl(g, .22, .22, .06, ox + Math.cos(a) * 1.1, .46, oz + Math.sin(a) * 1.1, woodM, 8); cyl(g, .04, .04, .46, ox + Math.cos(a) * 1.1, .23, oz + Math.sin(a) * 1.1, woodD, 5); } }
+      colliders.push([kx, kz - 1.8, 2.8], [kx - 6.2, kz + 4.5, .6], [kx + 6.4, kz + 4.8, .6]); }
+    // 2) ملعب كرة طائرة
+    { const vx = 28, vz = -47, g = new THREE.Group(); g.position.set(vx, groundH(vx, vz), vz); scene.add(g);
+      const sand = new THREE.Mesh(new THREE.BoxGeometry(19, .06, 10), M(0xe8d7a0, 1)); sand.position.y = .04; sand.receiveShadow = true; g.add(sand);
+      const ln = new THREE.MeshBasicMaterial({ color: 0xffffff }); for (const [w, d, x, z] of [[18, .12, 0, -4.5], [18, .12, 0, 4.5], [.12, 9, -9, 0], [.12, 9, 9, 0]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(w, .02, d), ln); l.position.set(x, .08, z); g.add(l); }
+      for (const z of [-5.1, 5.1]) cyl(g, .06, .06, 2.5, 0, 1.25, z, M(0x888888, .5), 6);
+      const nt = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 16; const x = c.getContext('2d'); x.clearRect(0, 0, 128, 16); x.strokeStyle = '#fff'; x.lineWidth = 1; for (let i = 0; i <= 32; i++) { x.beginPath(); x.moveTo(i * 4, 0); x.lineTo(i * 4, 16); x.stroke(); } for (let j = 0; j <= 4; j++) { x.beginPath(); x.moveTo(0, j * 4); x.lineTo(128, j * 4); x.stroke(); } x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 3); const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t; })();
+      const net = new THREE.Mesh(new THREE.PlaneGeometry(10.2, 1), new THREE.MeshBasicMaterial({ map: nt, transparent: true, side: THREE.DoubleSide, depthWrite: false })); net.rotation.y = Math.PI / 2; net.position.y = 2.0; g.add(net);
+      const ball = sh(new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), M(0xfafafa, .5))); ball.position.set(-4, .26, 1); g.add(ball);
+      W.ticks.push((dt, t) => { ball.position.y = .26 + Math.abs(Math.sin(t * 1.6)) * .02; });
+      colliders.push([vx, vz - 5.1, .3], [vx, vz + 5.1, .3]);
+      zones.push({ id: 'volley', x: vx, z: vz, r: 8, icon: '🏐', label: 'ملعب كرة طائرة', info: 1 }); }
+    // 3) مخيم + نار صغيرة
+    { const cx = -54, cz = 10, g = new THREE.Group(); g.position.set(cx, groundH(cx, cz), cz); scene.add(g);
+      for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + .5, x = Math.cos(a) * 7, z = Math.sin(a) * 7; const tn = sh(new THREE.Mesh(new THREE.ConeGeometry(2.1, 2.2, 4), canvasM[i])); tn.rotation.y = a + Math.PI / 4; tn.scale.z = 1.3; tn.position.set(x, 1.1, z); g.add(tn);
+        const dr = new THREE.Mesh(new THREE.PlaneGeometry(.8, 1.4), M(0x1a1410, 1, { side: THREE.DoubleSide })); dr.position.set(x + Math.cos(a) * -1.05, .75, z + Math.sin(a) * -1.05); dr.rotation.y = -a + Math.PI / 2; g.add(dr);
+        colliders.push([cx + x, cz + z, 1.7]); }
+      for (let i = 0; i < 4; i++) { const l = cyl(g, .07, .07, 1, 0, .16, 0, M(0x4a2f1a, 1), 5); l.rotation.set(1.3, i * 1.6, 0); }
+      const fm = new THREE.Mesh(new THREE.ConeGeometry(.28, .85, 6), new THREE.MeshBasicMaterial({ color: 0xff8a1f })); fm.position.y = .6; g.add(fm);
+      const fl2 = new THREE.PointLight(0xff9a3c, 6, 11, 1.8); fl2.position.y = 1; g.add(fl2);
+      W.ticks.push((dt, t) => { fm.scale.y = 1 + Math.sin(t * 12 + 2) * .18; fl2.intensity = 5.5 + Math.sin(t * 13 + 1) * 1.6; });
+      for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + 1.1, x = Math.cos(a) * 2.5, z = Math.sin(a) * 2.5; const lg = cyl(g, .22, .22, 1.1, x, .22, z, M(0x9c6a3e, .9), 8); lg.rotation.z = Math.PI / 2; lg.rotation.y = -a; seats.push({ x: cx + x, z: cz + z, ry: toward(cx + x, cz + z, cx, cz), y: groundH(cx, cz) + .5 }); }
+      colliders.push([cx, cz, .7]); }
+    // 4) حطام سفينة + كنز
+    { const wx = -56, wz = 34, g = new THREE.Group(); g.position.set(wx, groundH(wx, wz) + .1, wz); g.rotation.set(.12, .5, .28); scene.add(g);
+      const hullM = M(0x5a3a22, .95); bx(g, 3.4, 1.2, 9.5, 0, .7, 0, hullM); bx(g, .25, 1.5, 7, -1.7, 1.5, -.5, hullM); bx(g, .25, 1.2, 4, 1.7, 1.4, 1.6, hullM);
+      for (let i = 0; i < 6; i++) bx(g, 3.4, .15, .2, 0, 1.52, -3.6 + i * 1.5, woodD);
+      cyl(g, .13, .17, 6, .3, 4, -.5, woodD, 6).rotation.z = .35;
+      const sail = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3), M(0xe4dcc4, 1, { side: THREE.DoubleSide })); sail.position.set(1.3, 4.3, -.5); sail.rotation.set(.1, 1.2, .35); g.add(sail);
+      for (let i = 0; i < 3; i++) { const br = cyl(g, .38, .38, .7, -.6 + i * .7, 1.45, 3 - i * .3, M(0x6b4a2a, .9), 10); }
+      colliders.push([wx + 1, wz - 2, 2], [wx - 1, wz + 2.4, 2]);
+      const cx2 = wx + 5, cz2 = wz + 1, ch = new THREE.Group(); ch.position.set(cx2, groundH(cx2, cz2), cz2); scene.add(ch);
+      bx(ch, 1, .5, .65, 0, .25, 0, M(0x7a4a22, .8)); bx(ch, 1.04, .1, .68, 0, .55, 0, M(0xd4a62a, .4, { metalness: .6 }));
+      const gl = new THREE.PointLight(0xffd34a, 2.5, 6, 2); gl.position.y = .8; ch.add(gl); W.ticks.push((dt, t) => { gl.intensity = 2.2 + Math.sin(t * 3) * .6; });
+      zones.push({ id: 'wreck', x: wx + 3, z: wz, r: 7, icon: '🏴‍☠️', label: 'حطام سفينة وكنز', info: 1 }); }
+    // 5) قوارب على الرمل
+    for (const [bx0, bz0, ry] of [[-6, -61, .4], [16, -60, -.5]]) { const g = new THREE.Group(); g.position.set(bx0, groundH(bx0, bz0) + .05, bz0); g.rotation.y = ry; scene.add(g);
+      const hull = sh(new THREE.Mesh(new THREE.CylinderGeometry(1, .6, .7, 10, 1, true), M(0x2a6fd6, .8, { side: THREE.DoubleSide }))); hull.scale.set(1, 1, 2.7); hull.position.y = .45; g.add(hull);
+      bx(g, 1.8, .06, 4.6, 0, .18, 0, woodM); for (const z of [-.8, .9]) bx(g, 1.8, .08, .3, 0, .62, z, woodD);
+      for (const s of [-1, 1]) { const o = cyl(g, .035, .035, 2.2, s * 1.1, .95, .2, woodD, 5); o.rotation.z = s * .9; }
+      colliders.push([bx0, bz0, 1.5]); }
+    // 6) نخيل على الشاطئ (instanced)
+    { const pal = [], trAbs2 = (x, z) => { const nx = (x - TRACK.x) / (TRACK.a + 9), nz = (z - TRACK.z) / (TRACK.b + 9); return nx * nx + nz * nz < 1; };
+      for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283 + rnd() * .12, r = 59.5 + rnd() * 3.5, x = Math.cos(a) * r, z = Math.sin(a) * r;
+        if (trAbs2(x, z) || (Math.abs(x) < 6 && z > 40) || (x > 22 && x < 71 && z > -10 && z < 30) || (x > -50 && x < -16 && z > 14 && z < 50) || Math.hypot(x - MT.x, z - MT.z) < 26 || Math.hypot(x - 42, z + 30) < 21 || Math.hypot(x - 6, z + 52) < 9 || Math.hypot(x - 28, z + 47) < 12 || Math.hypot(x + 56, z - 34) < 9 || Math.hypot(x + 6, z + 61) < 4 || Math.hypot(x - 16, z + 60) < 4) continue;
+        pal.push({ x, z, s: .8 + rnd() * .5, ry: rnd() * 6.28 }); colliders.push([x, z, .35]); }
+      const trI = new THREE.InstancedMesh(new THREE.CylinderGeometry(.13, .17, .9, 6), M(0x8a6a44, 1), pal.length * 6), frI = new THREE.InstancedMesh(new THREE.PlaneGeometry(.75, 2.7).translate(0, 1.35, 0), M(0x2f8a3a, .8, { side: THREE.DoubleSide }), pal.length * 7);
+      const mm = new THREE.Matrix4(), P = new THREE.Matrix4(), C = new THREE.Matrix4(), v = new THREE.Vector3(), sc = new THREE.Vector3(), q = new THREE.Quaternion(), qa = new THREE.Quaternion(), e = new THREE.Euler(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+      pal.forEach((p, k) => { P.compose(v.set(p.x, groundH(p.x, p.z), p.z), q.setFromEuler(e.set(0, p.ry, 0)), sc.setScalar(p.s));
+        for (let i = 0; i < 6; i++) { C.compose(v.set(i * i * .035, .45 + i * .85, 0), qa.setFromEuler(e.set(0, 0, -i * .07)), sc.set(1 - i * .06, 1, 1 - i * .06)); mm.copy(P).multiply(C); trI.setMatrixAt(k * 6 + i, mm); }
+        for (let j = 0; j < 7; j++) { qa.setFromAxisAngle(Y, j * .8976 + rnd() * .2); q.setFromAxisAngle(X, -1.2 - rnd() * .25); qa.multiply(q); C.compose(v.set(.875, 4.7, 0), qa, sc.set(1, 1, 1)); mm.copy(P).multiply(C); frI.setMatrixAt(k * 7 + j, mm); } });
+      trI.castShadow = frI.castShadow = true; scene.add(trI, frI); }
+    // 7) نوارس تدور فوق الجزيرة
+    { const gm = new THREE.MeshBasicMaterial({ color: 0xf4f4f4, side: THREE.DoubleSide }), gulls = [];
+      for (let i = 0; i < 8; i++) { const gg = new THREE.Group(), wl = new THREE.Mesh(new THREE.PlaneGeometry(.9, .22), gm), wr = wl.clone(); wl.position.x = -.45; wr.position.x = .45; const wL = new THREE.Group(), wR = new THREE.Group(); wL.add(wl); wR.add(wr); gg.add(wL, wR); const bd = new THREE.Mesh(new THREE.BoxGeometry(.18, .15, .5), gm); gg.add(bd); gg.scale.setScalar(1.4); scene.add(gg); gulls.push({ gg, wL, wR, r: 22 + rnd() * 38, h: 14 + rnd() * 12, sp: (.12 + rnd() * .12) * (i % 2 ? 1 : -1), ph: rnd() * 6.28, fl: 5 + rnd() * 3 }); }
+      W.ticks.push((dt, t) => { for (const g of gulls) { const a = g.ph + t * g.sp; g.gg.position.set(Math.cos(a) * g.r, g.h + Math.sin(t * .7 + g.ph) * 1.5, Math.sin(a) * g.r); g.gg.rotation.y = -a + (g.sp > 0 ? Math.PI : 0); g.gg.rotation.z = g.sp > 0 ? .25 : -.25; const f = Math.sin(t * g.fl + g.ph) * .6; g.wL.rotation.z = f; g.wR.rotation.z = -f; } }); }
+  }
+
   W.update = (dt, t, player) => {
     W.ticks.forEach(f => f(dt, t));
     for (const a of animals) {

@@ -232,6 +232,59 @@ export function createClans(THREE, o) {
     b.traverse(m => { if (m.isMesh) { m.castShadow = SH; } }); scene.add(b);
   }
 
+  /* ---- توسعة أراضي الكلانات: إنارة شوارع + نخيل + ساحة (بئر وكراسي) + منطاد + طيور ---- */
+  const decoTicks = [];
+  {
+    const IX = [], IZ = []; for (let c = 0; c < COLS - 1; c++) IX.push((c - 12) * CELL + CELL / 2); for (let r = 0; r < ROWS - 1; r++) IZ.push((r - 9.5) * CELL + CELL / 2);
+    const pts = []; for (const x of IX) for (const z of IZ) pts.push([x, z]);
+    const dm = new THREE.Matrix4(), dq = new THREE.Quaternion(), dv = new THREE.Vector3(), ds = new THREE.Vector3(), de = new THREE.Euler();
+    // أعمدة إنارة
+    const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .11, 4.4, 6), new THREE.MeshStandardMaterial({ color: 0x2f3338, roughness: .6, metalness: .5 }), pts.length);
+    const head = new THREE.InstancedMesh(new THREE.SphereGeometry(.3, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe3a0 }), pts.length);
+    const arm = new THREE.InstancedMesh(new THREE.BoxGeometry(.9, .07, .07), new THREE.MeshStandardMaterial({ color: 0x2f3338, metalness: .5, roughness: .6 }), pts.length);
+    pts.forEach(([x, z], i) => { const ox = x + 4.2, oz = z + 4.2; dm.compose(dv.set(ox, 2.2, oz), dq.identity(), ds.set(1, 1, 1)); pole.setMatrixAt(i, dm); dm.compose(dv.set(ox - .55, 4.4, oz), dq.identity(), ds.set(1, 1, 1)); head.setMatrixAt(i, dm); dm.compose(dv.set(ox - .4, 4.4, oz), dq.identity(), ds.set(1, 1, 1)); arm.setMatrixAt(i, dm); });
+    pole.castShadow = SH; scene.add(pole, head, arm);
+    // نخيل في بعض التقاطعات
+    const pal = pts.filter(([x, z], i) => ((i * 2654435761) >>> 0) % 3 === 0 && Math.hypot(x - HUB.x, z - HUB.z) > 8);
+    const pt = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .2, 1, 6), new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 1 }), pal.length * 6);
+    const pf = new THREE.InstancedMesh(new THREE.PlaneGeometry(.8, 2.9).translate(0, 1.45, 0), new THREE.MeshStandardMaterial({ color: 0x2f8a3a, roughness: .8, side: THREE.DoubleSide }), pal.length * 7);
+    const P = new THREE.Matrix4(), C = new THREE.Matrix4(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), Yv = new THREE.Vector3(0, 1, 0), Xv = new THREE.Vector3(1, 0, 0);
+    pal.forEach(([x, z], k) => { const sc = .9 + ((k * 7919) % 100) / 250, ry = k * 1.7; P.compose(dv.set(x - 4, 0, z - 4), dq.setFromAxisAngle(Yv, ry), ds.setScalar(sc));
+      for (let i = 0; i < 6; i++) { C.compose(dv.set(i * i * .04, .5 + i * .95, 0), qa.setFromEuler(de.set(0, 0, -i * .07)), ds.set(1 - i * .06, 1.05, 1 - i * .06)); dm.copy(P).multiply(C); pt.setMatrixAt(k * 6 + i, dm); }
+      for (let j = 0; j < 7; j++) { qa.setFromAxisAngle(Yv, j * .8976 + (k % 5) * .1); qb.setFromAxisAngle(Xv, -1.2 - (j % 3) * .08); qa.multiply(qb); C.compose(dv.set(1, 5.3, 0), qa, ds.set(1, 1, 1)); dm.copy(P).multiply(C); pf.setMatrixAt(k * 7 + j, dm); } });
+    pt.castShadow = pf.castShadow = SH; scene.add(pt, pf);
+    // الساحة: بئر + كراسي + حوض ورد
+    const stoneS = new THREE.MeshStandardMaterial({ color: 0x9a968a, roughness: 1, flatShading: true });
+    { const g = new THREE.Group(); g.position.set(HUB.x + 4.4, 0, HUB.z + 4.4);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, .9, 14), stoneS); rim.position.y = .45; g.add(rim);
+      const wat = new THREE.Mesh(new THREE.CircleGeometry(.9, 14), new THREE.MeshStandardMaterial({ color: 0x2a78a8, roughness: .1, metalness: .2 })); wat.rotation.x = -Math.PI / 2; wat.position.y = .88; g.add(wat);
+      for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.14, 2.2, .14), darkWoodM); p.position.set(s * 1.05, 1.9, 0); g.add(p); }
+      const rf = new THREE.Mesh(new THREE.BoxGeometry(2.7, .14, 1.5), roofM); rf.position.y = 3; rf.rotation.z = 0; g.add(rf);
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.5, 4), darkWoodM); rope.position.y = 2.2; g.add(rope);
+      const bk = new THREE.Mesh(new THREE.CylinderGeometry(.2, .15, .28, 8), woodM); bk.position.y = 1.35; g.add(bk);
+      g.traverse(m => { if (m.isMesh) m.castShadow = SH; }); scene.add(g); }
+    for (const [dx, dz, ry] of [[-4.6, 4.4, 0], [-4.6, -4.4, Math.PI], [4.6, -4.4, Math.PI]]) { const g = new THREE.Group(); g.position.set(HUB.x + dx, 0, HUB.z + dz); g.rotation.y = ry;
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.9, .1, .55), woodM); seat.position.y = .5; g.add(seat); const back = new THREE.Mesh(new THREE.BoxGeometry(1.9, .55, .08), woodM); back.position.set(0, .85, -.25); g.add(back);
+      for (const s of [-.8, .8]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.1, .5, .5), ironM); l.position.set(s, .25, 0); g.add(l); }
+      g.traverse(m => { if (m.isMesh) m.castShadow = SH; }); scene.add(g); }
+    { const g = new THREE.Group(); g.position.set(HUB.x - 3.2, 0, HUB.z - 3.4); const bed = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, .35, 12), stoneS); bed.position.y = .17; g.add(bed);
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(.95, .95, .06, 12), new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 })); soil.position.y = .36; g.add(soil);
+      for (let i = 0; i < 16; i++) { const a = i * 2.4, r = Math.sqrt(i / 16) * .85, f = new THREE.Mesh(new THREE.SphereGeometry(.1, 6, 5), new THREE.MeshStandardMaterial({ color: [0xe8453a, 0xf2c230, 0xe86aa8, 0xffffff][i % 4], roughness: .8 })); f.position.set(Math.cos(a) * r, .55, Math.sin(a) * r); g.add(f); } scene.add(g); }
+    // منطاد فوق الساحة بألوان العلم
+    { const g = new THREE.Group(); g.position.set(HUB.x, 36, HUB.z - 16);
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'); const cols = ['#d21f2f', '#ffffff', '#111111', '#1a8a3a']; for (let i = 0; i < 16; i++) { x.fillStyle = cols[i % 4]; x.fillRect(i * 32, 0, 32, 256); } const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = THREE.RepeatWrapping;
+      const env = new THREE.Mesh(new THREE.SphereGeometry(6, 20, 16), new THREE.MeshStandardMaterial({ map: tx, roughness: .8 })); env.scale.y = 1.25; env.position.y = 9; g.add(env);
+      const bsk = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 1.8), woodM); bsk.position.y = 0; g.add(bsk);
+      for (const [sx, sz] of [[-.8, -.8], [.8, -.8], [-.8, .8], [.8, .8]]) { const rp = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 5.4, 4), darkWoodM); rp.position.set(sx * 2.2, 2.9, sz * 2.2); rp.rotation.set(sz * .36, 0, -sx * .36); g.add(rp); }
+      const burner = new THREE.PointLight(0xffa040, 4, 12, 2); burner.position.y = 2; g.add(burner);
+      scene.add(g); decoTicks.push((dt, t) => { g.position.y = 36 + Math.sin(t * .5) * 1.6; g.rotation.y = t * .06; g.position.x = HUB.x + Math.sin(t * .05) * 14; g.position.z = HUB.z - 16 + Math.cos(t * .05) * 10; burner.intensity = 3.5 + Math.sin(t * 6) * 1; }); }
+    // طيور تدور فوق الأراضي
+    { const bm = new THREE.MeshBasicMaterial({ color: 0x20232a, side: THREE.DoubleSide }), birds = [];
+      for (let i = 0; i < 14; i++) { const gg = new THREE.Group(), wL = new THREE.Group(), wR = new THREE.Group(), w1 = new THREE.Mesh(new THREE.PlaneGeometry(.7, .2), bm), w2 = w1.clone(); w1.position.x = -.35; w2.position.x = .35; wL.add(w1); wR.add(w2); gg.add(wL, wR); gg.scale.setScalar(1.6); scene.add(gg);
+        birds.push({ gg, wL, wR, cx: (i % 5 - 2) * 150, cz: ((i * 3) % 4 - 1.5) * 120, r: 40 + (i * 13) % 70, h: 20 + (i * 7) % 24, sp: (.1 + (i % 4) * .04) * (i % 2 ? 1 : -1), ph: i * 1.1 }); }
+      decoTicks.push((dt, t) => { for (const b of birds) { const a = b.ph + t * b.sp; b.gg.position.set(b.cx + Math.cos(a) * b.r, b.h + Math.sin(t * .8 + b.ph) * 1.2, b.cz + Math.sin(a) * b.r); b.gg.rotation.y = -a + (b.sp > 0 ? Math.PI : 0); const f = Math.sin(t * 6 + b.ph) * .55; b.wL.rotation.z = f; b.wR.rotation.z = -f; } }); }
+  }
+
   /* ---- موارد: أشجار (خشب) وخردة (حديد) في الممرات بين القطع ---- */
   let seed = 1337; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const nodes = [];
@@ -1445,6 +1498,7 @@ export function createClans(THREE, o) {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, (now - last) / 1000); last = now;
+    for (const f of decoTicks) f(dt, now / 1000);
     let ix = jx + ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0), iy = jy + ((keys.KeyS || keys.ArrowDown) ? 1 : 0) - ((keys.KeyW || keys.ArrowUp) ? 1 : 0);
     const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
     if (dead > 0) { dead -= dt; ix = iy = 0; if (drv.on) exitCar(); up.on = false; up.scope = false; if (inh.on) leaveHouse(); if (dead <= 0) { dead = 0; hp = MAX_HP; const h = home(); me.x = h.x + 2; me.z = h.z + 3; cam.on = 0; resUI(); say('رجعت لأرضكم', 1500); } }
