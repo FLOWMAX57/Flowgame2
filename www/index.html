@@ -334,6 +334,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
     <div class="grp">
       <div class="glass chip"><i class="dot" id="cdot"></i><span id="cstat">…</span></div>
       <button class="ib" id="bMail" aria-label="البريد"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span class="bdg hidden" id="mailBdg">0</span></button>
+      <button class="ib" id="bProg" aria-label="التحديات">🎯</button>
       <button class="ib" id="bIsland" aria-label="جزيرة الأصدقاء">🏝</button>
       <button class="ib" id="bDl" aria-label="مركز التنزيلات"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg><span class="bdg hidden" id="dlBdg">0</span></button>
       <button class="ib" id="bSnd" aria-label="الصوت"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6"/></svg></button>
@@ -672,6 +673,7 @@ import * as Net from './net.js';
 import {CHARS,buildCharacter,animateCharacter,setWeapon,applyOutfit} from './chars.js';
 import {loadModel} from './gltf.js';
 import {garageHTML,buyVehicle,GARAGE_CSS,VEHICLES} from './garage.js';
+import {createProgress} from './progress.js';
 import {Music} from './music.js';
 import {createLobby} from './lobby.js';
 import * as Cloud from './cloud.js';
@@ -704,8 +706,11 @@ const SET=(()=>{ const d={q:1,fps:60,adapt:0,time:'auto',music:.5,sfx:1,sens:1,m
 const saveSet=()=>{ try{ localStorage.ls_set=JSON.stringify(SET); }catch{} };
 const readSave=()=>{ try{ return JSON.parse(localStorage.ls_save||'null')||{}; }catch{ return {}; } };
 const getCoins=()=>+localStorage.ls_coins||0;
-const addCoins=n=>{ try{ localStorage.ls_coins=getCoins()+(n>0?Math.round(n*Media.config.coinX):n); }catch{} };
-const getLevel=()=>{ const s=readSave(); return 1+Math.floor(((s.kills||0)*10+(s.msn||0)*100)/200); };
+const addCoins=n=>{ try{ localStorage.ls_coins=getCoins()+(n>0?Math.round(n*Media.config.coinX*Prog.mult.coin()):n); }catch{} };
+const baseXp=()=>{ const s=readSave(); return (s.kills||0)*10+(s.msn||0)*100; };
+const progToast=m=>{ try{ logEvent(m); const d=document.createElement('div'); d.textContent=m; d.style.cssText='position:fixed;left:50%;bottom:16%;transform:translateX(-50%);background:#0b1a12ee;border:1px solid #3ddc84;color:#fff;padding:9px 16px;border-radius:12px;z-index:9500;font:700 14px Tahoma,Arial;direction:rtl;transition:opacity .6s;box-shadow:0 4px 20px #000a'; document.body.appendChild(d); setTimeout(()=>d.style.opacity=0,2600); setTimeout(()=>d.remove(),3300); }catch{} };
+const Prog=createProgress({ baseXp, inGame:()=>typeof started!=='undefined'&&started, toast:progToast, addCoins:(n)=>{ try{ localStorage.ls_coins=getCoins()+n; }catch{} refreshTop(); }, onChange:()=>refreshTop() });
+const getLevel=()=>1+Math.floor((baseXp()+Prog.xp())/200);
 /* ---- ملابس وإكسسوارات ---- */
 const CLOTHES=[
   {id:'jkt_blk',n:'جاكيت أسود',cost:0,slot:'jacket',o:{jacket:'#1b1d20'}},
@@ -1038,7 +1043,7 @@ $('joinOnline').onclick=async()=>{
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const UPDATE_FILES=['update.json','index.html','garage.js','shop.js','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','clans.js','flags.png','rtc.js','rtdb.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
+const UPDATE_FILES=['update.json','index.html','garage.js','progress.js','shop.js','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','clans.js','flags.png','rtc.js','rtdb.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
 // GitHub Pages/raw ما بيرجعوا ترويسة CORS، فما نقدر نقرأ محتواهم من جوا تطبيق مثبّت.
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
@@ -1318,7 +1323,7 @@ function refreshTop(){
   $('lvl').textContent=$('hlvl').textContent=getLevel(); $('coins').textContent=getCoins();
   const c=CHARS[selected]; $('hname').textContent=c.name; $('hrole').textContent=c.ar+' — '+c.role;
   $('bSnd').firstElementChild.innerHTML=SVG_SND[SET.mute?1:0];
-  const s=readSave(); $('xpbar').style.width=((((s.kills||0)*10+(s.msn||0)*100)%200)/200*100)+'%';
+  const s=readSave(); $('xpbar').style.width=(((baseXp()+Prog.xp())%200)/200*100)+'%';
   const ev=readEvents(); $('qcEvTxt').textContent=ev.length?ev[0].m:'ما في أحداث لسه';
   $('qcMpState').textContent=(typeof lastRoomCfg!=='undefined'&&lastRoomCfg&&!$('roomWait').classList.contains('hidden'))?'● متصل':'';
 }
@@ -1689,7 +1694,7 @@ async function openIsland(room,roomName,title){
     islStep(70,'بناء الجزيرة…'); await new Promise(r=>setTimeout(r,30));
     const nm=(localStorage.ls_name||$('pname').value||'لاعب').slice(0,12);
     $('menu').classList.add('hidden'); if(lobby)lobby.pause(); try{Media.Songs.scale=.3; Media.Songs.apply();}catch{}
-    isl=createIsland(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,quality:SET.q,room:pid,myPid,roomName:title||(roomName?('جزيرة '+roomName):'جزيرتي'),ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
+    isl=createIsland(THREE,{CHARS,buildCharacter,applyOutfit,animateCharacter,onEvent:(k,n)=>Prog.track(k,n),quality:SET.q,room:pid,myPid,roomName:title||(roomName?('جزيرة '+roomName):'جزيرتي'),ice:Media.config.ice||[],me:{name:nm,char:selected,outfit:buildOutfitObj()}});
     isl.onExit=closeIsland; isl.onLost=m=>{ closeIsland().then(()=>islToast(m)); };
     islStep(88,'الاتصال بالجزيرة…');
     await isl.ready;               // لو فشل الاتصال بيرجع للوبي
@@ -1766,6 +1771,7 @@ function islChooser(){
   d.appendChild(box); d.onclick=e=>{ if(e.target===d)close(); }; document.body.appendChild(d);
 }
 $('bIsland').onclick=islChooser;
+Prog.mount($('bProg'));
 addEventListener('popstate',()=>{ if(isl)closeIsland(); });
 
 async function addFriendFlow(p,btn){
@@ -3380,8 +3386,8 @@ function runGame(THREE){
       const e=enemies.get(id); if(!e)return;
       if(isHost()){
         e.hp-=dmg; e.alert=8;
-        if(e.hp<=0){ const bossDown=e.type==='boss'; killEnemy(e); st.kills++; addCoins(5); msnKill(); logEvent('💀 قتلت عدو (+5 عملات)');
-          if(bossDown){ bossT=600; addCoins(500); reward({ammo:3,hp:100,armor:100}); notice('👑 قتلت حارس الوكر! +500 عملة + غنائم'); logEvent('👑 حارس الوكر مات (+500 عملة)'); save(); } }
+        if(e.hp<=0){ const bossDown=e.type==='boss'; killEnemy(e); st.kills++; Prog.track('kill'); addCoins(5); msnKill(); logEvent('💀 قتلت عدو (+5 عملات)');
+          if(bossDown){ Prog.track('boss'); bossT=600; addCoins(500); reward({ammo:3,hp:100,armor:100}); notice('👑 قتلت حارس الوكر! +500 عملة + غنائم'); logEvent('👑 حارس الوكر مات (+500 عملة)'); save(); } }
       }
     }
     function onEnemies(m){
@@ -3403,6 +3409,7 @@ function runGame(THREE){
     function damage(v){
       if(st.down)return;
       if(drv)v*=.35;
+      v*=Prog.mult.dmg();
       const a=Math.min(st.armor,v*.6); st.armor-=a; st.hp-=v-a; st.hurt=1; sfx('hurt'); shakeT=Math.min(1,shakeT+Math.min(.7,v*.035));
       if(st.hp<=0){ st.hp=0; st.down=true; st.downT=0; st.fireBtn=false; leaveCar(true); notice('أنت مصاب! انتظر إنقاذاً من زميل…'); }
     }
@@ -3508,7 +3515,7 @@ function runGame(THREE){
      ['rifle',210,160],['ammo',206,166],['sniper',245,198],['ammo',241,194],['medkit',200,200],['armor',198,197],['medkit',210,178],['ammo',14,-148],['medkit',13,-151],['armor',9,-149]].forEach(a=>addPick(...a));
     function reward(r){
       if(!r)return;
-      if(r.ammo){ const add={pistol:24,rifle:60,sniper:8}; for(const k in add)if(st.owned[k])st.ammo[k].res+=add[k]*r.ammo; }
+      if(r.ammo){ const add={pistol:24,rifle:60,sniper:8}; for(const k in add)if(st.owned[k])st.ammo[k].res+=Math.round(add[k]*r.ammo*Prog.mult.ammo()); }
       if(r.hp)st.hp=Math.min(100,st.hp+r.hp); if(r.armor)st.armor=Math.min(100,st.armor+r.armor);
     }
     function take(k){
@@ -3562,7 +3569,7 @@ function runGame(THREE){
     scene.add(beacon);
     function onMsnChange(){ const M=MISSIONS[msn.i]; beacon.visible=!!M&&M.x!==undefined; if(M&&M.x!==undefined)beacon.position.set(M.x,35,M.z); }
     function advance(){
-      const M=MISSIONS[msn.i]; if(!M)return; msn.i++; msn.p=0; const nm=MISSIONS[msn.i];
+      const M=MISSIONS[msn.i]; if(!M)return; msn.i++; msn.p=0; Prog.track('mission'); const nm=MISSIONS[msn.i];
       const txt='✔ '+M.title+(nm?'\nالمهمة التالية: '+nm.title:'\nأتممت المهام الحالية — المزيد قريباً');
       notice(txt); reward(M.rew); addCoins(50); send({t:'fx',k:'msg',txt,rew:M.rew}); onMsnChange(); save();
       logEvent('✅ أتممت مهمة: '+M.title+' (+50 عملة)');
@@ -3574,7 +3581,7 @@ function runGame(THREE){
       else if(M.type==='survive'){ if(T.some(p=>Math.hypot(p.x-M.x,p.z-M.z)<M.r)){ msn.p+=dt; if(msn.p>=M.t)advance(); } }
     }
     function openCrate(c){
-      c.open=true; c.t=300; c.glow.visible=false;
+      c.open=true; c.t=300; c.glow.visible=false; Prog.track('crate');
       const r=Math.random(); let rw, txt;
       if(c.kind==='mil'){ rw={ammo:2,armor:40}; txt='📦 صندوق عسكري: ذخيرة + درع'; }
       else if(c.kind==='med'){ rw={hp:60,armor:r<.3?20:0}; txt='🏥 صندوق طبي (+60 صحة)'; }
@@ -3590,7 +3597,7 @@ function runGame(THREE){
       if(it==='armor'&&st.armor>=100){ notice('الدرع كامل'); return; }
       if(it==='ammo'&&!(st.owned.pistol||st.owned.rifle||st.owned.sniper)){ notice('ما عندك سلاح'); return; }
       if((it==='rifle'||it==='sniper')&&st.owned[it]&&st.ammo[it].res>=WEAPONS[it].mag*6){ notice('ذخيرتك كافية'); return; }
-      addCoins(-v.price);
+      addCoins(-v.price); Prog.track('buy');
       if(it==='rifle'||it==='sniper') take(it);
       else if(it==='food') st.hp=Math.min(100,st.hp+25);
       else if(it==='water') st.hp=Math.min(100,st.hp+15);
@@ -3718,7 +3725,7 @@ function runGame(THREE){
 
     return {
       update, ram, enemies, beacon, isHost, damage, revived, onEnemies, hitEnemy, advance, alertAt, tracer, sfx, notice, reward, save,
-      speedMul:()=>(st.crouch?.55:1)*(st.aim?.65:1), isDown:()=>st.down, isAim:()=>st.aim, faceAim:()=>!st.down&&!drv&&(st.aim||st.face>0),
+      speedMul:()=>(st.crouch?.55:1)*(st.aim?.65:1)*Prog.mult.speed(), isDown:()=>st.down, isAim:()=>st.aim, faceAim:()=>!st.down&&!drv&&(st.aim||st.face>0),
       fov:()=>st.aim?(WEAPONS[st.cur].zoom||42):58,
       netState:()=>({hp:Math.round(st.hp),d:st.down?1:0,wp:st.cur}),
       onFx(m){
