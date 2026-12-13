@@ -32,6 +32,7 @@ export function createIsland(THREE, o) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, o.quality === 'low' ? 1 : 1.75));
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, .1, 520);
   scene.fog = new THREE.Fog(0xeba26f, 90, 380);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
   if (SH) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
   scene.add(new THREE.HemisphereLight(0xffd9b0, 0x2f4a66, 1.0));
   const sun = new THREE.DirectionalLight(0xffb870, 1.9); scene.add(sun, sun.target);
@@ -39,6 +40,19 @@ export function createIsland(THREE, o) {
   const W = buildWorld(THREE, scene, { shadows: SH });
   const { seats, colliders, zones, targets, animals } = W;
   let ST = load(); ST = { fish: 0, bestFish: 0, bestName: '', pts: 0, deer: 0, foot: 0, horse: 0, ...ST };
+  /* ---- لوحة الشرف: أفضل الأرقام (من الغرفة + محفوظة على الجهاز) ---- */
+  ST.honor = ST.honor && typeof ST.honor === 'object' ? ST.honor : {};
+  let honorT = 0;
+  const HC = [['f', 'ثقل', 1, v => v + ' كجم'], ['p', 'نقاط', 1, v => v + ' نقطة'], ['d', 'صيد', 1, v => v + ' 🦌'], ['ft', 'جري', 0, v => v + ' ث'], ['h', 'فارس', 0, v => v + ' ث']];
+  function updateHonor() {
+    if (!W.honor) return;
+    const all = [[o.me.name, { f: ST.bestFish, p: ST.pts, d: ST.deer, ft: ST.foot, h: ST.horse }]];
+    for (const [, r] of others) if (r.st) all.push([r.name || 'لاعب', r.st]);
+    let ch = false;
+    HC.forEach(([k, , hi]) => { for (const [name, st] of all) { const v = st[k]; if (!v) continue; const cur = ST.honor[k]; if (!cur || (hi ? v > cur.v : v < cur.v)) { ST.honor[k] = { name: String(name).slice(0, 14), v }; ch = true; } } });
+    if (ch) save(ST);
+    W.honor.set(HC.map(([k, , , f]) => ST.honor[k] ? { name: ST.honor[k].name, val: f(ST.honor[k].v) } : null));
+  }
 
   /* ---- لافتات ---- */
   function sprite(text, w = 1.8, h = .45, font = 'bold 30px system-ui,Tahoma') {
@@ -65,7 +79,7 @@ export function createIsland(THREE, o) {
   const sa = (Number(o.myPid) || 0) % 8 * .785;
   const me = { dance: '', mode: '', sit: -1, y: 0, vx: 0, vz: 0, turn: 0, v: 0, ry: sa + Math.PI, x: Math.sin(sa) * 6, z: Math.cos(sa) * 6, a: avatar(o.me.char, o.me.outfit, o.me.name) };
   const others = new Map();
-  const addOther = (pid, i) => { let r = others.get(pid); if (!r) { r = { a: avatar(i.char, i.o, i.name), x: 0, z: 0, tx: 0, tz: 0, ry: 0, tr: 0, got: false, v: 0, sit: -1, y: 0, dance: '' }; r.a.visible = false; others.set(pid, r); } return r; };
+  const addOther = (pid, i) => { let r = others.get(pid); if (!r) { r = { name: String(i.name || '').slice(0, 14), a: avatar(i.char, i.o, i.name), x: 0, z: 0, tx: 0, tz: 0, ry: 0, tr: 0, got: false, v: 0, sit: -1, y: 0, dance: '' }; r.a.visible = false; others.set(pid, r); } return r; };
   const gone = pid => { const r = others.get(pid); if (!r) return; scene.remove(r.a); others.delete(pid); chips(); };
   const pose = () => me.sit >= 0 ? '' : me.mode === 'ride' ? 'ride' : me.mode === 'fish' ? 'fish' : me.mode === 'bow' ? 'aim' : me.dance;
   const SIT_R = 1.9;
@@ -80,6 +94,7 @@ export function createIsland(THREE, o) {
         const r = others.get(pid); if (!r) return;
         if (m.t === 'p') { if (!Number.isFinite(m.x) || !Number.isFinite(m.z) || !Number.isFinite(m.r) || Math.abs(m.x) > 200 || Math.abs(m.z) > 200) return; r.tx = m.x; r.tz = m.z; r.tr = m.r; r.sit = Number.isInteger(m.s) && m.s < seats.length ? m.s : -1; r.dance = typeof m.d === 'string' && m.d.length < 10 ? m.d : ''; if (!r.got) { r.got = true; r.x = m.x; r.z = m.z; r.ry = m.r; r.a.visible = true; } }
         else if (m.t === 'e') bubble(r.a, String(m.e).slice(0, 4));
+        else if (m.t === 'st') { const n = v => (Number.isFinite(v) && v >= 0 && v < 1e5) ? +v : 0; r.st = { f: n(m.f), fn: String(m.fn || '').slice(0, 14), p: n(m.p), d: n(m.d), ft: n(m.ft), h: n(m.h) }; }
       },
       speaking(s) { speak = s; chips(true); }
     }
@@ -313,6 +328,7 @@ export function createIsland(THREE, o) {
       const peer = rtc.peers.get(pid); if (peer && peer.el) peer.el.volume = Math.max(0, Math.min(1, 1 - (Math.hypot(r.x - me.x, r.z - me.z) - 6) / HEAR));   // صوت القريبين
     }
     W.update(dt, tsec, me);
+    honorT -= dt; if (honorT <= 0) { honorT = 3; rtc.send({ t: 'st', f: ST.bestFish, fn: ST.bestName, p: ST.pts, d: ST.deer, ft: ST.foot, h: ST.horse }); updateHonor(); }
     sendT += dt; if (sendT > .1) { sendT = 0; rtc.send({ t: 'p', x: +me.x.toFixed(2), z: +me.z.toFixed(2), r: +me.ry.toFixed(2), s: me.sit, d: pose() }); }
     uiT += dt; if (uiT > .15) { uiT = 0; actions(); if (race.phase === 'run') { const e = modeEl.querySelector('.tm'); if (e) e.textContent = fmt((now - race.t0) / 1000); } }
     mapT += dt; if (mapT > .25) { mapT = 0; drawMap(); }
