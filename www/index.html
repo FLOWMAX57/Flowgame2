@@ -668,6 +668,14 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
   </div>
 </div>
 
+<script>
+// لوحة أخطاء: لو صار خطأ في اللعبة، يظهر نصه على الشاشة
+(function(){
+  function show(t){ try{ let b=document.getElementById('errBox'); if(!b){ b=document.createElement('div'); b.id='errBox'; b.style.cssText='position:fixed;left:6px;right:6px;bottom:6px;z-index:9999;background:#2a0000ee;color:#fff;font:12px monospace;padding:8px;border-radius:8px;direction:ltr;text-align:left;white-space:pre-wrap;max-height:30vh;overflow:auto'; (document.body||document.documentElement).appendChild(b); } b.textContent += t + '\n'; }catch(e){} }
+  addEventListener('error', e => show('ERR: ' + e.message + ' @' + String(e.filename || '').split('/').pop() + ':' + e.lineno));
+  addEventListener('unhandledrejection', e => show('PROMISE: ' + ((e.reason && e.reason.message) || e.reason)));
+})();
+</script>
 <script type="module">
 import * as Net from './net.js';
 import {CHARS,buildCharacter,animateCharacter,setWeapon,applyOutfit} from './chars.js';
@@ -1130,16 +1138,7 @@ const reloadNew=()=>setTimeout(()=>location.href=location.pathname+'?u='+Date.no
 let updShown=false;
 async function checkUpdate(manual){
   if(updShown)return false;
-  if(Net.isNative()){
-    if(manual){ checkAppUpdate(true); return false; }
-    // التحديث الإجباري داخل التطبيق: لو التغيير في الملفات بس (مش في كود التطبيق الأصلي)، ننزل المتغير وبعدين نعيد تشغيل اللعبة
-    try{
-      const rem=JSON.parse(new TextDecoder().decode(await ghFile('update.json')));
-      let lv=0; try{ lv=Math.max(+localStorage.ls_upd_v||0, 0); }catch{}
-      if(rem&&rem.v>lv&&!rem.native){ const ok=await runUpdate(()=>{},()=>{},rem); if(ok){ location.reload(); return true; } }
-    }catch{}
-    return false;
-  }   // داخل التطبيق: الملفات بتتحمّل من الـ APK نفسه، فالتحديث بيجي كـ APK جديد
+  if(Net.isNative()){ if(manual)checkAppUpdate(true); return false; }   // داخل التطبيق: الملفات بتتحمّل من الـ APK نفسه، فالتحديث بيجي كـ APK جديد
   const say=t=>{ if(manual)$('ver').textContent=t; };
   if(!navigator.onLine){ say('وصّل بالإنترنت أولاً.'); return false; }
   let loc=null, rem=null;
@@ -1246,6 +1245,11 @@ let appUpdShown=false;
 async function checkAppUpdate(manual){
   const say=t=>{ if(manual===true)$('ver').textContent=t; };
   if(appUpdShown||!Net.isNative()||!navigator.onLine){ say(navigator.onLine?'':'وصّل بالإنترنت أولاً.'); return; }
+  if(manual!==true){
+    // تلقائي: لو التغيير ملفات بس (مش كود التطبيق الأصلي) ننزلها، من غير إعادة تشغيل. التشغيل الجاي يستخدمها
+    let rem=null, lv=0; try{ rem=JSON.parse(new TextDecoder().decode(await ghFile('update.json'))); lv=+localStorage.ls_upd_v||0; }catch{}
+    if(rem&&rem.v>lv&&!rem.native){ if(started) return; await runUpdate(()=>{},()=>{},rem); return; }
+  }
   let rel; try{ const r=await fetch('https://api.github.com/repos/FLOWMAX57/Flowgame2/releases/latest',{cache:'no-store'}); if(!r.ok){ say('ما قدرنا نفحص — جرب تاني بعد شوية.'); return; } rel=await r.json(); }catch{ say('ما قدرنا نفحص — جرب تاني.'); return; }
   const n=+String(rel.tag_name||'').replace(/^apk-/,''), asset=(rel.assets||[]).find(a=>/\.apk$/i.test(a.name));
   if(!(n>0)||!asset)return;
