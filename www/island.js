@@ -139,7 +139,7 @@ export function createIsland(THREE, o) {
     } else if (fish.phase === 'wait') { say('سحبت بدري! ارمي تاني', 1800); fish.phase = 'idle'; scene.remove(fish.bob); scene.remove(fish.line); }
     else if (fish.phase === 'bite') {
       let r = Math.random() * 100, f = FISH[0]; for (const x of FISH) { if ((r -= x[3]) < 0) { f = x; break; } }
-      const w = +(f[1] + Math.random() * (f[2] - f[1])).toFixed(1); ST.fish++; if (w > ST.bestFish) { ST.bestFish = w; ST.bestName = f[0]; } save(ST);
+      const w = +(f[1] + Math.random() * (f[2] - f[1])).toFixed(1); ST.fish++; o.onEvent && o.onEvent('fish'); if (w > ST.bestFish) { ST.bestFish = w; ST.bestName = f[0]; } save(ST);
       big('🐟 ' + f[0] + ' ' + w + ' كجم', 2200); fish.phase = 'result'; scene.remove(fish.bob); scene.remove(fish.line); modeUI();
     }
   }
@@ -161,7 +161,7 @@ export function createIsland(THREE, o) {
   }
   function arrowHit(a) {
     if (a.kind === 't') { const p = [2, 4, 6, 8, 10][a.ring - 1]; ST.pts += p; save(ST); big('🎯 +' + p, 900); }
-    else if (a.kind === 'a') { a.obj.dead = 18; a.obj.hp = 0; ST.deer++; save(ST); big('🦌 صيد! 🎯', 1200); }
+    else if (a.kind === 'a') { a.obj.dead = 18; a.obj.hp = 0; ST.deer++; o.onEvent && o.onEvent('deer'); save(ST); big('🦌 صيد! 🎯', 1200); }
     modeUI();
   }
   // --- خيل
