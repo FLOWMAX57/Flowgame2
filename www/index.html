@@ -678,6 +678,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 </script>
 <script type="module">
 import { createStation } from './station.js';
+import { createLaunch } from './launch.js';
 import * as Net from './net.js';
 import {CHARS,buildCharacter,animateCharacter,setWeapon,applyOutfit} from './chars.js';
 import {loadModel} from './gltf.js';
@@ -1053,7 +1054,7 @@ $('joinOnline').onclick=async()=>{
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const UPDATE_FILES=['update.json','index.html','station.js','garage.js','progress.js','events.js','shop.js','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','clans.js','flags.png','rtc.js','rtdb.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
+const UPDATE_FILES=['update.json','index.html','station.js','launch.js','garage.js','progress.js','events.js','shop.js','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','clans.js','flags.png','rtc.js','rtdb.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
 // GitHub Pages/raw ما بيرجعوا ترويسة CORS، فما نقدر نقرأ محتواهم من جوا تطبيق مثبّت.
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
@@ -3148,6 +3149,7 @@ function runGame(THREE){
 
   const player=makeCharacter(CHARS[selected]); player.position.set(0,0,8); scene.add(player);
   const station=createStation(THREE,scene,(t)=>notice(t));
+  const launch=createLaunch(THREE,scene,camera,player,(t)=>notice(t),280,-280,()=>station.unlocked());
   applyOutfit(player,buildOutfitObj());
 
   /* ---------- الشبكة (واي فاي محلي عبر WebSocket) ---------- */
@@ -4025,6 +4027,7 @@ function runGame(THREE){
       player.visible=camera.position.distanceTo(rayH)>.9;
     }
     camera.lookAt(player.position.x+crx*aimOff,player.position.y+1.6,player.position.z+crz*aimOff);
+    launch.update(dt,player.position);
 
     // ---- وقت اليوم: تلقائي (دورة كاملة ≈ 8 دقائق) أو نهار/ليل ثابت مع انتقال سلس ----
     const goal=FIXED_T[SET.time];
