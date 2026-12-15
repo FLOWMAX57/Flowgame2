@@ -3148,8 +3148,8 @@ function runGame(THREE){
   }
 
   const player=makeCharacter(CHARS[selected]); player.position.set(0,0,8); scene.add(player);
-  const station=createStation(THREE,scene,(t)=>notice(t));
-  const launch=createLaunch(THREE,scene,camera,player,(t)=>notice(t),280,-280,()=>station.unlocked());
+  const station=createStation(THREE,scene,(t)=>window.__note&&window.__note(t));
+  const launch=createLaunch(THREE,scene,camera,player,(t)=>window.__note&&window.__note(t),280,-280,()=>station.unlocked());
   applyOutfit(player,buildOutfitObj());
 
   /* ---------- الشبكة (واي فاي محلي عبر WebSocket) ---------- */
@@ -3652,6 +3652,7 @@ function runGame(THREE){
     /* ---------- الرسائل والواجهة ---------- */
     let noticeT=0;
     function notice(t){ const el=E('msg'); el.textContent=t; el.style.opacity=1; noticeT=4; }
+    window.__note=notice;
     // ---- الأحداث الحية: بانر + تفعيل ----
     { let el=document.getElementById('evBanner'); if(!el){ el=document.createElement('div'); el.id='evBanner'; el.style.cssText='position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;max-width:92vw;background:linear-gradient(90deg,#3a0d0dee,#1a0a2eee);border:1px solid #ff6a4a;color:#fff;padding:6px 14px;border-radius:12px;font:700 13px Tahoma,Arial;direction:rtl;text-align:center;box-shadow:0 4px 18px #000a;display:none;pointer-events:none'; document.body.appendChild(el); }
       let lastKey='';
