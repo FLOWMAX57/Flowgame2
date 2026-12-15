@@ -22,6 +22,7 @@ export const BUILDS = {
   wall: { n: 'سور', ic: '🧱', w: 4, i: 2, sx: 6, sz: .7, hp: 300 },
   gate: { n: 'بوابة', ic: '🚪', w: 6, i: 4, sx: 6, sz: .9, hp: 350 },
   tower: { n: 'برج حراسة', ic: '🗼', w: 12, i: 10, sx: 3, sz: 3, hp: 500 },
+  watch: { n: 'برج مراقبة', ic: '🔭', w: 8, i: 6, sx: 2, sz: 2, hp: 350 },
   store: { n: 'مخزن', ic: '📦', w: 15, i: 6, sx: 6, sz: 4, hp: 400 },
   clinic: { n: 'عيادة', ic: '⚕️', w: 12, i: 8, sx: 4, sz: 4, hp: 300 },
   trap: { n: 'فخ شائك', ic: '⚠️', w: 4, i: 4, sx: 1.4, sz: 1.4, hp: 120 },
@@ -453,6 +454,13 @@ export function createClans(THREE, o) {
       for (const y of [4.2, 5.3, 6.4]) { add(new THREE.BoxGeometry(.08, .08, .3), darkWoodM, 2.1, y, 1.5); }   // سلم
       add(new THREE.BoxGeometry(.07, 3.0, .07), darkWoodM, 1.95, 4.5, 1.5); add(new THREE.BoxGeometry(.07, 3.0, .07), darkWoodM, 2.25, 4.5, 1.5);
       add(new THREE.CylinderGeometry(.04, .04, 1.2, 6), ironM, 0, 9.9, 0);   // عمود العلم
+    } else if (type === 'watch') {
+      // برج مراقبة نحيف: أربع أعمدة، منصة، سور، ولمبة حمرا فوق
+      for (const [x, z] of [[-.6, -.6], [.6, -.6], [-.6, .6], [.6, .6]]) add(new THREE.BoxGeometry(.18, 5.2, .18), darkWoodM, x, 2.6, z);
+      add(new THREE.BoxGeometry(1.9, .15, 1.9), woodM, 0, 5.2, 0);
+      for (const [x, z] of [[-.9, -.9], [.9, -.9], [-.9, .9], [.9, .9]]) add(new THREE.BoxGeometry(.08, .8, .08), darkWoodM, x, 5.6, z);
+      add(new THREE.BoxGeometry(1.9, .08, .08), darkWoodM, 0, 6, -.9); add(new THREE.BoxGeometry(1.9, .08, .08), darkWoodM, 0, 6, .9);
+      add(new THREE.SphereGeometry(.14, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3030 }), 0, 6.2, 0);
     } else if (type === 'store') {
       for (const [x, z] of [[-2.9, -1.9], [2.9, -1.9], [-2.9, 1.9], [2.9, 1.9]]) add(new THREE.BoxGeometry(.25, 3.2, .25), darkWoodM, x, 1.6, z);   // أعمدة خشب
       for (let k = 0; k < 6; k++) add(new THREE.BoxGeometry(.9, .6, .08), k % 2 ? stripeB() : stripeA(), -2.6 + k * .9 + .45 - .45, 3.25, 2.25).rotation.y = 0;   // شراع مخطط
