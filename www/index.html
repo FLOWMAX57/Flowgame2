@@ -680,6 +680,8 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 import { createStation } from './station.js';
 import { createLaunch } from './launch.js';
 import { showWhatsNew as showSlides } from './whatsnew.js';
+// رقم النسخة الحالية (للمقارنة مع الأصدقاء على نسخ أقدم)
+fetch('./update.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{ globalThis.__appVer=j.v; }).catch(()=>{});
 import * as Net from './net.js';
 import {CHARS,buildCharacter,animateCharacter,setWeapon,applyOutfit} from './chars.js';
 import {loadModel} from './gltf.js';
