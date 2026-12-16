@@ -5,6 +5,7 @@ export const VEHICLES = [
   { id: 'moto_red', n: 'موتر خرطوم', t: 'موتر', price: 25000, img: 'garage/moto_red.jpg', d: 'موتر شعبي بشنطة شحن خلفية' },
   { id: 'corolla', n: 'تويوتا كورولا', t: 'سيدان', price: 60000, img: 'garage/corolla.jpg', d: 'سيدان مريحة وسريعة على الأسفلت' },
   { id: 'hilux', n: 'تويوتا هايلكس', t: 'دبل كابينة', price: 100000, img: 'garage/hilux.jpg', d: 'دفع رباعي للطرق الوعرة وحمولة كبيرة' },
+  { id: 'saloon', n: 'سيدان رباعية', t: 'سيدان', price: 150000, img: 'garage/saloon.jpg', d: 'سيدان سوبر فاخرة بأربع أبواب' },
 ];
 const K = 'ls_garage';
 export const ownedVeh = () => { try { return JSON.parse(localStorage.getItem(K) || '{}'); } catch { return {}; } };

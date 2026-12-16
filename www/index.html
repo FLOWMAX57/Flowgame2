@@ -2726,7 +2726,12 @@ function runGame(THREE){
       corolla:{mk:()=>toyotaDetail(car('sedan',{x:8,z:24,rot:.15,color:0xf1f1f3,clean:1,plate:'OMDURMAN',name:'تويوتا كورولا'}),'corolla'),id:201},
       hilux:{mk:()=>toyotaDetail(car('pickup',{x:14,z:24,rot:.1,color:0xcdb687,clean:1,plate:'OMDURMAN',name:'تويوتا هايلكس'}),'hilux'),id:202},
       moto_red:{mk:()=>moto({x:20,z:24,rot:.2,color:0xc4222b,bag:true,plate:'خرطوم ١٢٣٤',name:'موتر خرطوم'}),id:203},
-      moto_sand:{mk:()=>moto({x:24,z:24,rot:.3,color:0xc9b48a,plate:'SUDAN',name:'موتر صحراء'}),id:204}
+      moto_sand:{mk:()=>moto({x:24,z:24,rot:.3,color:0xc9b48a,plate:'SUDAN',name:'موتر صحراء'}),id:204},
+      saloon:{mk:()=>{ const g=car('sedan',{x:-2,z:30,rot:.1,color:0x1c1c1f,clean:1,plate:'OMDURMAN',name:'سيدان رباعية'}); 
+        loadModel('./models/saloon_four_door.glb').then(m=>{ if(!m)return; m.updateMatrixWorld(true); let bx=new THREE.Box3().setFromObject(m); const sz=bx.getSize(new THREE.Vector3());
+          m.scale.multiplyScalar(4.8/Math.max(sz.z,.001)); m.updateMatrixWorld(true); bx=new THREE.Box3().setFromObject(m); const ctr=bx.getCenter(new THREE.Vector3());
+          m.position.x-=ctr.x; m.position.z-=ctr.z; m.position.y-=bx.min.y; g.children.forEach(o=>o.visible=false); g.add(m); }).catch(()=>{});
+        return g; },id:205}
     };
     for(const k in GV){ if(!own[k])continue; const g=GV[k].mk(), v=cars.find(q=>q.g===g); if(v)v.id=GV[k].id; }
   }
