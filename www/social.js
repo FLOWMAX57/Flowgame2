@@ -37,11 +37,13 @@ const me = async () => { const [{ uid }, pid] = await Promise.all([identity(), m
 /* ---------- الملف الشخصي ---------- */
 export async function publishProfile(p) {
   const { uid, pid } = await me();
-  const data = { uid, name: String(p.name || 'لاعب').slice(0, 12), bio: String(p.bio || '').slice(0, 60), char: (/^[a-z]{2,10}$/.test(p.char) ? p.char : 'rmox'), lvl: p.lvl | 0, kills: p.kills | 0, msn: p.msn | 0, ts: Date.now() };
+  const data = { uid, name: String(p.name || 'لاعب').slice(0, 12), bio: String(p.bio || '').slice(0, 60), char: (/^[a-z]{2,10}$/.test(p.char) ? p.char : 'rmox'), lvl: p.lvl | 0, kills: p.kills | 0, msn: p.msn | 0, ver: +(globalThis.__appVer || 0), ts: Date.now() };
   await call('PATCH', '/profiles/' + pid, toDoc(data));
   try { localStorage.ls_pub = '1'; } catch {}
   return pid;
 }
+// هل صاحبك على نسخة أقدم من اللي عندك؟
+export function isOutdated(p) { return (+(p && p.ver) || 0) < (+(globalThis.__appVer) || 0); }
 export async function getProfile(pid) { const d = await call('GET', '/profiles/' + encodeURIComponent(pid)); return d ? { ...fromDoc(d), pid } : null; }
 export async function searchProfiles(q) {
   q = String(q || '').trim(); if (!q) return [];
