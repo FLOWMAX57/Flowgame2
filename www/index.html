@@ -679,6 +679,7 @@ input{background:#12151f;border:1px solid #2a3042;color:#fff;border-radius:8px;p
 <script type="module">
 import { createStation } from './station.js';
 import { createLaunch } from './launch.js';
+import { showWhatsNew as showSlides } from './whatsnew.js';
 import * as Net from './net.js';
 import {CHARS,buildCharacter,animateCharacter,setWeapon,applyOutfit} from './chars.js';
 import {loadModel} from './gltf.js';
@@ -1054,7 +1055,7 @@ $('joinOnline').onclick=async()=>{
 
 /* ============ اللعبة مدمجة داخل التطبيق (تعمل بدون إنترنت) + تحديث اختياري عن بعد ============ */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const UPDATE_FILES=['update.json','index.html','station.js','launch.js','garage.js','progress.js','events.js','shop.js','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','clans.js','flags.png','rtc.js','rtdb.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
+const UPDATE_FILES=['update.json','index.html','station.js','launch.js','whatsnew.js','garage.js','progress.js','events.js','shop.js','net.js','chars.js','music.js','lobby.js','cloud.js','media.js','social.js','island.js','clans.js','flags.png','rtc.js','rtdb.js','world.js','gltf.js','sw.js','lib/three.module.js','lib/GLTFLoader.js',...['signal','red','gold','sand','neon','ice','flow','zain'].map(n=>'icons/'+n+'.png')];
 // GitHub Pages/raw ما بيرجعوا ترويسة CORS، فما نقدر نقرأ محتواهم من جوا تطبيق مثبّت.
 // لكن api.github.com (Contents API) بترجع CORS فعلاً — فنستخدمها كمصدر موثوق يشتغل من أي مكان، مع المحتوى الحقيقي قابل للقراءة.
 const GH_API='https://api.github.com/repos/FLOWMAX57/Flowgame2/contents/www/';
@@ -4059,7 +4060,7 @@ function runGame(THREE){
   addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
 
   progress(100,'جاهز');
-  setTimeout(()=>{ $('loading').classList.add('hidden'); $('hud').classList.remove('hidden'); applyHudLayout(); requestAnimationFrame(loop); },250);
+  setTimeout(()=>{ $('loading').classList.add('hidden'); $('hud').classList.remove('hidden'); applyHudLayout(); requestAnimationFrame(loop); setTimeout(()=>showSlides(()=>{ try{ if(typeof checkAppUpdate==='function') checkAppUpdate(true); }catch{} }), 800); },250);
 }
 </script>
 <div id="updPage" style="display:none;position:fixed;inset:0;z-index:500;background:radial-gradient(ellipse at top,#1d2a44 0%,#07080c 80%);color:#fff;overflow:auto;direction:rtl;font-family:inherit">
