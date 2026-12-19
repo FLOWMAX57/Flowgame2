@@ -2376,9 +2376,13 @@ function runGame(THREE){
     const topBeam=cs(new THREE.Mesh(new THREE.BoxGeometry(doorW+postW*2,.18,.16),woodDark)); topBeam.position.set(0,postH+.09,d/2); g.add(topBeam);
     void doorMat;
     const step=cs(new THREE.Mesh(new THREE.BoxGeometry(2.2,.08,1),concrete)); step.position.set(0,.04,d/2+.5); g.add(step);
+    // لازم نحسب كولايدرز الحيطان هنا، قبل mergeStatic: الدالة دي بتشيل (remove) وتعمل dispose
+    // لنفس كائنات الحيطان بعد ما تدمجها، فلو حسبنا الكولايدر بعدها بيطلع بموضع محلي غلط (قريب من 0,0)
+    // بدل موضع البيت الحقيقي — وده كان سبب "حواجز وهمية" وسط الماب (البق في الفيديو).
+    g.updateMatrixWorld(true);
+    for(const [m,pad] of walls)camBlocks.push(addCollider(m,pad));
     lampsToSpots(g); mergeStatic(g);
     scene.add(g);
-    for(const [m,pad] of walls)camBlocks.push(addCollider(m,pad));
     return g;
   }
   house({x:-30,z:-28,w:16,d:11,h:5.2,wall:0xa89b82,roof:0x6e4636,lit:true});
