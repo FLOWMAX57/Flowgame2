@@ -2054,10 +2054,13 @@ function runGame(THREE){
   let composer=null;
   if(QL>=1){
     (async()=>{ try{
-      const J='./lib/jsm/postprocessing/', [EC,RP,UB,OP]=await Promise.all([
-        import(J+'EffectComposer.js'),import(J+'RenderPass.js'),import(J+'UnrealBloomPass.js'),import(J+'OutputPass.js')]);
+      const J='./lib/jsm/postprocessing/', [EC,RP,UB,OP,SA]=await Promise.all([
+        import(J+'EffectComposer.js'),import(J+'RenderPass.js'),import(J+'UnrealBloomPass.js'),import(J+'OutputPass.js'),
+        QL>=2?import(J+'SAOPass.js').catch(()=>null):null]);
       const c=new EC.EffectComposer(renderer);
       c.addPass(new RP.RenderPass(scene,camera));
+      /* ظل الزوايا (Ambient Occlusion): بس في الجودة العالية عشان الموبايل الضعيف */
+      if(SA){ try{ const sao=new SA.SAOPass(scene,camera,false,true); sao.params.output=0; sao.params.saoBias=.5; sao.params.saoIntensity=.0015; sao.params.saoScale=40; sao.params.saoKernelRadius=24; sao.params.saoBlur=true; c.addPass(sao); }catch(e){ console.warn('ao off',e); } }
       const w=Math.round(innerWidth*renderer.getPixelRatio()), h=Math.round(innerHeight*renderer.getPixelRatio());
       c.addPass(new UB.UnrealBloomPass(new THREE.Vector2(w,h),.28,.4,.92));
       c.addPass(new OP.OutputPass());

@@ -25,7 +25,7 @@ try {
 // إضافات المعالجة اللاحقة (Bloom): تُنسخ اختيارياً؛ لو ما وُجدت الملفات اللعبة تكمل بدونها
 try {
   const pp = path.join(root, 'node_modules', 'three', 'examples', 'jsm');
-  const files = ['postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/UnrealBloomPass.js','postprocessing/OutputPass.js','postprocessing/Pass.js','postprocessing/ShaderPass.js','postprocessing/MaskPass.js','shaders/CopyShader.js','shaders/LuminosityHighPassShader.js','shaders/OutputShader.js'];
+  const files = ['postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/UnrealBloomPass.js','postprocessing/OutputPass.js','postprocessing/Pass.js','postprocessing/ShaderPass.js','postprocessing/MaskPass.js','postprocessing/SAOPass.js','shaders/SAOShader.js','shaders/DepthLimitedBlurShader.js','shaders/UnpackDepthRGBAShader.js','shaders/CopyShader.js','shaders/LuminosityHighPassShader.js','shaders/OutputShader.js'];
   let n = 0;
   for (const f of files) {
     const from = path.join(pp, f); if (!fs.existsSync(from)) continue;
