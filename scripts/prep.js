@@ -22,6 +22,20 @@ try {
   }
 } catch (e) { console.log('GLTFLoader copy skipped:', e.message); }
 
+// إضافات المعالجة اللاحقة (Bloom): تُنسخ اختيارياً؛ لو ما وُجدت الملفات اللعبة تكمل بدونها
+try {
+  const pp = path.join(root, 'node_modules', 'three', 'examples', 'jsm');
+  const files = ['postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/UnrealBloomPass.js','postprocessing/OutputPass.js','postprocessing/Pass.js','postprocessing/ShaderPass.js','postprocessing/MaskPass.js','shaders/CopyShader.js','shaders/LuminosityHighPassShader.js','shaders/OutputShader.js'];
+  let n = 0;
+  for (const f of files) {
+    const from = path.join(pp, f); if (!fs.existsSync(from)) continue;
+    let c = fs.readFileSync(from, 'utf8').replace(/from\s+['"]three['"]/g, "from '../../three.module.js'");
+    const to = path.join(dstDir, 'jsm', f); fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, c); n++;
+  }
+  console.log('postprocessing files copied:', n, '/', files.length);
+} catch (e) { console.log('postprocessing copy skipped:', e.message); }
+
 const vp = path.join(root, 'www', 'version.json');
 if (!fs.existsSync(vp)) {
   fs.writeFileSync(vp, JSON.stringify({ v: 'مدمجة_' + new Date().toISOString().slice(0, 10), bundled: true }));

@@ -2050,6 +2050,21 @@ function runGame(THREE){
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.0;
   document.body.prepend(renderer.domElement);
+  /* توهج الأضواء (Bloom): اختياري. لو الملفات ما وصلت أو فشل التحميل نرسم بالطريقة العادية */
+  let composer=null;
+  if(QL>=1){
+    (async()=>{ try{
+      const J='./lib/jsm/postprocessing/', [EC,RP,UB,OP]=await Promise.all([
+        import(J+'EffectComposer.js'),import(J+'RenderPass.js'),import(J+'UnrealBloomPass.js'),import(J+'OutputPass.js')]);
+      const c=new EC.EffectComposer(renderer);
+      c.addPass(new RP.RenderPass(scene,camera));
+      const w=Math.round(innerWidth*renderer.getPixelRatio()), h=Math.round(innerHeight*renderer.getPixelRatio());
+      c.addPass(new UB.UnrealBloomPass(new THREE.Vector2(w,h),.28,.4,.92));
+      c.addPass(new OP.OutputPass());
+      c.setPixelRatio(renderer.getPixelRatio()); c.setSize(innerWidth,innerHeight);
+      composer=c;
+    }catch(e){ console.warn('bloom off',e); } })();
+  }
 
   const scene=new THREE.Scene();
   const FOG_FAR=[150,220,340,340][QL+1];   // مسافة الرؤية: أقل فى الاقتصادي عشان نرسم أشياء أقل
@@ -4055,7 +4070,7 @@ function runGame(THREE){
 
     updateLamps(dt,camera.position);
     if(++shF>=(fps>=75?3:2)){ shF=0; renderer.shadowMap.needsUpdate=true; }   // الظل ما يتحدث كل إطار
-    renderer.render(scene,camera);
+    if(composer)composer.render(); else renderer.render(scene,camera);
     drawRadar();
     fpsAcc+=dt;fpsN++; if(fpsAcc>.5){
       fps=Math.round(fpsN/fpsAcc); fpsAcc=0;fpsN=0;
@@ -4063,12 +4078,12 @@ function runGame(THREE){
       { const tg=SET.fps||60; let r=prNow;
         if(!SET.adapt)r=PR_MAX;
         else if(fps<tg*.88)r=Math.max(.5,prNow-.12); else if(fps>=tg*.97&&prNow<PR_MAX)r=Math.min(PR_MAX,prNow+.06);
-        if(Math.abs(r-prNow)>.01){ prNow=r; renderer.setPixelRatio(r); renderer.setSize(innerWidth,innerHeight); } }
+        if(Math.abs(r-prNow)>.01){ prNow=r; renderer.setPixelRatio(r); renderer.setSize(innerWidth,innerHeight); if(composer){composer.setPixelRatio(r);composer.setSize(innerWidth,innerHeight);} } }
       const st={solo:'',connecting:' | جاري الاتصال…',online:(net&&net.mode==='online-rtc'?' | أونلاين 🌍':' | أونلاين محلي ✓'),reconnecting:' | إعادة الاتصال…',error:' | خطأ اتصال',full:' | الغرفة ممتلئة'}[netState]+(netState==='online'&&globalThis.__ping!=null&&Date.now()-(globalThis.__pingT||0)<5000?pingTag(globalThis.__ping):'');
       $('info').innerHTML=`${CHARS[selected].name} | FPS ${fps} | ${h>0.02?'DAY':'NIGHT'}${net?' | لاعبون '+(remotes.size+1):''}${st}${net?'<br>'+net.label:''}`;
     }
   }
-  addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+  addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
 
   progress(100,'جاهز');
   setTimeout(()=>{ $('loading').classList.add('hidden'); $('hud').classList.remove('hidden'); applyHudLayout(); requestAnimationFrame(loop); setTimeout(()=>showSlides(()=>{ try{ if(typeof checkAppUpdate==='function') checkAppUpdate(true); }catch{} }), 800); },250);
