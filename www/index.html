@@ -2563,6 +2563,7 @@ function runGame(THREE){
     v.offs.forEach((o,i)=>{ const c=v.cols[i], x=v.g.position.x+fx*o, z=v.g.position.z+fz*o; c.x1=x-h;c.x2=x+h;c.z1=z-h;c.z2=z+h; });
   }
   function addVehicle(g,name,offs,r,top,max){
+    console.info('[cars] vehicles registered so far:', cars.length);
     const v={id:cars.length,g,name,offs,r,max,speed:0,wheels:g.children.filter(m=>m.userData.wr),cols:offs.map(()=>({y1:0,y2:top}))};
     v.cols.forEach(c=>{c.car=v;colliders.push(c);}); carColliders(v); cars.push(v); return g;
   }
@@ -2584,7 +2585,7 @@ function runGame(THREE){
       body:[[-2.5,.5],[2.5,.5],[2.55,.95],[2.2,1.15],[.4,1.2],[-2.5,1.2]],
       cab:[[-.1,1.18],[.15,1.88],[1.0,1.88],[1.5,1.18]]}
   };
-  let _carTx=null;
+  let _carTx=null, _archGeo=null;
   function carTex(){   // خامات مرسومة بـCanvas مرة وحدة وتتشارك بين كل السيارات
     if(_carTx)return _carTx;
     const mk=(w,h,fn)=>{ const cv=document.createElement('canvas'); cv.width=w; cv.height=h; fn(cv.getContext('2d'),w,h); const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return t; };
@@ -2607,6 +2608,11 @@ function runGame(THREE){
     const roof=cs(new THREE.Mesh(new THREE.BoxGeometry(c.W-.16,.08,z1-z0+.15),pm)); roof.material=new THREE.MeshStandardMaterial({color:new THREE.Color(o.color).multiplyScalar(.72),roughness:.45,metalness:.3}); roof.position.set(0,top+.03,(z0+z1)/2); g.add(roof);
     for(const s of[-1,1]){const pil=cs(new THREE.Mesh(new THREE.BoxGeometry(.07,.55,.08),pm)); pil.position.set(s*(c.W/2-.12),top-.27,(z0+z1)/2-.1); g.add(pil);}
     for(const s of[-1,1])for(const z of c.wz){const w=wheel(c.wr,.28); w.position.set(s*(c.W/2-.02),c.wr,z); g.add(w);}
+    {   // أقواس الرفارف: قوس داكن فوق كل عجلة، يعطي شكل الرفرف الحقيقي
+      _archGeo=_archGeo||new THREE.TorusGeometry(1,.035,6,18,Math.PI);
+      const am=new THREE.MeshStandardMaterial({color:0x111113,roughness:.8});
+      for(const s of[-1,1])for(const z of c.wz){ const a=new THREE.Mesh(_archGeo,am); a.scale.setScalar(c.wr+.07); a.rotation.y=Math.PI/2; a.position.set(s*(c.W/2+.01),c.wr,z); g.add(a); }
+    }
     for(const s of[-1,1]){
       const hl=new THREE.Mesh(new THREE.BoxGeometry(.38,.16,.06),headM); hl.position.set(s*(c.W/2-.3),c.body[2][1]-.1,FZ+.03); g.add(hl);
       const tl=new THREE.Mesh(new THREE.BoxGeometry(.34,.14,.06),tailM.clone()); tl.position.set(s*(c.W/2-.28),c.body[0][1]+.35,RZ-.03); g.add(tl); (g.userData.tails=g.userData.tails||[]).push(tl.material);
