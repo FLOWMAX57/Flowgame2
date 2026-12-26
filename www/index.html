@@ -2594,7 +2594,7 @@ function runGame(THREE){
     for(const s of[-1,1])for(const z of c.wz){const w=wheel(c.wr,.28); w.position.set(s*(c.W/2-.02),c.wr,z); g.add(w);}
     for(const s of[-1,1]){
       const hl=new THREE.Mesh(new THREE.BoxGeometry(.38,.16,.06),headM); hl.position.set(s*(c.W/2-.3),c.body[2][1]-.1,c.hl+.03); g.add(hl);
-      const tl=new THREE.Mesh(new THREE.BoxGeometry(.34,.14,.06),tailM); tl.position.set(s*(c.W/2-.28),c.body[0][1]+.35,c.tl-.04); g.add(tl);
+      const tl=new THREE.Mesh(new THREE.BoxGeometry(.34,.14,.06),tailM.clone()); tl.position.set(s*(c.W/2-.28),c.body[0][1]+.35,c.tl-.04); g.add(tl); (g.userData.tails=g.userData.tails||[]).push(tl.material);
     }
     const bf=cs(new THREE.Mesh(new THREE.BoxGeometry(c.W+.04,.16,.22),plastic)); bf.position.set(0,.52,c.hl-.02); g.add(bf);
     const br=bf.clone(); br.position.z=c.tl+.02; g.add(br);
@@ -2622,11 +2622,23 @@ function runGame(THREE){
       const tg=cs(new THREE.Mesh(new THREE.BoxGeometry(c.W,.42,.08),pm)); tg.position.set(0,1.4,-2.5); g.add(tg);
       const hd=cs(new THREE.Mesh(new THREE.BoxGeometry(c.W,.42,.08),pm)); hd.position.set(0,1.4,-.2); g.add(hd);
     }
+    {   // ظل ناعم تحت السيارة مباشرة على الأسفلت
+      const sh=new THREE.Mesh(new THREE.PlaneGeometry(c.W*1.5,(c.hl-c.tl)*1.1),contactShadowMat()); sh.rotation.x=-Math.PI/2; sh.position.set(0,.012,(c.hl+c.tl)/2); g.add(sh);
+    }
     g.position.set(o.x,0,o.z); g.rotation.y=o.rot||0; if(o.tilt)g.rotation.z=o.tilt;
     if(o.detached)return g;   // موديل بس (لخريطة الكلانات): ما يتسجلش كعربية في الخريطة الرئيسية
     scene.add(g);
     const len=c.hl-c.tl, r=c.W/2+.05, e=len/2-r;
     return addVehicle(g,o.name||{sedan:'صالون',suv:'دفع رباعي',pickup:'بوكس'}[type],[-e,0,e],r,top,{sedan:19,suv:17,pickup:16}[type]);
+  }
+  let _csMat=null;
+  function contactShadowMat(){   // تدرّج رمادي شفاف يُرسم مرة وحدة ويتشارك بين كل السيارات
+    if(_csMat)return _csMat;
+    const cv=document.createElement('canvas'); cv.width=cv.height=128; const x=cv.getContext('2d');
+    const gr=x.createRadialGradient(64,64,8,64,64,64); gr.addColorStop(0,'rgba(0,0,0,.55)'); gr.addColorStop(.6,'rgba(0,0,0,.25)'); gr.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=gr; x.fillRect(0,0,128,128);
+    const t=new THREE.CanvasTexture(cv); _csMat=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false});
+    return _csMat;
   }
   function plateTex(txt){ const c=document.createElement('canvas'); c.width=256; c.height=64; const x=c.getContext('2d'); x.fillStyle='#f4f4ee'; x.fillRect(0,0,256,64); x.strokeStyle='#222'; x.lineWidth=4; x.strokeRect(3,3,250,58);
     x.fillStyle='#111'; x.font='bold 30px Arial'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(txt,128,34); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; }
@@ -3850,6 +3862,7 @@ function runGame(THREE){
     const v=drv, gas=-iy;
     const slow=a=>{ v.speed=Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-a*dt); };
     if(brake)slow(28);
+    if(drv&&drv.g&&drv.g.userData.tails){ const bi=brake?1.4:.3; for(const m of drv.g.userData.tails)m.emissiveIntensity=bi; }
     else if(gas>.15){ if(v.speed<0)slow(22); else v.speed=Math.min(v.max,v.speed+9*Math.min(1,gas)*dt); }
     else if(gas<-.15){ if(v.speed>0)slow(18); else v.speed=Math.max(-7,v.speed+6*Math.max(-1,gas)*dt); }
     else slow(4);
