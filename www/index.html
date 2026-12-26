@@ -3290,7 +3290,7 @@ function runGame(THREE){
     sun.color.copy(skyU.sunCol.value); sun.intensity=3.2*sstep(-.02,.2,h);
     sun.position.copy(dir).multiplyScalar(90).add(sun.target.position);
     moon.position.set(-dir.x*80,Math.max(20,-dir.y*80),-dir.z*80).add(moon.target.position); moon.intensity=.35*(1-k);
-    hemi.intensity=.1+.55*k; hemi.color.copy(tmpA).lerp(C(0xffffff),.5);
+    hemi.intensity=.15+.8*k; hemi.color.copy(tmpA).lerp(C(0xffffff),.5);
     scene.fog.color.copy(tmpB); stars.material.opacity=Math.max(0,1-k*2.2);
     winLit.emissiveIntensity=(1-k)*1.3;
     renderer.toneMappingExposure=.8+.3*k;
@@ -3302,6 +3302,7 @@ function runGame(THREE){
   {
     const pm=new THREE.PMREMGenerator(renderer), envScene=new THREE.Scene();
     envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100,32,16),skyMat));
+    { const gnd=new THREE.Mesh(new THREE.CircleGeometry(100,32),new THREE.MeshBasicMaterial({color:0xc9a878})); gnd.rotation.x=-Math.PI/2; gnd.position.y=-1; envScene.add(gnd); }   // الأرض (رمل دافئ) تنعكس على الطلاء والزجاج
     setTimeOfDay(.3,true);
     scene.environment=pm.fromScene(envScene,.02).texture;
   }
